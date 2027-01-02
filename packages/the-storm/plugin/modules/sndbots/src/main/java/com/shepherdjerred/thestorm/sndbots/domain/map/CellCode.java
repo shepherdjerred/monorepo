@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.map;
 
+import java.util.stream.IntStream;
+
 /**
  * One cell as the movement rules see it, packed into the low {@link #BITS} bits of an int: the
  * shape's code, the quarters of its top that are half steps, and a bit for each thing a rule asks.
@@ -30,6 +32,9 @@ public final class CellCode {
 
   private static final int[] SHAPES = shapes();
 
+  /** By the code of a {@link Block}. */
+  private static final int[] BLOCKS_BY_CODE = blocks();
+
   private CellCode() {}
 
   private static int[] shapes() {
@@ -42,6 +47,23 @@ public final class CellCode {
               | (shape.swim() ? SWIM : 0)
               | (shape.climbable() ? CLIMB : 0);
     return codes;
+  }
+
+  private static int[] blocks() {
+    return IntStream.rangeClosed(0, Byte.MAX_VALUE)
+        .map(code -> Block.known((byte) code).map(CellCode::of).orElse(OUTSIDE))
+        .toArray();
+  }
+
+  private static int of(Block block) {
+    return SHAPES[block.shape().code()]
+        | (block.halfSteps() << HALF_STEPS)
+        | (block.slow() ? SLOW : 0);
+  }
+
+  /** The cell at world coordinates, in or out of the bounds: the quick way. */
+  public static int of(Blocks blocks, int x, int y, int z) {
+    return blocks.bounds().contains(x, y, z) ? BLOCKS_BY_CODE[blocks.code(x, y, z)] : OUTSIDE;
   }
 
   /** A plain block of {@code shape}. */

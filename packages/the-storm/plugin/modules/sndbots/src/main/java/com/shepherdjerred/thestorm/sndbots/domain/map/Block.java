@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.map;
 
+import java.util.Optional;
+
 /**
  * What one cell holds.
  *
@@ -55,5 +57,10 @@ public record Block(BlockShape shape, boolean opaque, boolean slow, int halfStep
   /** The block whose {@link #code} is {@code code}. */
   static Block of(byte code) {
     return BY_CODE[code];
+  }
+
+  /** The same, for a code that may be no block's. */
+  static Optional<Block> known(byte code) {
+    return Optional.ofNullable(BY_CODE[code]);
   }
 }

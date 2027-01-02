@@ -5,7 +5,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 /** Sixteen blocks each way, lined up with the world's own chunk sections. */
 public record Cube(int x, int y, int z) {
 
-  static final int BITS = 4;
+  public static final int BITS = 4;
   public static final int SIZE = 1 << BITS;
 
   /** The cube {@code cell} is in. */

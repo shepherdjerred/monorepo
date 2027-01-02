@@ -1,0 +1,158 @@
+package com.shepherdjerred.thestorm.sndbots.domain.live;
+
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellCode;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Footing;
+import com.shepherdjerred.thestorm.sndbots.domain.map.MoveRules;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Moves;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Reckoning;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.List;
+import java.util.Optional;
+import java.util.PriorityQueue;
+import java.util.Queue;
+
+/**
+ * Finds everywhere a body can get to on foot, by the steps a search would take and with no limit to
+ * how far. A search that stops short proves nothing: this is what says that there is no way. Not
+ * for two threads at once.
+ */
+public final class Flood implements Reckoning {
+
+  private final Footing footing = new Footing(this::code);
+  private final MoveRules rules = new MoveRules(footing);
+  private BlockView blocks;
+  private Reach reach;
+  private Goal goal = Goal.at(new BlockPos(0, 0, 0));
+  private int spent;
+  private int most;
+
+  /** A cell to go on from, and how far it is from the goal. */
+  private record Open(BlockPos cell, double apart) {}
+
+  // By what getting there cost. Those to walk on from go first, as nobody need leap to where they
+  // can walk; then those walked from already, to leap from.
+  private final List<Queue<Open>> walks = new ArrayList<>();
+  private final List<Deque<BlockPos>> leaps = new ArrayList<>();
+
+  public Flood(BlockView blocks) {
+    this.blocks = blocks;
+    reach = new Reach(blocks, 0);
+  }
+
+  private int code(int x, int y, int z) {
+    return CellCode.of(blocks, x, y, z);
+  }
+
+  /**
+   * From where the body of {@code request} is, with falls that cost no more of its health in all
+   * than it puts up with. Stops if it comes to the goal.
+   */
+  public Reach from(BlockView world, SearchRequest request) {
+    begin(new Reach(world, request.abilities().injury().most()), world, request.journey().goal());
+    new Starts(footing, (cell, hop, ticks) -> visit(cell, 0)).find(request.journey().from());
+    run();
+    return reach;
+  }
+
+  /**
+   * What is left of {@code before}, which came to no goal, now that the blocks have changed: it
+   * goes on only from the cells whose steps may have, so shelling does not make everybody look at
+   * everything again. It may keep cells that can no longer be got to, if they can be stood in, but
+   * leaves out none that can. Empty if it comes to {@code sought}, or to more than {@code limit}
+   * new cells.
+   */
+  public Optional<Reach> again(Reach before, BlockView world, Goal sought, int limit) {
+    begin(before.over(world), world, sought);
+    most = before.count() + limit;
+    for (var cell : before.unsettled(world)) {
+      if (!footing.node(cell.x(), cell.y(), cell.z())) {
+        reach.drop(cell);
+        continue;
+      }
+      spent = before.known(cell.x(), cell.y(), cell.z()) - 1;
+      expand(cell, rules.at(cell.x(), cell.y(), cell.z()).useful(this));
+    }
+    run();
+    return reach.met() || reach.count() > most ? Optional.empty() : Optional.of(reach);
+  }
+
+  private void begin(Reach fresh, BlockView world, Goal sought) {
+    blocks = world;
+    goal = sought;
+    reach = fresh;
+    most = Integer.MAX_VALUE;
+    walks.clear();
+    leaps.clear();
+    for (var level = 0; level <= fresh.most(); level++) {
+      walks.add(new PriorityQueue<>(Comparator.comparingDouble(Open::apart)));
+      leaps.add(new ArrayDeque<>());
+    }
+  }
+
+  private void run() {
+    for (spent = 0; spent < walks.size() && !over(); spent++) spend();
+  }
+
+  private boolean over() {
+    return reach.met() || reach.count() > most;
+  }
+
+  /** Goes everywhere that costs as much as is now spent. */
+  private void spend() {
+    var walking = walks.get(spent);
+    var leaping = leaps.get(spent);
+    while (!over() && !(walking.isEmpty() && leaping.isEmpty())) {
+      var open = walking.poll();
+      if (open == null) {
+        var cell = leaping.remove();
+        expand(cell, rules.at(cell.x(), cell.y(), cell.z()).useful(this));
+      } else if (cheapest(open.cell())) {
+        var cell = open.cell();
+        leaping.add(cell);
+        expand(cell, rules.at(cell.x(), cell.y(), cell.z()).withoutLeaps());
+      }
+    }
+  }
+
+  private boolean cheapest(BlockPos cell) {
+    return reach.known(cell.x(), cell.y(), cell.z()) == spent + 1;
+  }
+
+  private void visit(BlockPos cell, int harm) {
+    if (!reach.add(cell, harm)) return;
+    if (goal.reached(cell.x(), cell.y(), cell.z())) reach.meets();
+    walks.get(harm).add(new Open(cell, goal.apart(cell.x(), cell.y(), cell.z())));
+  }
+
+  private void expand(BlockPos cell, Moves moves) {
+    for (var move = 0; move < moves.count(); move++) {
+      var harm = spent + moves.damage(move);
+      if (harm >= walks.size()
+          || beaten(moves.x(move), moves.y(move), moves.z(move), 0)
+          || Ladders.unheld(footing, cell, moves, move)) continue;
+      visit(new BlockPos(moves.x(move), moves.y(move), moves.z(move)), harm);
+    }
+  }
+
+  /** Time is nothing here, so wherever can be walked to needs no leap. */
+  @Override
+  public float onFoot(int toX, int toY, int toZ, float ticks) {
+    return 0;
+  }
+
+  @Override
+  public float leapPreparation() {
+    return 0;
+  }
+
+  @Override
+  public boolean beaten(int toX, int toY, int toZ, float ticks) {
+    var known = reach.known(toX, toY, toZ);
+    return known != 0 && known <= spent + 1;
+  }
+}

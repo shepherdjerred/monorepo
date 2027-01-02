@@ -206,6 +206,16 @@ finds the way over the blocks as they are now. On the scorecard, `Searches a
 second` is what that costs, and `Kept the map's way` counts the plans for which
 it found nothing better.
 
+An automaton digs or builds its way only to its own post, and only when it
+cannot walk there at all, which it finds out by looking at everywhere it can get
+to (`Reach`) and not by a search that ran out of budget. If it cannot walk to
+anything else, such as an enemy, it goes to its post instead. Friends who are
+cut off together share that answer, and one of them makes the way for all. An
+automaton looks again after every block.
+It works with its own tools at a player's speed, begins each life with 16
+blocks and keeps what it digs up, to 64. It leaves alone the block a friend
+stands on and the cells its friends are about to walk through.
+
 The plugin and client each run build, typecheck and lint in order under
 separate Turbo cache keys. Changes to shared build logic or the client wire
 codec invalidate both chains. The JVM suite (`test:ci:jvm`) waits for both.

@@ -48,7 +48,7 @@ final class PilotsTest {
           NAV.grid().bounds(),
           (x, y, z) ->
               NAV.grid().blocks(x, y, z, VoxelGrid.Layer.MOVEMENT) ? Block.SOLID : Block.AIR);
-  private final Pilots pilots = new Pilots(ground::publish, NAV.graph());
+  private final Pilots pilots = new Pilots(ground::publish, NAV.graph(), bot -> Optional.empty());
   private long tick;
 
   /** Walls or opens all four sides about {@code middle}, too high to jump. */

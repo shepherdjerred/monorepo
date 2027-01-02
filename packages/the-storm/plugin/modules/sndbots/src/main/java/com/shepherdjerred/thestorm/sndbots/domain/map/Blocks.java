@@ -24,7 +24,12 @@ public abstract sealed class Blocks implements BlockClassification, CellGrid
     if (!bounds.contains(x, y, z)) {
       throw new IllegalArgumentException("outside bounds: " + x + ", " + y + ", " + z);
     }
-    return Block.of(cubes[layout.cube(x, y, z)][CubeLayout.cell(x, y, z)]);
+    return Block.of(code(x, y, z));
+  }
+
+  /** The code of the block at a cell inside the bounds. */
+  final byte code(int x, int y, int z) {
+    return cubes[layout.cube(x, y, z)][CubeLayout.cell(x, y, z)];
   }
 
   /** What is at {@code cell}; nothing outside the bounds. */

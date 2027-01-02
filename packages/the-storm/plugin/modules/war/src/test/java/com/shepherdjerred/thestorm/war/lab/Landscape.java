@@ -124,7 +124,8 @@ final class Landscape implements Quarry {
         within(low, high).stream().filter(cell -> at(cell) == Stuff.AIR).toList(), Stuff.WATER);
   }
 
-  private List<BlockPos> within(BlockPos low, BlockPos high) {
+  /** Every cell of the land between two corners. */
+  List<BlockPos> within(BlockPos low, BlockPos high) {
     var cells = new ArrayList<BlockPos>();
     for (var x = low.x(); x <= high.x(); x++) {
       for (var z = low.z(); z <= high.z(); z++) {

@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
+import com.shepherdjerred.thestorm.sndbots.domain.live.BlockWork;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Errand;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Pilot;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Toil;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.record.DecisionTrace;
@@ -18,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -42,17 +45,16 @@ public final class Pilots implements Wayfinder {
   public record Tally(long searches, long positions, long led, long kept) {}
 
   private final Supplier<BlockView> blocks;
+  private final Function<CombatantId, Optional<BlockWork>> tools;
   private final Map<CombatantId, Led> bots = new ConcurrentHashMap<>();
+  private final Map<CombatantId, Toil> toils = new ConcurrentHashMap<>();
+  private final Byways byways = new Byways();
   private final Charts charts;
   private final LongAdder led = new LongAdder();
   private final LongAdder kept = new LongAdder();
 
-  /**
-   * Where a bot is being sent.
-   *
-   * @param otherwise its post, unless that is where it is being sent
-   */
-  private record Sent(Errand errand, Optional<Errand> otherwise) {}
+  /** Where a bot is being sent, and whether that is its post. */
+  private record Sent(Errand errand, boolean home) {}
 
   /** A bot's pilot, for the life it was given in. */
   private record Led(int life, Pilot pilot) {}
@@ -60,10 +62,18 @@ public final class Pilots implements Wayfinder {
   /**
    * @param blocks the ground now
    * @param map the ground as it was, which shows the way where a search cannot see it
+   * @param tools what a bot can dig and build now, if it is alive
    */
-  public Pilots(Supplier<BlockView> blocks, NavGraph map) {
+  public Pilots(
+      Supplier<BlockView> blocks, NavGraph map, Function<CombatantId, Optional<BlockWork>> tools) {
     this.blocks = blocks;
-    charts = new Charts(map);
+    this.tools = tools;
+    charts = new Charts(Optional.of(map), bot -> tools.apply(bot).isPresent());
+  }
+
+  /** What {@code bot} has to dig and build on its way, if anything. Any thread may ask. */
+  public Optional<Toil> toil(CombatantId bot) {
+    return Optional.ofNullable(toils.get(bot));
   }
 
   public Tally tally() {
@@ -77,8 +87,34 @@ public final class Pilots implements Wayfinder {
     var errand = errand(thought, situation);
     if (errand.isEmpty()) {
       pilot.rest();
+      publish(pilot, decision);
       return decision;
     }
+    var way = go(pilot, errand.orElseThrow(), decision, situation);
+    publish(pilot, decision);
+    (way.isPresent() ? led : kept).increment();
+    return way.map(decision::going).orElse(decision);
+  }
+
+  /**
+   * The way to where a bot is sent. If that cannot be walked to it goes to its post instead, and
+   * only for that may it dig: nobody tunnels after an enemy.
+   */
+  private Optional<List<Waypoint>> go(
+      Pilot pilot, Sent sent, Decision decision, Situation situation) {
+    var post = situation.slot().map(Slot::pos).map(Errand::new);
+    var onFoot = scene(decision, situation, false);
+    if (sent.home() || post.isEmpty())
+      return pilot.lead(sent.errand(), sent.home() ? scene(decision, situation, true) : onFoot);
+    if (!pilot.atALoss(sent.errand(), onFoot)) {
+      var way = pilot.lead(sent.errand(), onFoot);
+      if (!pilot.atALoss(sent.errand(), onFoot)) return way;
+      pilot.rest();
+    }
+    return pilot.lead(post.orElseThrow(), scene(decision, situation, true));
+  }
+
+  private Pilot.Scene scene(Decision decision, Situation situation, boolean digs) {
     var self = situation.self();
     var fighting =
         decision
@@ -86,25 +122,30 @@ public final class Pilots implements Wayfinder {
             .flatMap(situation.snapshot()::combatant)
             .filter(enemy -> enemy.pos().distance(self.pos()) <= FIGHT)
             .isPresent();
-    var scene = new Pilot.Scene(self, situation.now(), blocks.get(), fighting);
-    var way = lead(pilot, errand.orElseThrow(), scene);
-    (way.isPresent() ? led : kept).increment();
-    return way.map(decision::going).orElse(decision);
+    var hands =
+        new Pilot.Hands(
+            fighting,
+            () ->
+                Optional.of(self.id())
+                    .filter(id -> digs)
+                    .flatMap(tools)
+                    .map(work ->
+                        byways.spare(work, self.id(), situation.snapshot().alive(self.team()))));
+    return new Pilot.Scene(self, situation.now(), blocks.get(), hands);
   }
 
-  /**
-   * The way to where a bot is sent or, if that cannot be walked to, to its post. A post that cannot
-   * be walked to either is waited for as near as it can get.
-   */
-  private static Optional<List<Waypoint>> lead(Pilot pilot, Sent sent, Pilot.Scene scene) {
-    var goal = sent.errand();
-    if (sent.otherwise().isEmpty()) return pilot.lead(goal, scene);
-    if (!pilot.atALoss(goal, scene)) {
-      var way = pilot.lead(goal, scene);
-      if (!pilot.atALoss(goal, scene)) return way;
-      pilot.rest();
-    }
-    return pilot.lead(sent.otherwise().orElseThrow(), scene);
+  /** Tells the body what work there is, and its friends which way it is going. */
+  private void publish(Pilot pilot, Decision decision) {
+    var bot = decision.bot();
+    pilot
+        .toil(decision.lifeEpoch())
+        .ifPresentOrElse(
+            toil -> toils.put(bot, toil),
+            () -> {
+              toils.remove(bot);
+              charts.leave(bot);
+            });
+    byways.take(bot, pilot.ahead());
   }
 
   private Pilot pilot(Decision decision) {
@@ -130,12 +171,11 @@ public final class Pilots implements Wayfinder {
             || decision.routeFailure().isPresent()
             || thought.trace().movement().recovery() != DecisionTrace.Recovery.NONE;
     var post = situation.slot().map(Slot::pos);
-    if (lost) return post.map(Errand::new).map(home -> new Sent(home, Optional.empty()));
+    if (lost) return post.map(Errand::new).map(errand -> new Sent(errand, true));
     return Optional.of(decision.waypoints())
         .filter(way -> !way.isEmpty())
         .map(way -> way.getLast().pos())
         .map(end ->
-            new Sent(
-                new Errand(end), post.filter(at -> at.distance(end) > THERE).map(Errand::new)));
+            new Sent(new Errand(end), post.filter(at -> at.distance(end) <= THERE).isPresent()));
   }
 }

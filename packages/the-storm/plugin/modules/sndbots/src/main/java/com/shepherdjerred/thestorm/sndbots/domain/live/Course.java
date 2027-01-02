@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.live;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.WaypointArrival;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
@@ -58,9 +59,9 @@ record Course(Setting from, List<Step> steps, Vec3 errand, Log log) {
     steps = List.copyOf(steps);
   }
 
-  /** The same path without the steps {@code self} has made. */
-  Course behind(CombatantView self) {
-    var made = made(self);
+  /** The same path without the steps {@code self} has made, none of which has work left to do. */
+  Course behind(CombatantView self, BlockView blocks) {
+    var made = Math.min(made(self), ready(blocks));
     if (made == 0) return this;
     var last = steps.get(made - 1);
     return new Course(
@@ -68,6 +69,18 @@ record Course(Setting from, List<Step> steps, Vec3 errand, Log log) {
         steps.subList(made, steps.size()),
         errand,
         log);
+  }
+
+  /** How many steps there are before one with work left to do. */
+  private int ready(BlockView blocks) {
+    for (var n = 0; n < Math.min(STRIDE, steps.size()); n++)
+      if (steps.get(n).next(blocks).isPresent()) return n;
+    return steps.size();
+  }
+
+  /** Whether any of what is left takes digging or building. */
+  boolean labours() {
+    return steps.stream().anyMatch(step -> !step.labour().isEmpty());
   }
 
   private int made(CombatantView self) {

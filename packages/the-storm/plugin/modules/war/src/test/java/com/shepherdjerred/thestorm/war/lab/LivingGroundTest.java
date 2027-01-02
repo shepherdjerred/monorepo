@@ -132,13 +132,13 @@ final class LivingGroundTest {
 
   @Test
   @Tag("simulation")
-  void aWallRightAcrossTheTownStopsABotThatCannotDig() {
+  void aWallRightAcrossTheTownIsDugThrough() {
     battle.spawn(bot, STREET);
     var low = new BlockPos(8, Town.GROUND, land.bounds().origin().z());
     land.wall(low, low.offset(0, 0, land.bounds().sizeZ() - 1), 8);
     sendFar();
     run(600);
-    assertThat(at().x()).isLessThan(8);
+    assertThat(at().x()).isGreaterThan(9);
   }
 
   @Test

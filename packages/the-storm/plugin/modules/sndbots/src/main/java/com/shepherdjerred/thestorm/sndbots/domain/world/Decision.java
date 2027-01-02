@@ -86,4 +86,21 @@ public record Decision(
         lifeEpoch,
         Optional.empty());
   }
+
+  /** The same for a bot that stays where it is and minds nobody, as it has work to do there. */
+  public Decision undistracted() {
+    return new Decision(
+        bot,
+        option,
+        Optional.empty(),
+        List.of(),
+        stance,
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty(),
+        planLabel,
+        snapshotTick,
+        lifeEpoch,
+        Optional.empty());
+  }
 }

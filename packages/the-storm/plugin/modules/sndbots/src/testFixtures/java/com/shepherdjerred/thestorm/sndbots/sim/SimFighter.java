@@ -66,6 +66,13 @@ final class SimFighter {
     return new SimBody(new SimWorld.Spawn(profile.id().value(), profile.team(), profile.kit(), at));
   }
 
+  /** Puts it, frozen, on ground it can walk from. */
+  void rescue(Vec3 feet) {
+    body.pos = feet;
+    body.previousPos = feet;
+    stillness = FrozenWatch.State.START;
+  }
+
   /** Starts a life at {@code at}, with nothing in its hands. */
   void live(Vec3 at) {
     body = body(at);

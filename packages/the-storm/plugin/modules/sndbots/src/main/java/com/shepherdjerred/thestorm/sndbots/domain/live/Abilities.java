@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.live;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * What a body can do.
@@ -30,6 +31,11 @@ public record Abilities(Pace pace, Injury injury, Optional<BlockWork> work) {
       new Abilities(Pace.WALKING, Injury.NONE, Optional.empty());
 
   public Abilities with(BlockWork tools) {
-    return new Abilities(pace, injury, Optional.of(tools));
+    return with(() -> Optional.of(tools));
+  }
+
+  /** The same with whatever {@code tools} gives. */
+  Abilities with(Supplier<Optional<BlockWork>> tools) {
+    return new Abilities(pace, injury, tools.get());
   }
 }
