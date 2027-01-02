@@ -29,7 +29,7 @@ By default a subscription posts every queue Scout recognizes.
 2. Tick the queues that channel should receive.
 3. Save.
 
-![The queue picker open, with an All queues option checked and individual queues such as ranked solo, ranked flex, clash, and ARAM below it.](../../../assets/dashboard-queue-filter.png)
+![The games picker open, with Every game ticked and queues such as ranked solo, ranked flex, clash and ARAM below it.](../../../assets/dashboard-queue-filter.png)
 
 To apply the same filter to every player in a channel, use **Games posted
 here** on the channel's page instead. You can also set the filter up front when
