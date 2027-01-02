@@ -86,6 +86,9 @@ export function TimeLine({
   const labels = Math.max(2, Math.floor(plot / 90));
   const stride = Math.max(1, Math.ceil(slots.length / labels));
   const pinnedAt = pinned === null ? Number.NaN : Date.parse(pinned);
+  const isPinned = (index: number) =>
+    pinnedAt >= (slots[index]?.start ?? Infinity) &&
+    pinnedAt < (slots[index + 1]?.start ?? Infinity);
   return (
     <figure className="statsChart">
       <figcaption>{label}</figcaption>
@@ -149,15 +152,17 @@ export function TimeLine({
                   <rect
                     key={start}
                     className="statsChartDay serverSlot"
-                    data-pinned={
-                      pinnedAt >= start &&
-                      pinnedAt < (slots[index + 1]?.start ?? Infinity)
-                    }
+                    data-pinned={isPinned(index)}
+                    aria-pressed={isPinned(index)}
                     x={LEFT + index * slot}
                     y={TOP}
                     width={slot}
                     height={HEIGHT - TOP - BOTTOM}
-                    {...tooltipMark(`${sampleTime(at)}: ${format(value)}`)}
+                    {...tooltipMark(`${sampleTime(at)}: ${format(value)}`, {
+                      kind: "link",
+                    })}
+                    // Choosing a moment pins it, so each is a toggle button.
+                    role="button"
                     onClick={() => {
                       onPin(at);
                     }}

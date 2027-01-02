@@ -19,6 +19,8 @@ const SECTIONS = [
 const heading = (level: number, name: string) =>
   page.getByRole("heading", { level, name, exact: true });
 
+const firstSlot = () => document.querySelector(".serverSlot");
+
 // React reports invalid markup and missing keys on the console.
 beforeEach(async () => {
   const errors = vi.spyOn(console, "error");
@@ -108,6 +110,18 @@ describe("server and trends", () => {
     await userEvent.keyboard("{Tab}");
     expect(router.state.location.searchStr).toContain("at=");
     expect(router.state.location.hash).toBe("health");
+  });
+
+  test("each moment of the server's health is a button that pins it", async () => {
+    await openSite("/server#health", { answers: { ...SERVER_ANSWERS } });
+    await expect.element(heading(2, "Connections")).toBeVisible();
+    await expect.poll(() => firstSlot()?.getAttribute("role")).toBe("button");
+    expect(firstSlot()?.getAttribute("aria-pressed")).toBe("false");
+    firstSlot()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await expect
+      .poll(() => firstSlot()?.getAttribute("aria-pressed"))
+      .toBe("true");
+    await expectAccessible();
   });
 
   test("hours by world and mode hide when none are sent", async () => {
