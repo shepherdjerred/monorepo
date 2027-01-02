@@ -1,98 +1,160 @@
+import type { DiscordChannelId, DiscordGuildId } from "@scout-for-lol/data";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
-  type DiscordGuildId,
-  getAllSeasons,
-  type DiscordChannelId,
-} from "@scout-for-lol/data";
-import { useEffect, useMemo, useRef, useState } from "react";
+  Field,
+  FieldError,
+  Label,
+} from "@scout-for-lol/design-system/components/forms/field";
+import { RadioCards } from "@scout-for-lol/design-system/components/forms/radio-cards";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
+import { PageLoading } from "@scout-for-lol/design-system/domain/profile/page-states";
 import { useSelector } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import { CompetitionBuilderEntrants } from "#src/components/competition/competition-builder-entrants.tsx";
-import { CompetitionBuilderReview } from "#src/components/competition/competition-builder-review.tsx";
+import { BarChart3, Sparkle, TrendingUp, Trophy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { LabelledSelect } from "#src/components/labelled-select.tsx";
+import { CompetitionWhoIsIn } from "#src/components/competition/competition-who-is-in.tsx";
+import { ChampionCombobox } from "#src/components/match/champion-combobox.tsx";
 import {
-  applyCompetitionBasicsChanges,
-  buildInitialCompetitionState,
-  BuilderSection,
-  CompetitionBuilderFooter,
-  CompetitionBuilderScenarios,
-  CompetitionBuilderSetup,
-  extractBasicsErrors,
-  extractCriteriaErrors,
-  extractDatesErrors,
-} from "#src/components/competition/competition-builder-sections.tsx";
-import {
-  ReportScheduleFields,
-  scheduleField,
-} from "#src/components/report/report-schedule-fields.tsx";
-import {
+  fieldErrorMessage,
   focusFirstInvalid,
-  handleFormReset,
+  FormPendingStatus,
   handleFormSubmit,
+  ServerFormError,
   submitThenChangeValidation,
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
+import { useGuildSubscriptions } from "#src/hooks/servers/use-guild-subscriptions.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import {
   UnsavedFormDialog,
   useUnsavedForm,
 } from "#src/hooks/use-unsaved-form.tsx";
 import { analyticsMeta } from "#src/lib/analytics.ts";
+import { competitionResetNotice } from "#src/lib/competitions/competition-form-state.ts";
 import {
-  buildCompetitionSubmission,
-  editableCompetitionBuilderValue,
-} from "#src/lib/competitions/competition-builder-state.ts";
-import { buildCompetitionScenarios } from "#src/lib/competitions/competition-scenarios.ts";
-import { CompetitionBuilderFormValueSchema } from "#src/lib/form-schemas.ts";
+  buildNewCompetition,
+  competitionChannelGroups,
+  COMPETITION_KIND_LABELS,
+  COMPETITION_KINDS,
+  endDateLimits,
+  newCompetitionFormSchema,
+  startingChannelId,
+  type CompetitionKind,
+  type NewCompetitionValue,
+} from "#src/lib/competitions/new-competition.ts";
+import {
+  browserTimezone,
+  calendarDateInTimezone,
+} from "#src/lib/competitions/competition-time.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
+import type { PickerChannel } from "#src/lib/server/manage.ts";
 
-export function CompetitionBuilder(props: {
+const KIND_ICONS = {
+  climb: TrendingUp,
+  wins: Trophy,
+  "win-rate": BarChart3,
+  "one-champion": Sparkle,
+} as const;
+
+const KIND_OPTIONS = COMPETITION_KINDS.map((value) => {
+  const Icon = KIND_ICONS[value];
+  return {
+    value,
+    ...COMPETITION_KIND_LABELS[value],
+    icon: <Icon size={20} />,
+  };
+});
+
+type BuilderProps = {
   guildId: DiscordGuildId;
-  channels: { id: DiscordChannelId; name: string }[];
-  initialScenarioId?: string;
+  channels: (PickerChannel & { id: DiscordChannelId })[];
+  /** A channel already picked for this server, as in setup. */
+  preferredChannelId?: DiscordChannelId | undefined;
+  initialKind?: CompetitionKind;
   onCreated: (competitionId: number) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onPendingChange?: (pending: boolean) => void;
   isNavigationAllowed?: () => boolean;
-}) {
+};
+
+export function CompetitionBuilder(props: BuilderProps) {
   const permissions = usePermissions(props.guildId);
-  if (permissions.access.status === "loading") {
-    return <p className="text-sm text-scout-subtle">Loading builder…</p>;
+  const canReadSubs = permissions.perms.can("subscriptions", "read");
+  const subscriptions = useGuildSubscriptions(props.guildId, canReadSubs);
+  // Wait for every channel Scout uses, so the form starts on one of them.
+  const readingChannels =
+    canReadSubs &&
+    subscriptions.query.error === null &&
+    subscriptions.query.data === undefined;
+  if (readingChannels || permissions.access.status === "loading") {
+    return <PageLoading shape="list" rows={3} label="Loading…" />;
   }
   return (
     <CompetitionBuilderReady
       {...props}
+      usedChannelIds={
+        new Set(subscriptions.query.data?.map((item) => item.channelId))
+      }
       canInvite={permissions.perms.can("competitions", "invite")}
       canSchedule={permissions.perms.can("competitions", "schedule")}
     />
   );
 }
 
-function CompetitionBuilderReady(props: {
-  guildId: DiscordGuildId;
-  channels: { id: DiscordChannelId; name: string }[];
-  initialScenarioId?: string;
-  onCreated: (competitionId: number) => void;
-  onDirtyChange?: (dirty: boolean) => void;
-  onPendingChange?: (pending: boolean) => void;
-  isNavigationAllowed?: () => boolean;
-  canInvite: boolean;
-  canSchedule: boolean;
+function StartButton(props: { pending: boolean; disabled: boolean }) {
+  return (
+    <button
+      type="submit"
+      className={`${chipVariants({ variant: "go" })} justify-self-end`}
+      disabled={props.pending || props.disabled}
+    >
+      {props.pending ? "Starting…" : "Start it"}
+    </button>
+  );
+}
+
+/** Of the four kinds, only the climb is scored on rank. */
+function ResetNotice(props: {
+  kind: CompetitionKind;
+  today: string;
+  endDate: string;
+  timezone: string;
 }) {
+  const notice =
+    props.kind === "climb"
+      ? competitionResetNotice({
+          criteriaType: "MOST_RANK_CLIMB",
+          dates: {
+            mode: "FIXED_DATES",
+            startDate: props.today,
+            endDate: props.endDate,
+            seasonId: "",
+          },
+          timezone: props.timezone,
+        })
+      : null;
+  return notice === null ? null : (
+    <p role="status" className="m-0 text-sm text-scout-ink">
+      {notice}
+    </p>
+  );
+}
+
+function CompetitionBuilderReady(
+  props: BuilderProps & {
+    usedChannelIds: ReadonlySet<string>;
+    canInvite: boolean;
+    canSchedule: boolean;
+  },
+) {
   const trpc = useTRPC();
   const formElement = useRef<HTMLFormElement>(null);
   const allowNavigation = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [initialState] = useState(() =>
-    buildInitialCompetitionState({
-      channelId: props.channels[0]?.id ?? "",
-      canInvite: props.canInvite,
-      canSchedule: props.canSchedule,
-      ...(props.initialScenarioId === undefined
-        ? {}
-        : { initialScenarioId: props.initialScenarioId }),
-    }),
-  );
-  const [starter, setStarter] = useState(initialState.starter);
-  const [customized, setCustomized] = useState(initialState.customized);
+  const [timezone] = useState(browserTimezone);
+  const [today] = useState(() => calendarDateInTimezone(new Date(), timezone));
+  const limits = endDateLimits(today);
 
   const mutation = useMutation(
     trpc.competition.create.mutationOptions({
@@ -107,37 +169,44 @@ function CompetitionBuilderReady(props: {
     }),
   );
 
+  const defaults: NewCompetitionValue = {
+    kind: props.initialKind ?? "climb",
+    championId: "",
+    playerIds: [],
+    endDate: limits.initial,
+    channelId: startingChannelId(
+      props.channels,
+      props.usedChannelIds,
+      props.preferredChannelId,
+    ),
+  };
   const form = useScoutForm({
-    defaultValues: editableCompetitionBuilderValue(initialState),
+    defaultValues: defaults,
     validationLogic: submitThenChangeValidation,
-    validators: { onDynamic: CompetitionBuilderFormValueSchema },
+    validators: { onDynamic: newCompetitionFormSchema(today) },
     onSubmit: ({ value }) => {
       setError(null);
-      const parsed = CompetitionBuilderFormValueSchema.parse(value);
-      const submission = buildCompetitionSubmission(parsed);
-      if (!submission.ok) throw new Error(submission.message);
-      mutation.mutate({ guildId: props.guildId, ...submission.value });
+      mutation.mutate({
+        guildId: props.guildId,
+        ...buildNewCompetition(value, {
+          today,
+          timezone,
+          canInvite: props.canInvite,
+          canSchedule: props.canSchedule,
+        }),
+      });
     },
     onSubmitInvalid: () => {
       focusFirstInvalid(formElement.current);
     },
   });
-  const state = useSelector(form.store, (formState) => formState.values);
-  const isDirty = useSelector(form.store, (formState) => formState.isDirty);
-  const basicsErrors = useSelector(form.store, (formState) =>
-    extractBasicsErrors(formState.fieldMeta),
-  );
-  const datesErrors = useSelector(form.store, (formState) =>
-    extractDatesErrors(formState.fieldMeta),
-  );
-  const criteriaErrors = useSelector(form.store, (formState) =>
-    extractCriteriaErrors(formState.fieldMeta),
-  );
+  const kind = useSelector(form.store, (state) => state.values.kind);
+  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const endDate = useSelector(form.store, (state) => state.values.endDate);
   const { onDirtyChange, onPendingChange } = props;
   const blocker = useUnsavedForm(isDirty, mutation.isPending, () => {
     return allowNavigation.current || props.isNavigationAllowed?.() === true;
   });
-
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -145,190 +214,132 @@ function CompetitionBuilderReady(props: {
     onPendingChange?.(mutation.isPending);
   }, [mutation.isPending, onPendingChange]);
 
-  const [now] = useState(() => new Date());
-  const scenarios = useMemo(
-    () =>
-      buildCompetitionScenarios({
-        now,
-        timezone: state.analysisTimezone,
-        seasons: getAllSeasons(),
-      }),
-    [now, state.analysisTimezone],
-  );
-
-  function markCustomized() {
-    allowNavigation.current = false;
-    if (starter !== null) setCustomized(true);
-  }
-
-  function applyScenario(id: string) {
-    const scenario = scenarios.find((candidate) => candidate.id === id) ?? null;
-    if (scenario === null) return;
-    const value = scenario.value;
-    if (value === null) return;
-    form.setFieldValue("title", value.title);
-    form.setFieldValue("description", value.description);
-    form.setFieldValue("gameVariant", value.gameVariant);
-    form.setFieldValue("dates", value.dates);
-    form.setFieldValue("criteria", value.criteria);
-    setStarter({ id: scenario.id, label: scenario.label });
-    setCustomized(false);
-  }
-
-  const channelName = props.channels.find(
-    (channel) => channel.id === state.channelId,
-  )?.name;
-  const reviewState = { ...state, starter, customized };
-
   return (
     <form.AppForm>
-      <form
-        ref={formElement}
-        className="space-y-4"
-        aria-busy={mutation.isPending}
-        onChange={markCustomized}
-        onSubmit={(event) => {
-          handleFormSubmit(event, () => form.handleSubmit());
-        }}
-        onReset={(event) => {
-          handleFormReset(event, () => {
-            form.reset();
-          });
-          setStarter(initialState.starter);
-          setCustomized(initialState.customized);
-          setError(null);
-        }}
-      >
-        <fieldset
-          disabled={mutation.isPending}
-          className="m-0 space-y-4 border-0 p-0"
+      <Panel asChild>
+        <form
+          ref={formElement}
+          aria-label="New competition"
+          aria-busy={mutation.isPending}
+          className="scout-friendly"
+          onSubmit={(event) => {
+            handleFormSubmit(event, () => form.handleSubmit());
+          }}
         >
-          <CompetitionBuilderScenarios
-            starter={starter}
-            customized={customized}
-            scenarios={scenarios}
-            onSelectScenario={applyScenario}
-          />
-
-          <CompetitionBuilderSetup
-            reviewState={reviewState}
-            channels={props.channels}
-            basicsErrors={basicsErrors}
-            datesErrors={datesErrors}
-            criteriaErrors={criteriaErrors}
-            onBasicsChange={(changes) => {
-              applyCompetitionBasicsChanges(changes, {
-                setString: (field, value) => {
-                  form.setFieldValue(field, value);
-                },
-                setVisibility: (value) => {
-                  form.setFieldValue("visibility", value);
-                },
-              });
-            }}
-            onDatesChange={(dates) => {
-              form.setFieldValue("dates", dates);
-            }}
-            onTimezoneChange={(timezone) => {
-              form.setFieldValue("analysisTimezone", timezone);
-            }}
-            onCriteriaChange={(criteria) => {
-              form.setFieldValue("criteria", criteria);
-            }}
-            onGameVariantChange={(gameVariant) => {
-              form.setFieldValue("gameVariant", gameVariant);
-            }}
-          />
-          <BuilderSection
-            title="Entrants"
-            description="Choose who starts on the roster."
+          <fieldset
+            disabled={mutation.isPending}
+            className="m-0 grid min-w-0 gap-6 border-0 p-0"
           >
-            <form.AppField name="initialPlayerIds">
+            <form.AppField name="kind">
               {(field) => (
-                <CompetitionBuilderEntrants
-                  guildId={props.guildId}
-                  visibility={state.visibility}
-                  selected={field.state.value}
-                  cap={Number(state.maxParticipants)}
-                  canInvite={props.canInvite}
+                <RadioCards
+                  legend="Kind of competition"
                   name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={field.handleChange}
-                  onIncludeAllChange={(includeAll) => {
-                    form.setFieldValue(
-                      "visibility",
-                      includeAll ? "SERVER_WIDE" : "OPEN",
-                    );
-                  }}
+                  options={KIND_OPTIONS}
+                  value={field.state.value}
+                  onValueChange={field.handleChange}
                 />
               )}
             </form.AppField>
-          </BuilderSection>
-          <BuilderSection
-            title="Updates"
-            description="Start and final announcements always post. Leaderboard updates are optional."
-          >
-            {props.canSchedule ? (
-              <div className="space-y-4">
-                <label className="flex items-center justify-between gap-4">
-                  <span className="text-sm font-medium text-scout-ink">
-                    Post leaderboard updates
-                  </span>
-                  <form.AppField name="scheduledUpdates.enabled">
-                    {(field) => (
-                      <input
-                        id="competition-updates"
+            {kind === "one-champion" ? (
+              <form.AppField name="championId">
+                {(field) => {
+                  const fieldError = fieldErrorMessage(field.state.meta.errors);
+                  return (
+                    <Field>
+                      <Label htmlFor="competition-champion">Champion</Label>
+                      <ChampionCombobox
+                        id="competition-champion"
                         name={field.name}
-                        type="checkbox"
-                        className="size-6 shrink-0"
-                        checked={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => {
-                          field.handleChange(event.currentTarget.checked);
-                        }}
+                        value={field.state.value}
+                        gameVariant="MODERN"
+                        onChange={field.handleChange}
+                        required
+                        {...(fieldError === undefined
+                          ? {}
+                          : {
+                              ariaInvalid: true,
+                              ariaDescribedBy: "competition-champion-error",
+                            })}
                       />
-                    )}
-                  </form.AppField>
-                </label>
-                {state.scheduledUpdates.enabled ? (
-                  <form.AppField name="scheduledUpdates.cronExpression">
-                    {(cronField) => (
-                      <form.AppField name="scheduledUpdates.timezone">
-                        {(timezoneField) => (
-                          <ReportScheduleFields
-                            cron={scheduleField(cronField)}
-                            timezone={scheduleField(timezoneField)}
-                          />
-                        )}
-                      </form.AppField>
-                    )}
-                  </form.AppField>
-                ) : null}
+                      {fieldError === undefined ? null : (
+                        <FieldError id="competition-champion-error">
+                          {fieldError}
+                        </FieldError>
+                      )}
+                    </Field>
+                  );
+                }}
+              </form.AppField>
+            ) : null}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {props.canInvite ? (
+                <form.AppField name="playerIds">
+                  {(field) => (
+                    <CompetitionWhoIsIn
+                      guildId={props.guildId}
+                      value={field.state.value}
+                      onChange={field.handleChange}
+                    />
+                  )}
+                </form.AppField>
+              ) : null}
+              <div className="grid content-start gap-1">
+                <form.AppField name="endDate">
+                  {(field) => (
+                    <field.TextField
+                      id="competition-end"
+                      label="Ends"
+                      type="date"
+                      min={limits.min}
+                      max={limits.max}
+                      required
+                    />
+                  )}
+                </form.AppField>
+                <ResetNotice
+                  kind={kind}
+                  today={today}
+                  endDate={endDate}
+                  timezone={timezone}
+                />
               </div>
-            ) : (
-              <p className="text-sm text-scout-subtle">
-                Leaderboard updates are off. The competition schedule permission
-                is required to enable or customize them.
-              </p>
-            )}
-          </BuilderSection>
-          <BuilderSection
-            title="Review"
-            description="This is the exact setup Scout will submit."
-          >
-            <CompetitionBuilderReview
-              state={reviewState}
-              channelName={channelName}
+              {props.channels.length > 1 ? (
+                <form.AppField name="channelId">
+                  {(field) => (
+                    <LabelledSelect
+                      id="competition-channel"
+                      name={field.name}
+                      label="Posts in"
+                      value={field.state.value}
+                      groups={competitionChannelGroups(
+                        props.channels,
+                        props.usedChannelIds,
+                        props.preferredChannelId,
+                      )}
+                      placeholder="Pick a channel"
+                      error={
+                        field.state.meta.isTouched
+                          ? fieldErrorMessage(field.state.meta.errors)
+                          : undefined
+                      }
+                      onValueChange={field.handleChange}
+                    />
+                  )}
+                </form.AppField>
+              ) : null}
+            </div>
+            <ServerFormError error={error} />
+            <StartButton
+              pending={mutation.isPending}
+              disabled={props.channels.length === 0}
             />
-          </BuilderSection>
-        </fieldset>
-
-        <CompetitionBuilderFooter
-          error={error}
-          pending={mutation.isPending}
-          hasChannels={props.channels.length > 0}
-        />
-      </form>
+          </fieldset>
+          <FormPendingStatus pending={mutation.isPending}>
+            Creating competition…
+          </FormPendingStatus>
+        </form>
+      </Panel>
       <UnsavedFormDialog blocker={blocker} />
     </form.AppForm>
   );

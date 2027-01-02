@@ -1,19 +1,13 @@
-import { getAllSeasons } from "@scout-for-lol/data";
 import {
   EMPTY_REPORT_STATE,
   type ReportFormState,
 } from "#src/components/report/report-form-fields.tsx";
-import {
-  buildCompetitionScenarios,
-  type CompetitionScenarioContext,
-} from "#src/lib/competitions/competition-scenarios.ts";
-import { browserTimezone } from "#src/lib/competitions/competition-time.ts";
+import { COMPETITION_KIND_LABELS } from "#src/lib/competitions/new-competition.ts";
 
 /**
  * Concrete starter presets shown on the "Report or competition?" page. A
  * report example's `build` returns a fully-valid form state for the given
- * channel; a competition example names a competition builder scenario, which
- * seeds the builder.
+ * channel; a competition example names a kind, which the builder opens on.
  */
 export type ReportExample = {
   id: string;
@@ -89,35 +83,11 @@ export const REPORT_EXAMPLES: ReportExample[] = [
   },
 ];
 
-/** The builder scenarios the onboarding choice page offers, in order. */
-const ONBOARDING_COMPETITION_SCENARIO_IDS = [
-  "rank",
-  "games-sprint",
-  "yuumi",
-] as const;
-
-/**
- * Competition starters for the choice page, labelled with the title of the
- * builder scenario each one opens, so the choice and the seeded builder can
- * never describe different competitions. A season-based scenario with no
- * current or upcoming season is omitted.
- */
-export function buildCompetitionExamples(
-  context: CompetitionScenarioContext,
-): CompetitionExample[] {
-  const scenarios = buildCompetitionScenarios(context);
-  return ONBOARDING_COMPETITION_SCENARIO_IDS.flatMap((id) => {
-    const scenario = scenarios.find((candidate) => candidate.id === id);
-    if (scenario === undefined) {
-      throw new Error(`Onboarding names unknown competition scenario ${id}`);
-    }
-    return scenario.value === null ? [] : [{ id, label: scenario.value.title }];
-  });
-}
+/** The kinds of competition the onboarding choice page offers, in order. */
+const ONBOARDING_COMPETITION_KINDS = ["climb", "wins", "one-champion"] as const;
 
 export const COMPETITION_EXAMPLES: CompetitionExample[] =
-  buildCompetitionExamples({
-    now: new Date(),
-    timezone: browserTimezone(),
-    seasons: getAllSeasons(),
-  });
+  ONBOARDING_COMPETITION_KINDS.map((id) => ({
+    id,
+    label: COMPETITION_KIND_LABELS[id].label,
+  }));

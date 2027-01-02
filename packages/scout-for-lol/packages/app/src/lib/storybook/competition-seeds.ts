@@ -1,4 +1,5 @@
 /** Made-up competitions for the competition pages' stories. */
+import { everyPlayerOptions } from "#src/lib/query/every-player.ts";
 import { everySubscriptionOptions } from "#src/lib/query/every-subscription.ts";
 import {
   type StorySeed,
@@ -249,3 +250,23 @@ export function seedDetail(value: Competition): StorySeed {
     );
   };
 }
+
+export const seedPlayers: StorySeed = (trpc, queryClient) => {
+  queryClient.setQueryData(
+    everyPlayerOptions({
+      client: storyTrpcClient,
+      pathKey: trpc.player.listPlayers.pathKey(),
+      guildId: GUILD_ID,
+    }).queryKey,
+    PEOPLE.map((person) => ({
+      id: PlayerIdSchema.parse(person.id),
+      alias: person.name,
+      discordId: null,
+      discordUser: null,
+      updatedTime: at(-1),
+      accountCount: 1,
+      subscriptionCount: 1,
+      channelIds: [],
+    })),
+  );
+};

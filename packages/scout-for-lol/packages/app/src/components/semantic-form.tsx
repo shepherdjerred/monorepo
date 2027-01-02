@@ -1,3 +1,4 @@
+import { OptionGroups } from "#src/components/option-groups.tsx";
 import {
   useEffect,
   useRef,
@@ -277,6 +278,8 @@ function TextareaField(props: TextareaFieldProps) {
 
 type NativeSelectFieldProps = CommonFieldProps & {
   options: readonly { value: string; label: string; disabled?: boolean }[];
+  /** Headed runs of options, listed after `options`. */
+  groups?: React.ComponentProps<typeof OptionGroups>["groups"];
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
@@ -330,6 +333,7 @@ function NativeSelectField(props: NativeSelectFieldProps) {
               {option.label}
             </option>
           ))}
+          <OptionGroups groups={props.groups} />
         </select>
       )}
     </LabeledControl>

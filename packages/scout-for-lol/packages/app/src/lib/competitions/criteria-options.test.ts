@@ -3,7 +3,7 @@ import { QueueTypeSchema } from "@scout-for-lol/data";
 import {
   criteriaForGameVariant,
   queueOptionsForVariant,
-} from "#src/components/competition/competition-criteria-fields.tsx";
+} from "#src/lib/competitions/criteria-options.ts";
 
 describe("competition queue selector", () => {
   test("partitions every one of the 23 canonical queues by game variant", () => {

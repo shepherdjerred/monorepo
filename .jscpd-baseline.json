@@ -812,18 +812,6 @@
       "clones": 1,
       "tokens": 66
     },
-    "packages/scout-for-lol/packages/app/src/components/competition/competition-builder.tsx|packages/scout-for-lol/packages/app/src/components/competition/competition-builder.tsx": {
-      "clones": 1,
-      "tokens": 67
-    },
-    "packages/scout-for-lol/packages/app/src/components/competition/competition-criteria-fields.tsx|packages/scout-for-lol/packages/app/src/components/competition/competition-criteria-fields.tsx": {
-      "clones": 1,
-      "tokens": 67
-    },
-    "packages/scout-for-lol/packages/app/src/components/competition/competition-criteria-fields.tsx|packages/scout-for-lol/packages/app/src/components/competition/competition-queue-fields.tsx": {
-      "clones": 1,
-      "tokens": 68
-    },
     "packages/scout-for-lol/packages/app/src/components/dialogs/merge-players-dialog.tsx|packages/scout-for-lol/packages/app/src/components/dialogs/transfer-account-dialog.tsx": {
       "clones": 1,
       "tokens": 65

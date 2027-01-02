@@ -12,7 +12,6 @@ import {
   ExploreQuestionSchema,
   FeedbackBodySchema,
   PlayerAliasSchema,
-  PlayerIdSchema,
   PermissionSchema,
   RegionSchema,
   ReportDescriptionSchema,
@@ -27,7 +26,6 @@ import {
 import { z } from "zod";
 import {
   CompetitionCronSchema,
-  CompetitionScheduledUpdatesSchema,
   ReportScheduleTimezoneSchema,
 } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 
@@ -318,16 +316,6 @@ export const CompetitionFormValueSchema = z
   });
 
 export type CompetitionFormValue = z.input<typeof CompetitionFormValueSchema>;
-
-export const CompetitionBuilderFormValueSchema =
-  CompetitionFormValueSchema.safeExtend({
-    initialPlayerIds: z.array(PlayerIdSchema).max(100),
-    scheduledUpdates: CompetitionScheduledUpdatesSchema,
-  });
-
-export type CompetitionBuilderFormValue = z.input<
-  typeof CompetitionBuilderFormValueSchema
->;
 
 export const CompetitionAnalysisTimezoneFormSchema = z.object({
   timezone: ReportScheduleTimezoneSchema,

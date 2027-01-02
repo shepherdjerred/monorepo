@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 86398,
-        "modules": 639,
-        "transitivePairs": 9019,
-        "edgesPerModule": 3.05,
-        "exports": 2183,
+        "sourceLines": 85008,
+        "modules": 641,
+        "transitivePairs": 9193,
+        "edgesPerModule": 3.04,
+        "exports": 2170,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Requirement: the approved redesign of the competition list and page, where a member sees what they are in, the standings, rank-reset notes and players with no rank recorded. The design system's rows, panels and StandingsRow draw them; what is new is the list and page views, the standings and date words they share, and their stories. Deleted in exchange: the leaderboard panel, the official standings table, the criteria summary and the old panel stories."
+      "reason": "Requirement: the approved redesign creates and edits a competition on one short form, and setup uses the same one. The old builder and its criteria and date fields did this in separate steps, so they are replaced instead of reused; the new modules are the form's defaults, choices and locked summary as testable code, and one labelled select. Deleted in exchange: the builder's basics, entrants, review and sections, the criteria and date fields, the builder state and the scenarios."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
