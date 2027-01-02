@@ -1,0 +1,669 @@
+[
+  {
+    "id": "deep_freeze",
+    "slug": "deep-freeze",
+    "title": "Deep Freeze",
+    "theme": "winter",
+    "firstDay": "01-15",
+    "lastDay": "01-21",
+    "tagline": "Bring your fishing rod and help stock the icehouse.",
+    "command": "seasonal",
+    "currency": "Frost Marks",
+    "shopGraceDays": 0,
+    "about": [
+      {
+        "type": "text",
+        "text": "Deep Freeze runs January 15–21. Fish for derby prizes and help stock the town icehouse."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Ice-fishing derby Catch fish where precipitation falls as snow to climb the leaderboard. See the standings with /seasonal top coldwater_derby.",
+          "Stock the Icehouse Hold ice or packed ice and use /seasonal deliver. Donate at least 16 blocks to share in each milestone.",
+          "Winter training Skill XP is multiplied by 1.5 on Saturday and Sunday during the event."
+        ]
+      }
+    ],
+    "activities": [
+      {
+        "id": "coldwater_derby",
+        "name": "Deep Freeze Fishing Derby",
+        "kind": "contest",
+        "rules": ["The top 5 win prizes when it ends."],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "stock_the_icehouse",
+        "name": "Stock the Icehouse",
+        "kind": "goal",
+        "rules": [
+          "Hold ice or packed ice and use /seasonal deliver.",
+          "Server milestones at 128, 384, and 768.",
+          "Add at least 16 yourself to share the rewards."
+        ],
+        "howTo": "Hold ice or packed ice and use /seasonal deliver.",
+        "outOf": null
+      },
+      {
+        "id": "winter_training",
+        "name": "Winter Training",
+        "kind": "xpBoost",
+        "rules": ["1.5× skill XP on weekends of the event."],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "heartstorm",
+    "slug": "heartstorm",
+    "title": "Heartstorm",
+    "theme": "valentines",
+    "firstDay": "02-10",
+    "lastDay": "02-16",
+    "tagline": "Take a gift across town and keep an eye out for hidden hearts.",
+    "command": "seasonal",
+    "currency": "Heart Charms",
+    "shopGraceDays": 2,
+    "about": [
+      {
+        "type": "text",
+        "text": "Heartstorm runs February 10–16. Find the ten hearts around Spawn to earn Heart Charms and the Heartfinder title."
+      },
+      {
+        "type": "text",
+        "text": "Talk to Nat at the tavern to help carry gifts. Use /shop heartstorm for flowers, candles, and decorations."
+      }
+    ],
+    "activities": [
+      {
+        "id": "hidden_hearts",
+        "name": "Hidden Hearts",
+        "kind": "hunt",
+        "rules": ["10 to find.", "Rewards at 3, 6, and 10 finds."],
+        "howTo": null,
+        "outOf": 10
+      },
+      {
+        "id": "heartstorm_gifts",
+        "name": "Gift Deliveries",
+        "kind": "quests",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "heartstorm_market",
+        "name": "Heartstorm Gift Stall",
+        "kind": "shop",
+        "rules": ["Open it with /shop heartstorm."],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "green_gale",
+    "slug": "green-gale",
+    "title": "Green Gale",
+    "theme": "spring",
+    "firstDay": "03-14",
+    "lastDay": "03-20",
+    "tagline": "A spring gale scattered clovers from the town paths to the night mobs.",
+    "command": "seasonal",
+    "currency": "Lucky Clovers",
+    "shopGraceDays": 0,
+    "about": [
+      {
+        "type": "text",
+        "text": "Green Gale runs March 14–20. Ferns can drop from zombies, skeletons, and spiders you defeat. Higher-level mobs have a better chance."
+      },
+      {
+        "type": "text",
+        "text": "A separate hunt in Spawn has eight clovers. Right-click each display and find them all for the Cloverkeeper title."
+      }
+    ],
+    "activities": [
+      {
+        "id": "lucky_clover_drops",
+        "name": "Lucky Clover Drops",
+        "kind": "drops",
+        "rules": [
+          "Fern can drop from: zombie, husk, drowned, skeleton, and stray.",
+          "Fern can drop from: spider and cave spider."
+        ],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "clover_hunt",
+        "name": "Clover Hunt",
+        "kind": "hunt",
+        "rules": ["8 to find.", "Rewards at 3 and 8 finds."],
+        "howTo": null,
+        "outOf": 8
+      }
+    ]
+  },
+  {
+    "id": "thaw_festival",
+    "slug": "thaw-festival",
+    "title": "Thaw Festival",
+    "theme": "easter",
+    "firstDay": "04-04",
+    "lastDay": "04-10",
+    "tagline": "Mera needs a hand with her chicks, and the eggs have gone missing.",
+    "command": "seasonal",
+    "currency": "Thaw Blossoms",
+    "shopGraceDays": 2,
+    "about": [
+      {
+        "type": "text",
+        "text": "Thaw Festival runs April 4–10. Find twelve hidden eggs around Spawn. The full set earns the Eggsleuth title."
+      },
+      {
+        "type": "text",
+        "text": "Mera has a chick-keeping quest south of Spawn. The Thaw Market at /shop thaw-festival sells supplies and spring decorations for Thaw Blossoms."
+      }
+    ],
+    "activities": [
+      {
+        "id": "thaw_eggs",
+        "name": "Thaw Egg Hunt",
+        "kind": "hunt",
+        "rules": ["12 to find.", "Rewards at 4, 8, and 12 finds."],
+        "howTo": null,
+        "outOf": 12
+      },
+      {
+        "id": "meet_mera",
+        "name": "Mera the Chick Keeper",
+        "kind": "npc",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "chick_keeper_quests",
+        "name": "Feed the Flock",
+        "kind": "quests",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "thaw_market",
+        "name": "Thaw Market",
+        "kind": "shop",
+        "rules": ["Open it with /shop thaw-festival."],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "bloomstorm",
+    "slug": "bloomstorm",
+    "title": "Bloomstorm",
+    "theme": "spring",
+    "firstDay": "05-15",
+    "lastDay": "05-21",
+    "tagline": "Plant five thousand flowers and saplings together.",
+    "command": "seasonal",
+    "currency": "Bloom Petals",
+    "shopGraceDays": 0,
+    "about": [
+      {
+        "type": "text",
+        "text": "Bloomstorm runs May 15–21. Plant flowers and saplings to help the server reach 5,000. Keep at least 20 of your own plantings in place to qualify for rewards. The final milestone grants Bloomkeeper."
+      },
+      {
+        "type": "text",
+        "text": "Perry the beekeeper has a quest southwest of Spawn. /seasonal shows the community total."
+      }
+    ],
+    "activities": [
+      {
+        "id": "plant_the_bloom",
+        "name": "Plant the Bloom",
+        "kind": "goal",
+        "rules": [
+          "Plant saplings or common small flowers in Survival.",
+          "Server milestones at 500, 2,000, and 5,000.",
+          "Add at least 20 yourself to share the rewards."
+        ],
+        "howTo": "Plant saplings or common small flowers in Survival.",
+        "outOf": null
+      },
+      {
+        "id": "meet_perry",
+        "name": "Perry the Beekeeper",
+        "kind": "npc",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "beekeeper_quests",
+        "name": "Hives for the Bloom",
+        "kind": "quests",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "solstice",
+    "slug": "solstice",
+    "title": "Solstice",
+    "theme": "midsummer",
+    "firstDay": "06-18",
+    "lastDay": "06-24",
+    "tagline": "Make the most of the long days with extra skill XP and three sunrise doors.",
+    "command": "seasonal",
+    "currency": "Sun Motes",
+    "shopGraceDays": 0,
+    "about": [
+      {
+        "type": "text",
+        "text": "Solstice runs June 18–24. Earn 25% extra skill XP and check the three sunrise doors around Spawn for one gift per door each day."
+      },
+      {
+        "type": "text",
+        "text": "The doors are east, north, and southwest of Spawn. Gifts include Sun Motes and supplies. Bring six sunflowers to Martha at the windmill to earn Sunward."
+      }
+    ],
+    "activities": [
+      {
+        "id": "long_day_training",
+        "name": "Long Day Training",
+        "kind": "xpBoost",
+        "rules": ["1.25× skill XP every day of the event."],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "sunrise_doors",
+        "name": "Sunrise Doors",
+        "kind": "doors",
+        "rules": [
+          "3 doors around Spawn.",
+          "Each one can be opened once a day."
+        ],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "solstice_flowers",
+        "name": "Sunflowers for Solstice",
+        "kind": "quests",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "skyfire",
+    "slug": "skyfire",
+    "title": "Skyfire",
+    "theme": "midsummer",
+    "firstDay": "07-01",
+    "lastDay": "07-07",
+    "tagline": "Craft two thousand firework rockets together and compete on the rocket leaderboard.",
+    "command": "seasonal",
+    "currency": "Skyfire Sparks",
+    "shopGraceDays": 2,
+    "about": [
+      {
+        "type": "text",
+        "text": "Skyfire runs July 1–7. Every firework rocket you craft counts toward the server's target of 2,000 and your personal contest score. Craft at least 30 rockets yourself to qualify for community rewards."
+      },
+      {
+        "type": "text",
+        "text": "Use /seasonal top rocket_contest to see the standings. The top five earn Skyfire Sparks and first place earns Skyfire Champion. The Skyfire shop sells supplies for Skyfire Sparks."
+      }
+    ],
+    "activities": [
+      {
+        "id": "skyfire_show",
+        "name": "Community Skyfire",
+        "kind": "goal",
+        "rules": [
+          "Craft firework rockets in Survival.",
+          "Server milestones at 300, 1,000, and 2,000.",
+          "Add at least 30 yourself to share the rewards."
+        ],
+        "howTo": "Craft firework rockets in Survival.",
+        "outOf": null
+      },
+      {
+        "id": "rocket_contest",
+        "name": "Rocket Crafting Contest",
+        "kind": "contest",
+        "rules": ["The top 5 win prizes when it ends."],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "skyfire_supplies",
+        "name": "Skyfire Supply Stall",
+        "kind": "shop",
+        "rules": ["Open it with /shop skyfire."],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "deepwater_derby",
+    "slug": "deepwater-derby",
+    "title": "Deepwater Derby",
+    "theme": "summer",
+    "firstDay": "08-14",
+    "lastDay": "08-20",
+    "tagline": "Reel in fish for the derby or search Spawn for lost treasure.",
+    "command": "seasonal",
+    "currency": "Tide Pearls",
+    "shopGraceDays": 0,
+    "about": [
+      {
+        "type": "text",
+        "text": "Deepwater Derby runs August 14–20. Cod, salmon, tropical fish, and pufferfish all count toward your contest score. The top five win Tide Pearls and first place earns Deepwater Champion."
+      },
+      {
+        "type": "text",
+        "text": "Ten pieces of shipwreck treasure are also hidden around Spawn. Check your progress with /seasonal."
+      }
+    ],
+    "activities": [
+      {
+        "id": "summer_catch",
+        "name": "Summer Catch",
+        "kind": "contest",
+        "rules": ["The top 5 win prizes when it ends."],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "shipwreck_treasure",
+        "name": "Shipwreck Treasure",
+        "kind": "hunt",
+        "rules": ["10 to find.", "Rewards at 3, 7, and 10 finds."],
+        "howTo": null,
+        "outOf": 10
+      }
+    ]
+  },
+  {
+    "id": "harvest_moon",
+    "slug": "harvest-moon",
+    "title": "Harvest Moon",
+    "theme": "harvest",
+    "firstDay": "09-20",
+    "lastDay": "09-26",
+    "tagline": "Bring in the crops and help the server harvest twenty thousand together.",
+    "command": "seasonal",
+    "currency": "Harvest Sheaves",
+    "shopGraceDays": 2,
+    "about": [
+      {
+        "type": "text",
+        "text": "Harvest Moon runs September 20–26. Harvest fully grown wheat, carrots, potatoes, beetroot, nether wart, or cocoa to help the server reach 20,000."
+      },
+      {
+        "type": "text",
+        "text": "Harvest at least 128 crops yourself to qualify for community rewards. Reach the final milestone together to earn Harvester. The Harvest Market opens with /shop harvest-moon."
+      }
+    ],
+    "activities": [
+      {
+        "id": "harvest_together",
+        "name": "Harvest Together",
+        "kind": "goal",
+        "rules": [
+          "Harvest grown crops in Survival.",
+          "Server milestones at 2,000, 8,000, and 20,000.",
+          "Add at least 128 yourself to share the rewards."
+        ],
+        "howTo": "Harvest grown crops in Survival.",
+        "outOf": null
+      },
+      {
+        "id": "harvest_market",
+        "name": "Harvest Market",
+        "kind": "shop",
+        "rules": ["Open it with /shop harvest-moon."],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "stormnight",
+    "slug": "stormnight",
+    "title": "Stormnight",
+    "theme": "halloween",
+    "firstDay": "10-25",
+    "lastDay": "10-31",
+    "tagline": "The lanterns are lit and the doors are knocking back. Trick-or-treat around spawn, hunt the lost jack-o'-lanterns, and keep an eye on what the zombies drop.",
+    "command": "seasonal",
+    "currency": "Lantern Sweets",
+    "shopGraceDays": 2,
+    "about": [
+      {
+        "type": "text",
+        "text": "Find all twelve jack-o'-lanterns to earn the Lantern Hunter title and Lantern Sweets. Spend Lantern Sweets on treats and decorations at /shop stormnight."
+      },
+      {
+        "type": "text",
+        "text": "The lanterns are lit and the doors around spawn are knocking back. Stormnight runs until October 31."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Trick or treat: every one of the 11 marked doors around spawn gives you a treat (or a trick) once a day.",
+          "Lost jack-o'-lanterns: 12 of them are hiding around town. Find 3, 6 and all 12 for rewards.",
+          "Candy drops: zombies, skeletons, spiders and witches are carrying sweets. Tougher monsters carry more."
+        ]
+      },
+      {
+        "type": "text",
+        "text": "Type /seasonal in game to see your progress. Happy haunting!"
+      }
+    ],
+    "activities": [
+      {
+        "id": "trick_or_treat",
+        "name": "Trick or Treat",
+        "kind": "doors",
+        "rules": [
+          "11 doors around Spawn.",
+          "Each one can be opened once a day."
+        ],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "jack_o_lanterns",
+        "name": "Lost jack-o'-lanterns",
+        "kind": "hunt",
+        "rules": ["12 to find.", "Rewards at 3, 6, and 12 finds."],
+        "howTo": null,
+        "outOf": 12
+      },
+      {
+        "id": "candy",
+        "name": "Monster Candy",
+        "kind": "drops",
+        "rules": [
+          "Cookie can drop from: zombie, husk, drowned, and zombie villager.",
+          "Pumpkin pie can drop from: skeleton, stray, spider, and cave spider.",
+          "Sugar can drop from: witch."
+        ],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "candy_market",
+        "name": "Stormnight Candy Market",
+        "kind": "shop",
+        "rules": ["Open it with /shop stormnight."],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "hearthfeast",
+    "slug": "hearthfeast",
+    "title": "Hearthfeast",
+    "theme": "thanksgiving",
+    "firstDay": "11-20",
+    "lastDay": "11-26",
+    "tagline": "Bake for Bobert and help fill the community table.",
+    "command": "seasonal",
+    "currency": "Hearth Crumbs",
+    "shopGraceDays": 0,
+    "about": [
+      {
+        "type": "text",
+        "text": "Hearthfeast runs November 20–26. Bobert has a cooking quest outside the bakery. Bake and deliver the order to earn Feast Maker."
+      },
+      {
+        "type": "text",
+        "text": "Complete at least one bakery order to share in each community milestone. The town needs 30 orders to fill the table. Use /seasonal to check progress."
+      }
+    ],
+    "activities": [
+      {
+        "id": "community_feast",
+        "name": "Community Feast",
+        "kind": "goal",
+        "rules": [
+          "Complete the Hearthfeast Bakery Order quest.",
+          "Server milestones at 5, 15, and 30.",
+          "Add at least 1 yourself to share the rewards."
+        ],
+        "howTo": "Complete the Hearthfeast Bakery Order quest.",
+        "outOf": null
+      },
+      {
+        "id": "bakery_orders",
+        "name": "Hearthfeast Bakery Order",
+        "kind": "quests",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  },
+  {
+    "id": "winter_vigil",
+    "slug": "winter-vigil",
+    "title": "Winter Vigil",
+    "theme": "winter",
+    "firstDay": "12-24",
+    "lastDay": "01-01",
+    "tagline": "Snow blankets Spawn — open Advent doors, hunt Lost Presents, and keep the Winter Vigil bright.",
+    "command": "vigil",
+    "currency": "Vigil Embers",
+    "shopGraceDays": 2,
+    "about": [
+      {
+        "type": "text",
+        "text": "Snow has blanketed Spawn and the lanterns are lit across the square — Winter Vigil runs December 24 through January 1 (Pacific time)!"
+      },
+      {
+        "type": "text",
+        "text": "What's happening in Spawn"
+      },
+      {
+        "type": "list",
+        "items": [
+          "9 Advent Doors: A new marked door unlocks in Spawn each day. Run /vigil doors in game for landmark clues and look for the glowing beacons above unlocked doors. Rewards include Vigil Embers, Crystals, treats, scrolls, and rare Storm Shards.",
+          "15 Lost Presents: Find 5, 10, and all 15 hidden presents around town for Vigil Embers, Crystals, the Frostbolt spellbook, Storm Shards, and the Vigil Keeper title.",
+          "Light the Vigil (Community Goal): Every lantern, candle, and campfire placed anywhere in Survival counts toward 1,500. Place at least 10 yourself to share in every milestone tier!",
+          "Winter Vigil Quests & Daily Errand: Talk to the Vigil Keeper at the snowy market stall in /spawn for a 3-part holiday story arc awarding the event-exclusive Hearthglow spellbook, Solstice Watch title, and a Storm Shard — plus a daily errand (Stoking the Vigil) for 10 Vigil Embers and 25 Crystals every day.",
+          "Winter Vigil Market (/shop winter-vigil): Spend your Vigil Embers on the exclusive Hearthbearer title, the Snowglobe spellbook, four interactive holiday keepsakes (Spiced Winter Cocoa, Everfrost Bell, Vigil Keepsake Lantern, Everlasting Snowball), Storm Shards, Crystals, and rare winter building blocks."
+        ]
+      },
+      {
+        "type": "text",
+        "text": "Important dates"
+      },
+      {
+        "type": "list",
+        "items": [
+          "Dec 24 – Jan 1: Full Winter Vigil activities, quests, Advent doors, and Lost Presents.",
+          "Jan 2 – Jan 3 (Grace Period): The Vigil Keeper and /shop winter-vigil stay open for two extra days so you can spend remaining Vigil Embers.",
+          "Jan 4: Unspent Vigil Embers expire and festive decorations pack away.",
+          "Jan 25: Spawn's winter snow automatically thaws back to green."
+        ]
+      },
+      {
+        "type": "text",
+        "text": "Type /vigil in game to track your progress, /vigil doors for Advent door clues, and check live event standings on stats.ts-mc.net. Warm solstice wishes from all of us on The Storm!"
+      }
+    ],
+    "activities": [
+      {
+        "id": "advent",
+        "name": "Advent Doors",
+        "kind": "doors",
+        "rules": [
+          "9 doors around Spawn.",
+          "A new one opens each day, for one visit."
+        ],
+        "howTo": null,
+        "outOf": 9
+      },
+      {
+        "id": "presents",
+        "name": "Lost Presents",
+        "kind": "hunt",
+        "rules": ["15 to find.", "Rewards at 5, 10, and 15 finds."],
+        "howTo": null,
+        "outOf": 15
+      },
+      {
+        "id": "light_the_vigil",
+        "name": "Light the Vigil",
+        "kind": "goal",
+        "rules": [
+          "Place lanterns, candles or campfires in Survival.",
+          "Server milestones at 250, 750, and 1,500.",
+          "Add at least 10 yourself to share the rewards."
+        ],
+        "howTo": "Place lanterns, candles or campfires in Survival.",
+        "outOf": null
+      },
+      {
+        "id": "vigil_quests",
+        "name": "Winter Vigil Quests",
+        "kind": "quests",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "vigil_market",
+        "name": "Winter Vigil Market",
+        "kind": "shop",
+        "rules": ["Open it with /shop winter-vigil."],
+        "howTo": null,
+        "outOf": null
+      },
+      {
+        "id": "vigil_keeper",
+        "name": "Vigil Keeper",
+        "kind": "npc",
+        "rules": [],
+        "howTo": null,
+        "outOf": null
+      }
+    ]
+  }
+]

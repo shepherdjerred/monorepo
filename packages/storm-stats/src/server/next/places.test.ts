@@ -4,6 +4,7 @@
  * fails if what names a player also carries a place.
  */
 import { afterAll, expect, test } from "vitest";
+import { pacificCalendarDay } from "@shepherdjerred/storm-theme/seasonal-calendar";
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import {
@@ -20,6 +21,9 @@ import {
   WORLD_IDS,
   WORLDS_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
+import { EVENTS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/events.ts";
+import { currentOrNextOccurrence } from "@shepherdjerred/storm-stats/shared/next/events-dates.ts";
+import { EVENT_CONTENT } from "./events/content.ts";
 import { NEXT_READS } from "./reads.ts";
 
 const NOW = new Date("2026-12-20T20:00:00.000Z");
@@ -87,6 +91,15 @@ function addresses(path: string): readonly Record<string, string>[] {
       "SELECT DISTINCT town_name AS value FROM player_gameplay WHERE town_name IS NOT NULL",
     ).map((name) => ({ name }));
   if (path === `${WORLDS_API_PATH}/:id`) return WORLD_IDS.map((id) => ({ id }));
+  if (path === `${EVENTS_API_PATH}/:id`)
+    return EVENT_CONTENT.map(({ slug }) => ({ id: slug }));
+  if (path === `${EVENTS_API_PATH}/:id/:year`)
+    return EVENT_CONTENT.map((event) => ({
+      id: event.slug,
+      year: String(
+        currentOrNextOccurrence(event, pacificCalendarDay(NOW)).year,
+      ),
+    }));
   throw new Error(`No sample address for ${path}`);
 }
 

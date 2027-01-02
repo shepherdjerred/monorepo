@@ -4,7 +4,7 @@ import { keepsCurrentClient, matchNextPage, nextPageTitle } from "./pages.ts";
 test.each([
   ["/", "overview", "Server Stats"],
   ["/events", "events", "Events"],
-  ["/events/deep-freeze/2026", "event", "Deep freeze 2026 · Events"],
+  ["/events/deep-freeze/2026", "event", "Deep Freeze 2026 · Events"],
   ["/perks/mining", "perk", "Mining · Perks"],
   ["/towns/Example%20Town", "town", "Example Town · Towns"],
   ["/items/oak_log", "item", "Oak log · Item prices"],
@@ -21,6 +21,7 @@ test.each([
   "/worlds/unknown",
   "/items/Not-An-Item",
   "/events/deep-freeze/later",
+  "/events/unknown/2026",
   "/events/deep-freeze",
   "/player",
   "/towns/a/b",

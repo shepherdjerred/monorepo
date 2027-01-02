@@ -5,6 +5,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { staticPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
+import { EVENT_TITLES } from "./events-titles.ts";
 
 type PageParams = Readonly<Record<string, string>>;
 
@@ -47,10 +48,12 @@ export const NEXT_PAGES = {
   events: { path: "/events", title: "Events" },
   event: {
     path: "/events/$id/$year",
-    title: ({ id = "", year = "" }) =>
-      /^[a-z][a-z0-9-]*$/u.test(id) && /^20\d\d$/u.test(year)
-        ? `${inWords(id)} ${year}`
-        : null,
+    title: ({ id = "", year = "" }) => {
+      const event = EVENT_TITLES.get(id);
+      return event === undefined || !/^20\d\d$/u.test(year)
+        ? null
+        : `${event} ${year}`;
+    },
     group: "Events",
   },
   perks: { path: "/perks", title: "Perks" },

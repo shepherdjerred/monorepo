@@ -121,6 +121,11 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
+    // The same for the event settings the Events pages show.
+    input: "packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     // Cargo path dependency. A workspace edge would make the services' browser
     // suites build Rust, which the Playwright image cannot.
     input: "packages/otel-rust/",
