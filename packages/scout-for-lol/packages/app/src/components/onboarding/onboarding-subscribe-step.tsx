@@ -3,7 +3,7 @@ import {
   type DiscordChannelId,
   DiscordChannelIdSchema,
 } from "@scout-for-lol/data";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-form";
 import { useTRPC } from "#src/lib/query/trpc.ts";
@@ -71,6 +71,9 @@ export function OnboardingSubscribeStep(props: {
   // onSelfAdded so the wizard anchors suggestions on the just-added
   // subscription rather than guessing from the guild's paginated list.
   const submittedSelf = useRef<OnboardingSelfSubscription | null>(null);
+  // The browser remembers that a field was submitted, and would edge the
+  // emptied required fields in red, so each added player starts new ones.
+  const [added, setAdded] = useState(0);
   const initialValue =
     props.mode === "self"
       ? {
@@ -102,6 +105,7 @@ export function OnboardingSubscribeStep(props: {
           queryKey: trpc.player.suggestTeammates.pathKey(),
         });
         form.reset(emptySubscriptionFormValue(initialChannel));
+        setAdded((count) => count + 1);
       }
     },
   });
@@ -194,6 +198,7 @@ export function OnboardingSubscribeStep(props: {
           >
             <fieldset disabled={isPending} className="m-0 border-0 p-0">
               <SubscriptionFields
+                key={added}
                 form={form}
                 idPrefix={props.mode === "self" ? "onb-self" : "onb-more"}
                 guildId={props.guildId}
