@@ -3,11 +3,10 @@ import type { CompletedMatch } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { RankedBadge } from "#src/html/ranked-badge/index.tsx";
 import { renderTeam } from "#src/html/team.tsx";
-import { round } from "remeda";
 import { font, fontForText } from "@scout-for-lol/design-system/satori/fonts";
 
 export function Report({ match }: { match: CompletedMatch }) {
-  const minutes = round(match.durationInSeconds / 60, 0);
+  const minutes = Math.floor(match.durationInSeconds / 60);
 
   // Use the first player for summary fields (backwards compatible)
   const mainPlayer = match.players[0];
