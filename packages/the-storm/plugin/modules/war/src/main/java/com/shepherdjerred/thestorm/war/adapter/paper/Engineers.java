@@ -35,14 +35,16 @@ final class Engineers {
 
   private final Ranks ranks;
   private final Turrets turrets;
+  private final Works works;
   private final Map<Block, BlockData> holes = new LinkedHashMap<>();
   private final Map<UUID, Double> rests = new HashMap<>();
   private int laid;
   private int built;
 
-  Engineers(Ranks ranks, Turrets turrets) {
+  Engineers(Ranks ranks, Turrets turrets, Works works) {
     this.ranks = ranks;
     this.turrets = turrets;
+    this.works = works;
   }
 
   /** A blast is about to take {@code blocks}; those somebody could stand on are to be put back. */
@@ -106,8 +108,8 @@ final class Engineers {
       var before = holes.remove(hole);
       if (before == null) continue;
       // Stairs and slabs keep their shape, because routes were worked out for it.
-      hole.setBlockData(
-          before.isOccluding() ? Material.COBBLESTONE.createBlockData() : before, false);
+      works.set(
+          hole, before.isOccluding() ? Material.COBBLESTONE.createBlockData() : before, false);
       laid++;
     }
     if (near.isEmpty()) return false;

@@ -207,7 +207,7 @@ public final class DemoWars {
                 bots,
                 new Setup.Forces(request.size(), request.gear(), request.role() == Role.DRILL)));
     running = war;
-    clock = context.scheduler().repeatOnMainThread(STEP, STEP, () -> step(sender, request));
+    clock = context.scheduler().repeatOnMainThread(STEP, STEP, () -> carryOn(sender, request));
     var conquest = war.war().conquest();
     context
         .logger()
@@ -247,6 +247,17 @@ public final class DemoWars {
     world.setGameRule(GameRules.PVP, true);
     world.setTime(NOON);
     world.setStorm(false);
+  }
+
+  /** A war that breaks down is called off, and the town put back, rather than left half running. */
+  private void carryOn(CommandSender sender, Request request) {
+    try {
+      step(sender, request);
+    } catch (IllegalStateException failure) {
+      context.logger().error("The demo war broke down", failure);
+      sender.sendMessage(error(WarCopy.broken()));
+      stop();
+    }
   }
 
   private void step(CommandSender sender, Request request) {

@@ -21,4 +21,19 @@ final class Armory {
       case DIAMOND -> new SimBattle.Arms(20, 6, 7, SWORD);
     };
   }
+
+  /** What a sapper has: {@code gear}, but for a leather chestplate. */
+  static SimBattle.Arms sapper(Gear gear) {
+    var arms = arms(gear);
+    var armor =
+        switch (gear) {
+          case NONE, MIXED -> 3;
+          case LEATHER -> 7;
+          case COPPER -> 9;
+          case IRON -> 12;
+          case DIAMOND -> 15;
+        };
+    var toughness = gear == Gear.DIAMOND ? 4 : 0;
+    return new SimBattle.Arms(armor, toughness, arms.damage(), arms.swingsPerSecond());
+  }
 }

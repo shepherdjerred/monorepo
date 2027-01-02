@@ -10,7 +10,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 
 /** Calibrated motor and capsule collisions for the diagnostic sim, never native Paper evidence. */
 final class SimPhysics {
-  private static final double RADIUS = 0.299;
+  static final double RADIUS = 0.299;
   private static final double HEIGHT = 1.8;
   private static final double EPSILON = 1e-6;
   // Vanilla walks a grounded body up a ledge this high without a jump.
@@ -182,7 +182,7 @@ final class SimPhysics {
     for (var x = cell(feet.x() - RADIUS); x <= cell(feet.x() + RADIUS); x++) {
       for (var z = cell(feet.z() - RADIUS); z <= cell(feet.z() + RADIUS); z++) {
         for (var y = cell(lower - 1); y <= cell(feet.y()); y++) {
-          var top = top(new BlockPos(x, y, z));
+          var top = ground.top(new BlockPos(x, y, z), feet);
           if (top >= lower - EPSILON && top <= feet.y() + EPSILON) highest = Math.max(highest, top);
         }
       }
@@ -193,17 +193,20 @@ final class SimPhysics {
   private boolean clear(Vec3 feet) {
     for (var x = cell(feet.x() - RADIUS); x <= cell(feet.x() + RADIUS); x++) {
       for (var z = cell(feet.z() - RADIUS); z <= cell(feet.z() + RADIUS); z++) {
-        for (var y = cell(feet.y() + EPSILON); y <= cell(feet.y() + HEIGHT - EPSILON); y++) {
+        var low = cell(feet.y() + EPSILON);
+        // A fence reaches up out of the cell below.
+        if (reaches(new BlockPos(x, low - 1, z), feet)) return false;
+        for (var y = low; y <= cell(feet.y() + HEIGHT - EPSILON); y++) {
           var block = new BlockPos(x, y, z);
-          if (outside(block) || top(block) > feet.y() + EPSILON) return false;
+          if (outside(block) || reaches(block, feet)) return false;
         }
       }
     }
     return true;
   }
 
-  private double top(BlockPos block) {
-    return ground.top(block);
+  private boolean reaches(BlockPos block, Vec3 feet) {
+    return ground.top(block, feet) > feet.y() + EPSILON;
   }
 
   private boolean outside(BlockPos block) {

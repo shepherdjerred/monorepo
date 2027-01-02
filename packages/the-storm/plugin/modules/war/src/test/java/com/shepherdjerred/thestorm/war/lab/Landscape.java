@@ -26,7 +26,7 @@ final class Landscape {
 
   /** The same town, to be changed separately from here on. */
   Landscape copy() {
-    return new Landscape(blocks.copy(), stuff.clone());
+    return new Landscape(new BlockGrid(blocks.publish()), stuff.clone());
   }
 
   BlockGrid blocks() {

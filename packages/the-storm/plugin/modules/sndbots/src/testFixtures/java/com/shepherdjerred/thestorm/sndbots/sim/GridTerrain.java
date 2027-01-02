@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.sndbots.sim;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.AABB;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Standing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
@@ -35,9 +36,9 @@ final class GridTerrain implements MovementSafety.Terrain {
     this.lodged = Set.copyOf(overlapping(at));
   }
 
-  /** Whether the block just under the middle of a body holds it up, as the server asks it. */
+  /** Whether a block holds a body up, by the rule the server's battles have. */
   static boolean stands(BlockGrid blocks, Vec3 feet) {
-    return !BlockBoxes.of(blocks.at(BlockPos.of(feet.plus(0, -0.05, 0)))).isEmpty();
+    return Standing.on(feet, cell -> BlockBoxes.of(blocks.at(cell)));
   }
 
   @Override
@@ -150,7 +151,12 @@ final class GridTerrain implements MovementSafety.Terrain {
             && surface.getAsDouble() >= point.y() - drop;
       }
     }
-    return false;
+    // A fence reaches up out of its own cell.
+    var tall = topUnder(new BlockPos(floor(point.x()), bottom - 1, floor(point.z())), point);
+    return tall.isPresent()
+        && tall.getAsDouble() > bottom
+        && tall.getAsDouble() <= point.y() + EPSILON
+        && tall.getAsDouble() >= point.y() - drop;
   }
 
   /** The top of what is in {@code cell} right under {@code point}. */

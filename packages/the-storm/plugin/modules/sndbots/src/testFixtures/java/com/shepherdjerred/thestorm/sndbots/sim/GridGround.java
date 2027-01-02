@@ -10,11 +10,19 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.StairQuarters;
 record GridGround(BlockGrid blocks) implements SimGround {
 
   @Override
-  public double top(BlockPos block) {
+  public double top(BlockPos block, Vec3 feet) {
     var top = Double.NEGATIVE_INFINITY;
-    for (var box : BlockBoxes.of(blocks.at(block))) top = Math.max(top, box.max().y());
-    // A body is only ever checked against the cells it is in, so a fence counts as one block here.
-    return block.y() + Math.min(1, top);
+    for (var box : BlockBoxes.of(blocks.at(block))) {
+      if (meets(feet.x() - block.x(), box.min().x(), box.max().x())
+          && meets(feet.z() - block.z(), box.min().z(), box.max().z())) {
+        top = Math.max(top, box.max().y());
+      }
+    }
+    return block.y() + top;
+  }
+
+  private static boolean meets(double middle, double low, double high) {
+    return middle + SimPhysics.RADIUS > low && middle - SimPhysics.RADIUS < high;
   }
 
   @Override

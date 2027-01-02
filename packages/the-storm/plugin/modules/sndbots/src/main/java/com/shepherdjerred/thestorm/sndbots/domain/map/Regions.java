@@ -26,7 +26,7 @@ public final class Regions {
 
   private final int[] regionOfNode;
   private final List<Vec3> centroids;
-  private final BitSet visibility;
+  private final RegionPairs visibility;
 
   /**
    * @param regionOfNode the region of each node
@@ -34,24 +34,36 @@ public final class Regions {
    * @param visibility bit {@code a * count + b} set when region a can see region b
    */
   public Regions(int[] regionOfNode, List<Vec3> centroids, BitSet visibility) {
+    this(regionOfNode, centroids, RegionPairs.of(visibility, centroids.size()));
+    if (visibility.length() > tableSize(centroids.size())) {
+      throw new IllegalArgumentException("visibility table larger than region count squared");
+    }
+  }
+
+  private Regions(int[] regionOfNode, List<Vec3> centroids, RegionPairs visibility) {
     this.regionOfNode = regionOfNode.clone();
     this.centroids = List.copyOf(centroids);
-    this.visibility = (BitSet) visibility.clone();
+    this.visibility = visibility;
     var count = this.centroids.size();
     for (var region : this.regionOfNode) {
       if (region < 0 || region >= count) {
         throw new IllegalArgumentException("node region out of range: " + region);
       }
     }
+    tableSize(count);
+  }
+
+  private static int tableSize(int count) {
     if ((long) count * count > Integer.MAX_VALUE) {
       throw new IllegalArgumentException("too many regions for the visibility table: " + count);
     }
-    if (this.visibility.length() > (long) count * count) {
-      throw new IllegalArgumentException("visibility table larger than region count squared");
-    }
+    return count * count;
   }
 
-  /** Clusters {@code graph} and samples sight lines through {@code grid}. */
+  /**
+   * Clusters {@code graph}. Which regions see which is sampled through {@code grid}, each pair when
+   * it is first asked about.
+   */
   public static Regions build(NavGraph graph, VoxelGrid grid) {
     var n = graph.nodeCount();
     var regionOfNode = new int[n];
@@ -70,27 +82,28 @@ public final class Regions {
       }
       centroids.add(sum.scale(1.0 / nodes.size()));
     }
-    var visibility = sampleVisibility(graph, grid, members);
-    markNeighbours(graph, regionOfNode, members.size(), visibility);
-    return new Regions(regionOfNode, centroids, visibility);
+    var joined = neighbours(graph, regionOfNode, members.size());
+    return new Regions(
+        regionOfNode, centroids, new RegionSight(grid, samples(graph, members), joined));
   }
 
   /**
    * Regions joined by an edge can always see each other across the join, however the samples fell;
    * this keeps doorways between chunks from being culled.
    */
-  private static void markNeighbours(
-      NavGraph graph, int[] regionOfNode, int count, BitSet visibility) {
+  private static BitSet neighbours(NavGraph graph, int[] regionOfNode, int count) {
+    var joined = new BitSet(tableSize(count));
     for (var node = 0; node < graph.nodeCount(); node++) {
       var a = regionOfNode[node];
       for (var edge = graph.edgeStart(node); edge < graph.edgeEnd(node); edge++) {
         var b = regionOfNode[graph.edgeTarget(edge)];
         if (a != b) {
-          visibility.set(a * count + b);
-          visibility.set(b * count + a);
+          joined.set(a * count + b);
+          joined.set(b * count + a);
         }
       }
     }
+    return joined;
   }
 
   /** Labels every node connected to {@code seed} inside its chunk with {@code region}. */
@@ -123,11 +136,9 @@ public final class Regions {
     return (cx << 42) | (cy << 21) | cz;
   }
 
-  private static BitSet sampleVisibility(
-      NavGraph graph, VoxelGrid grid, List<List<Integer>> members) {
-    var count = members.size();
-    var tableSize = Math.toIntExact((long) count * count);
-    var eyes = new ArrayList<List<Vec3>>(count);
+  /** The eyes that stand for each region when deciding what it can see. */
+  private static List<List<Vec3>> samples(NavGraph graph, List<List<Integer>> members) {
+    var eyes = new ArrayList<List<Vec3>>(members.size());
     for (var nodes : members) {
       var samples = new ArrayList<Vec3>();
       var stride = Math.max(1, nodes.size() / SAMPLES_PER_REGION);
@@ -136,28 +147,7 @@ public final class Regions {
       }
       eyes.add(samples);
     }
-    var visibility = new BitSet(tableSize);
-    for (var a = 0; a < count; a++) {
-      visibility.set(a * count + a);
-      for (var b = a + 1; b < count; b++) {
-        if (anyClear(grid, eyes.get(a), eyes.get(b))) {
-          visibility.set(a * count + b);
-          visibility.set(b * count + a);
-        }
-      }
-    }
-    return visibility;
-  }
-
-  private static boolean anyClear(VoxelGrid grid, List<Vec3> from, List<Vec3> to) {
-    for (var eye : from) {
-      for (var other : to) {
-        if (grid.canSee(eye, other)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    return eyes;
   }
 
   public int count() {
@@ -178,7 +168,7 @@ public final class Regions {
 
   /** Whether someone in region {@code a} might see someone in region {@code b}. */
   public boolean canSee(int a, int b) {
-    return visibility.get(a * count() + b);
+    return visibility.canSee(a, b);
   }
 
   /** The fraction of {@code watchers} regions that can see {@code region}; 0 with no watchers. */
@@ -218,7 +208,7 @@ public final class Regions {
   }
 
   BitSet visibility() {
-    return (BitSet) visibility.clone();
+    return visibility.table();
   }
 
   @Override
@@ -226,7 +216,7 @@ public final class Regions {
     return other instanceof Regions that
         && Arrays.equals(regionOfNode, that.regionOfNode)
         && centroids.equals(that.centroids)
-        && visibility.equals(that.visibility);
+        && visibility().equals(that.visibility());
   }
 
   @Override

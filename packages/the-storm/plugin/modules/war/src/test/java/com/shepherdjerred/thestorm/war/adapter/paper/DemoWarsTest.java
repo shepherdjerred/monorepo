@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
+import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.war.domain.Gear;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import com.shepherdjerred.thestorm.war.domain.Tile;
@@ -170,9 +171,17 @@ final class DemoWarsTest {
   }
 
   @Test
-  void theGroundComesBackEvenWhenAWarWillNotEnd() {
+  void theGroundComesBackEvenWhenAWarBreaksDownOrWillNotEnd() {
     var console = grounds.server.getConsoleSender();
     var was = ground().getType();
+    begin(console, DemoWars.Role.WATCH, 2);
+    ground().setType(Material.WATER);
+    bots.lost = true;
+    pass(20);
+    assertThat(wars.stop(console)).isZero();
+    assertThat(ground().getType()).isEqualTo(was);
+
+    bots.lost = false;
     begin(console, DemoWars.Role.WATCH, 2);
     ground().setType(Material.WATER);
     bots.stuck = true;
@@ -217,6 +226,21 @@ final class DemoWarsTest {
 
     assertThat(grounds.world.getBlockAt(60, Y, 12).getType()).isEqualTo(Material.DISPENSER);
     assertThat(turrets.getAmount()).isEqualTo(number - 1);
+  }
+
+  @Test
+  void automatonsAreToldOfTurretsThatComeAndGo() {
+    var player = grounds.server.addPlayer();
+    begin(player, DemoWars.Role.ATTACK, 2);
+    var arsenal = wars.running().orElseThrow().arsenal();
+    var turret = grounds.world.getBlockAt(60, Y, 12);
+
+    assertThat(arsenal.turrets().place(Side.ATTACKERS, turret)).isTrue();
+    assertThat(bots.changed).last().isEqualTo(new Spot(60, Y, 12));
+    bots.changed.clear();
+    arsenal.turrets().taken(new Tile(3, 0), Side.DEFENDERS);
+    assertThat(turret.getType()).isEqualTo(Material.AIR);
+    assertThat(bots.changed).contains(new Spot(60, Y, 12));
   }
 
   @Test

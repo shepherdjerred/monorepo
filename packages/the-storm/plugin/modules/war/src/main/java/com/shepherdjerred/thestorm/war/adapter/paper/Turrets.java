@@ -6,7 +6,6 @@ import com.shepherdjerred.thestorm.war.domain.WarConfig;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Predicate;
 import java.util.stream.DoubleStream;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -47,17 +46,14 @@ final class Turrets {
   private final WarConfig.Turret rules;
   private final Ranks ranks;
   private final Tags tags;
-  private final Predicate<Block> ground;
+  private final Works works;
   private final List<Turret> turrets = new ArrayList<>();
 
-  /**
-   * @param ground where they may stand: only what a war may change is put back after it
-   */
-  Turrets(WarConfig.Turret rules, Ranks ranks, Tags tags, Predicate<Block> ground) {
+  Turrets(WarConfig.Turret rules, Ranks ranks, Tags tags, Works works) {
     this.rules = rules;
     this.ranks = ranks;
     this.tags = tags;
-    this.ground = ground;
+    this.works = works;
   }
 
   /** Puts a turret at {@code block}; false when something is in the way or it is off the ground. */
@@ -65,7 +61,7 @@ final class Turrets {
     if (!allows(block) || !block.isReplaceable() || block.isLiquid()) return false;
     var mine = turrets.stream().filter(turret -> turret.side == side).toList();
     if (mine.size() >= rules.fielded().perSide()) remove(mine.getFirst());
-    block.setType(Material.DISPENSER);
+    works.set(block, Material.DISPENSER.createBlockData(), true);
     block.getWorld().playSound(block.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6F, 1.4F);
     turrets.add(new Turret(block, side, rules.shots()));
     return true;
@@ -73,7 +69,7 @@ final class Turrets {
 
   /** Whether {@code block} is on ground where turrets may stand. */
   boolean allows(Block block) {
-    return ground.test(block);
+    return works.allows(block);
   }
 
   boolean is(Block block) {
@@ -108,7 +104,7 @@ final class Turrets {
   private void remove(Turret turret) {
     turrets.remove(turret);
     if (turret.block.getType() != Material.DISPENSER) return;
-    turret.block.setType(Material.AIR);
+    works.set(turret.block, Material.AIR.createBlockData(), true);
     turret
         .block
         .getWorld()

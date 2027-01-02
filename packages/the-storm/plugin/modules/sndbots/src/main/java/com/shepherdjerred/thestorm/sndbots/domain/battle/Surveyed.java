@@ -5,11 +5,12 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.BlockClassification;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
 import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Workshare;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -18,19 +19,43 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.LongSupplier;
 
-/** A finished survey and the navigation behind it. */
-public record Surveyed(BattleBots.Field field, NavArtifact nav, Posts.Ground ground, Duration took)
+/**
+ * A finished survey and the navigation behind it.
+ *
+ * @param field what was surveyed
+ * @param terrain the ground there
+ * @param ground where bots can stand on it
+ * @param took how long working that out took
+ */
+public record Surveyed(BattleBots.Field field, Terrain terrain, Posts.Ground ground, Duration took)
     implements BattleBots.Survey {
+
+  /**
+   * The ground as it was surveyed.
+   *
+   * @param nav the ways over it
+   * @param blocks what it is made of
+   */
+  public record Terrain(NavArtifact nav, BlockView blocks) {}
 
   private static final int CHUNK = 16;
 
-  /** Works out where bots can go in {@code field}, whose blocks are {@code blocks}. */
+  /**
+   * Works out where bots can go in {@code field}, whose blocks are {@code blocks}.
+   *
+   * @param work who does the parts that can be shared out
+   */
   public static Surveyed of(
-      BattleBots.Field field, BlockClassification blocks, LongSupplier nanoClock) {
+      BattleBots.Field field, BlockView blocks, Workshare work, LongSupplier nanoClock) {
     var started = nanoClock.getAsLong();
     var nav = MapBaker.bake("battle", blocks, sites(field));
-    var posts = Posts.of(nav);
-    return new Surveyed(field, nav, posts, Duration.ofNanos(nanoClock.getAsLong() - started));
+    var posts = Posts.of(nav, work);
+    return new Surveyed(
+        field, new Terrain(nav, blocks), posts, Duration.ofNanos(nanoClock.getAsLong() - started));
+  }
+
+  public NavArtifact nav() {
+    return terrain.nav();
   }
 
   /** The cells {@code field} covers. */
@@ -77,6 +102,6 @@ public record Surveyed(BattleBots.Field field, NavArtifact nav, Posts.Ground gro
 
   @Override
   public int walkable() {
-    return nav.graph().nodeCount();
+    return nav().graph().nodeCount();
   }
 }

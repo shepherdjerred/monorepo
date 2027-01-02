@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.adapter.citizens;
 
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.Bodies;
-import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.Grounding;
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.TraversalCapture;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.FinalLandingRisk;
@@ -31,26 +31,29 @@ final class BodyMovement {
 
   private Optional<String> lastRefusal = Optional.empty();
   private final TraversalCapture survival;
+  private final Grounding grounding;
   private final java.util.function.BiConsumer<Player, Vector> doors;
   private final java.util.function.BiPredicate<Player, org.bukkit.util.BoundingBox> collisions;
 
-  BodyMovement(TraversalCapture survival) {
-    this(survival, DoorUse::ahead);
+  BodyMovement(TraversalCapture survival, Grounding grounding) {
+    this(survival, DoorUse::ahead, Player::wouldCollideUsing, grounding);
   }
 
   /** Keeps the native interaction query independent from collision/motion adapter tests. */
   BodyMovement(TraversalCapture survival, java.util.function.BiConsumer<Player, Vector> doors) {
-    this(survival, doors, Player::wouldCollideUsing);
+    this(survival, doors, Player::wouldCollideUsing, Grounding.CENTRE);
   }
 
   /** Production always uses the actual entity collision context; tests provide its native seam. */
   BodyMovement(
       TraversalCapture survival,
       java.util.function.BiConsumer<Player, Vector> doors,
-      java.util.function.BiPredicate<Player, org.bukkit.util.BoundingBox> collisions) {
+      java.util.function.BiPredicate<Player, org.bukkit.util.BoundingBox> collisions,
+      Grounding grounding) {
     this.survival = survival;
     this.doors = doors;
     this.collisions = collisions;
+    this.grounding = grounding;
   }
 
   private record Flight(Vec3 origin, Vec3 target, Hop hop, int started) {}
@@ -81,7 +84,7 @@ final class BodyMovement {
     }
     // The centre check misses a body standing on a stair's half step or a block edge; such a body
     // kept a stale take-off origin, and every retried jump was judged from it and refused.
-    var grounded = SnapshotCapture.onGround(player) || terrain.grounded(position);
+    var grounded = grounding.stands(player) || terrain.grounded(position);
     var tick = player.getServer().getCurrentTick();
     carry(player, tick, grounded || hop != Hop.WALK);
     var candidate = new Flight(position, goal, hop, tick);
@@ -130,7 +133,7 @@ final class BodyMovement {
     return checked.reason();
   }
 
-  private static MovementSafety.Result runUp(
+  private MovementSafety.Result runUp(
       Player player, Bodies.MotionTarget target, MovementTerrain terrain, double pace) {
     var position = feet(player);
     var destination = target.at();
@@ -141,7 +144,7 @@ final class BodyMovement {
     var projected = position.plus(next.horizontal());
     var safe =
         target.hop() == Hop.WALK
-            && SnapshotCapture.onGround(player)
+            && grounding.stands(player)
             && RunUpSafety.permits(terrain, target.runUp().orElseThrow(), position, projected);
     return new MovementSafety.Result(
         safe ? Optional.of(projected) : Optional.empty(),
@@ -214,7 +217,7 @@ final class BodyMovement {
         player.getWorld(),
         bounds,
         body -> collisions.test(player, body),
-        new MovementTerrain.Body(SnapshotCapture.onGround(player), Optional.of(feet(player))));
+        new MovementTerrain.Body(grounding.stands(player), Optional.of(feet(player))));
   }
 
   private static Optional<Vec3> bankExit(
@@ -242,7 +245,7 @@ final class BodyMovement {
     var tick = player.getServer().getCurrentTick();
     var capabilities = survival.survival(player, tick);
     var speed = player.getVelocity().getY();
-    if (SnapshotCapture.onGround(player) && (hop == Hop.LEAP || hop == Hop.JUMP))
+    if (grounding.stands(player) && (hop == Hop.LEAP || hop == Hop.JUMP))
       speed = Math.max(speed, MovementMotor.JUMP_SPEED);
     var minimumTicks =
         (long) Math.ceil(position.horizontalDistance(contact) / MovementMotor.WALK_SPEED);
@@ -253,7 +256,7 @@ final class BodyMovement {
         descent, capabilities, player.getHealth() + player.getAbsorptionAmount(), tick);
   }
 
-  private static void steer(Player player, Steering steering, MovementTerrain terrain) {
+  private void steer(Player player, Steering steering, MovementTerrain terrain) {
     var position = feet(player);
     var heading = steering.heading();
     var sprint = steering.sprint();
@@ -280,14 +283,14 @@ final class BodyMovement {
     player.setVelocity(new Vector(next.x(), next.y(), next.z()));
   }
 
-  private static Vec3 accelerated(Player player, Steering steering) {
+  private Vec3 accelerated(Player player, Steering steering) {
     var velocity = player.getVelocity();
     var slowdown = player.hasActiveItem() ? 0.2 : player.isSneaking() ? 0.3 : 1.0;
     var control =
         new MovementMotor.Control(
             steering.heading(),
             steering.sprint(),
-            SnapshotCapture.onGround(player),
+            grounding.stands(player),
             slowdown,
             steering.pace());
     var current = new Vec3(velocity.getX(), velocity.getY(), velocity.getZ());

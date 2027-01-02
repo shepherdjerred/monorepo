@@ -8,6 +8,8 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Cube;
 import com.shepherdjerred.thestorm.sndbots.sim.SimBattle;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import java.util.List;
@@ -62,6 +64,19 @@ final class LivingGroundTest {
     land.crater(BlockPos.of(at()), 3);
     run(15);
     assertThat(at().y()).isLessThan(Town.GROUND - 1);
+  }
+
+  @Test
+  void whatBotsCanReadOfTheGroundFollowsIt() {
+    var blocks = battle.blocks();
+    var before = blocks.get();
+    var middle = new BlockPos(2, Town.GROUND - 1, 26);
+    land.crater(middle, 3);
+    run(1);
+    var after = blocks.get();
+    assertThat(before.at(middle)).isEqualTo(Block.SOLID);
+    assertThat(after.at(middle)).isEqualTo(Block.AIR);
+    assertThat(after.changedSince(before.revision())).contains(Cube.of(middle));
   }
 
   @Test

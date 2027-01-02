@@ -75,6 +75,18 @@ final class DemoWar {
     recruits = new Recruits(setup);
     arsenal = new Arsenal(setup, new Roll(), battle);
     log = new WarLog(setup.context().logger(), war, battle, arsenal);
+    var ready = false;
+    try {
+      raise(cap);
+      ready = true;
+    } finally {
+      // Nobody gets to close a war that never began.
+      if (!ready) battle.close();
+    }
+  }
+
+  /** Raises both armies, {@code cap} bodies each, or only the attackers' in a drill. */
+  private void raise(int cap) {
     for (var n = 0; n < cap; n++) {
       soldiers.enlist(Side.ATTACKERS, n);
       if (!setup.forces().drill()) soldiers.enlist(Side.DEFENDERS, n);

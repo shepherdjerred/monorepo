@@ -8,15 +8,12 @@ import com.shepherdjerred.thestorm.sndbots.app.DecisionGate;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.KeepClear;
-import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
-import com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexContext;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.FrozenWatch;
-import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.WorldSnapshot;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -88,7 +85,7 @@ final class BattleDriver {
       if (entity.isEmpty()) continue;
       var body = entity.orElseThrow();
       present.add(bot.uuid());
-      var stands = SnapshotCapture.onGround(body);
+      var stands = Grounding.FOOTPRINT.stands(body);
       var stood = Boolean.TRUE.equals(grounded.put(bot.uuid(), stands));
       if (stands && stood && body.getFallDistance() > 0) body.setFallDistance(0);
       regeneration.tick(body);
@@ -126,37 +123,22 @@ final class BattleDriver {
             PaperLoadouts.available(
                 bot.loadout(profile.kit()), parts.limbs().bodies().entity(bot.uuid())),
             ReflexContext.Habits.of(profile.archetype(), profile.quirks()));
-    var step = Reflex.tick(bot.reflex(), input, context, bot.random());
+    var step =
+        KeepClear.heed(
+            Reflex.tick(bot.reflex(), input, context, bot.random()),
+            self.orElseThrow().pos(),
+            KeepClear.feared(dangers, bot.uuid()),
+            nav.grid());
     bot.reflex(step.state());
-    var commands = clear(bot, self.orElseThrow().pos(), step.commands());
     watchFrozen(bot, profile, input);
     parts
         .limbs()
         .driver()
         .apply(
             bot,
-            commands,
+            step.commands(),
             new BodyDriver.Navigation(
                 parts.session().ids(), tick, Optional.of(nav.graph().bounds())));
-  }
-
-  /** Runs {@code bot} out of reach of a blast to come; a bot in the air lands first. */
-  private List<BodyCommand> clear(BotBody bot, Vec3 feet, List<BodyCommand> commands) {
-    var near =
-        dangers.stream()
-            .filter(danger -> danger.carrier().filter(bot.uuid()::equals).isEmpty())
-            .toList();
-    var flying =
-        bot.reflex()
-            .activeJump()
-            .filter(jump -> jump.stage() == ActiveJump.Stage.AIRBORNE)
-            .isPresent();
-    if (near.isEmpty() || flying) return commands;
-    var way = KeepClear.way(feet, near, parts.session().nav().grid());
-    if (way.isEmpty()) return commands;
-    // A run-up not taken would hold every other step to its runway.
-    bot.reflex(bot.reflex().withActiveJump(Optional.empty()));
-    return KeepClear.instead(commands, way.orElseThrow());
   }
 
   /** Has a bot stuck on its way rethink, and moves it to walkable ground if that fails too. */

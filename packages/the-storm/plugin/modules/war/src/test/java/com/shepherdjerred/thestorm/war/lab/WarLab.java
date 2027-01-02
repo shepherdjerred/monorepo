@@ -17,6 +17,7 @@ import com.shepherdjerred.thestorm.war.domain.Headcount;
 import com.shepherdjerred.thestorm.war.domain.Muster;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import com.shepherdjerred.thestorm.war.domain.Tile;
+import com.shepherdjerred.thestorm.war.domain.Toll;
 import com.shepherdjerred.thestorm.war.domain.War;
 import com.shepherdjerred.thestorm.war.domain.WarConfig;
 import java.nio.file.Path;
@@ -47,9 +48,9 @@ final class WarLab {
    * @param town the ground
    * @param survey the bots' map of it
    * @param brains how the bots think
-   * @param rules how a war is won
+   * @param config how a war is fought and won
    */
-  record Ground(Town town, Surveyed survey, SimBattle.Brains brains, WarConfig.Rules rules) {
+  record Ground(Town town, Surveyed survey, SimBattle.Brains brains, WarConfig config) {
 
     /** {@code town} under the rules and with the bots shipped in {@code directory}. */
     static Ground of(Town town, Path directory) {
@@ -57,7 +58,11 @@ final class WarLab {
           town,
           town.survey(),
           SimBattle.Brains.shipped(directory),
-          ConfigFiles.load(directory.resolve("war.yml"), WarConfig.class).rules());
+          ConfigFiles.load(directory.resolve("war.yml"), WarConfig.class));
+    }
+
+    WarConfig.Rules rules() {
+      return config.rules();
     }
   }
 
@@ -76,11 +81,13 @@ final class WarLab {
   private static final class Body {
     private final UUID id;
     private final Side side;
+    private final boolean archer;
     private double rest;
     private boolean fighting;
     private boolean stuck;
 
-    private Body(UUID id, Side side) {
+    private Body(UUID id, Side side, boolean archer) {
+      this.archer = archer;
       this.id = id;
       this.side = side;
     }
@@ -96,6 +103,7 @@ final class WarLab {
   private final Map<Side, Deployment> deployments = new EnumMap<>(Side.class);
   private final Map<UUID, Body> bodies = new LinkedHashMap<>();
   private final SplittableRandom random;
+  private final Sappers sappers;
   private final Replay replay;
   private int step;
   private int captured;
@@ -106,6 +114,7 @@ final class WarLab {
     this.fight = fight;
     this.seed = seed;
     random = new SplittableRandom(seed);
+    sappers = new Sappers(ground.config().arms().explosives().satchel());
     land = ground.town().land().copy();
     battle = new SimBattle(ground.brains(), ground.survey(), land.blocks(), seed);
     ground
@@ -147,12 +156,11 @@ final class WarLab {
   }
 
   private void enlist(Side side, int number) {
-    var every = ground.rules().automatons().archerEvery();
-    var archer = number % every == every - 1;
+    var archer = ground.rules().automatons().archer(number);
     var soldier =
         battle.enlist(
             new BattleBots.Recruit(side.key(), archer, ground.rules().automatons().skill()));
-    bodies.put(soldier.id(), new Body(soldier.id(), side));
+    bodies.put(soldier.id(), new Body(soldier.id(), side, archer));
     replay.cast(soldier.id(), side, archer);
   }
 
@@ -221,6 +229,7 @@ final class WarLab {
     if (ending.isPresent()) return ending;
     reinforce(standing);
     if (fight.course().shelling().due(step * STEP_SECONDS, STEP_SECONDS)) shell();
+    sap();
     if (step % STEPS_PER_ORDERS == 1) {
       for (var side : Side.values()) order(side, standing);
     }
@@ -232,6 +241,7 @@ final class WarLab {
       if (body.fighting && !battle.alive(body.id)) {
         body.fighting = false;
         body.rest = BODY_REST_SECONDS;
+        sappers.fallen(body.id);
         war.army(body.side).lose();
         replay.event(now(), "death", body.id);
       }
@@ -259,7 +269,10 @@ final class WarLab {
       var at = muster(body.side, standing);
       var number = army.send();
       battle.spawn(body.id, at);
-      battle.arm(body.id, Armory.arms(fight.gear().of(number)), Armory.ARROWS);
+      var gear = fight.gear().of(number);
+      var sapper = ground.rules().automatons().sapper(number, body.archer);
+      battle.arm(body.id, sapper ? Armory.sapper(gear) : Armory.arms(gear), Armory.ARROWS);
+      if (sapper) sappers.equip(body.id);
       body.fighting = true;
       replay.event(now(), "spawn", body.id);
     }
@@ -306,9 +319,23 @@ final class WarLab {
     var spots = posts(front.get(random.nextInt(front.size())));
     var spot = spots.get(random.nextInt(spots.size()));
     var middle = BlockPos.of(new Vec3(spot.x(), spot.y(), spot.z()));
-    var radius = fight.course().shelling().radius();
-    replay.blast(now(), middle.center(), radius);
-    replay.changed(now(), land.crater(middle, radius));
+    blast(middle.center(), fight.course().shelling().power(), Optional.empty());
+  }
+
+  /** Has the sappers work, and everybody else keep clear of those about to blow up. */
+  private void sap() {
+    for (var sapper : sappers.work(battle.sightings(), STEP_SECONDS)) {
+      if (!battle.alive(sapper.id())) continue; // Another's charge caught it first.
+      blast(sapper.stance().pos().plus(0, 0.5, 0), sappers.power(), Optional.of(sapper.id()));
+    }
+    battle.avoid(sappers.dangers(battle.sightings()));
+  }
+
+  /** Blows up: whoever is near is hurt first, and then the ground goes. */
+  private void blast(Vec3 at, double power, Optional<UUID> carrier) {
+    battle.blast(at, power, carrier);
+    replay.blast(now(), at, Toll.reach(power));
+    replay.changed(now(), land.crater(BlockPos.of(at), power * Course.Shelling.HOLE_PER_POWER));
   }
 
   private void order(Side side, Map<Tile, Headcount> standing) {

@@ -48,7 +48,7 @@ final class Soldiers {
   /** Makes body {@code number} of {@code side}'s. */
   void enlist(Side side, int number) {
     var rules = setup.automatons();
-    var archer = number % rules.archerEvery() == rules.archerEvery() - 1;
+    var archer = rules.archer(number);
     var soldier = battle.enlist(new BattleBots.Recruit(side.key(), archer, rules.skill()));
     bodies.put(soldier.id(), new Body(soldier, side));
   }
@@ -109,11 +109,10 @@ final class Soldiers {
   /** Arms {@code body}, number {@code number} of its army, and gives it its trade. */
   private void equip(Body body, Player player, int number) {
     setup.kits().arm(player, body.soldier.hands(), body.side, setup.forces().gear().of(number));
-    var every = setup.automatons().sapperEvery();
-    body.sapper = body.soldier.hands().bow().isEmpty() && number % every == every / 2;
+    var archer = body.soldier.hands().bow().isPresent();
+    body.sapper = setup.automatons().sapper(number, archer);
     if (body.sapper) WarKits.sapper(player);
-    var builders = setup.automatons().engineerEvery();
-    body.engineer = !body.sapper && number % builders == builders / 2;
+    body.engineer = setup.automatons().engineer(number, archer);
     if (body.engineer) WarKits.engineer(player);
   }
 

@@ -2,12 +2,16 @@ package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
 import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.IntStream;
 
 /**
@@ -30,11 +34,37 @@ public final class KeepClear {
 
   private KeepClear() {}
 
+  /** What of {@code dangers} {@code bot} should fear: all but what it carries itself. */
+  public static List<Danger> feared(List<Danger> dangers, UUID bot) {
+    return dangers.stream()
+        .filter(danger -> danger.carrier().filter(bot::equals).isEmpty())
+        .toList();
+  }
+
+  /**
+   * What a bot at {@code feet} about to take {@code step} does instead, when it is in reach of one
+   * of {@code dangers}: it runs. A bot in the air lands first.
+   */
+  public static Reflex.Step heed(Reflex.Step step, Vec3 feet, List<Danger> dangers, CellGrid grid) {
+    var flying =
+        step.state()
+            .activeJump()
+            .filter(jump -> jump.stage() == ActiveJump.Stage.AIRBORNE)
+            .isPresent();
+    if (dangers.isEmpty() || flying) return step;
+    return way(feet, dangers, grid)
+        // A run-up not taken would hold every other step to its runway.
+        .map(to ->
+            new Reflex.Step(
+                step.state().withActiveJump(Optional.empty()), instead(step.commands(), to)))
+        .orElse(step);
+  }
+
   /**
    * Where a bot standing at {@code feet} runs to: of the ways it could take, the one that leaves it
    * furthest from {@code dangers}. Empty when none of them reaches it.
    */
-  public static Optional<Vec3> way(Vec3 feet, List<Danger> dangers, VoxelGrid grid) {
+  public static Optional<Vec3> way(Vec3 feet, List<Danger> dangers, CellGrid grid) {
     if (room(feet, dangers) >= MARGIN) return Optional.empty();
     return IntStream.range(0, HEADINGS)
         .mapToObj(heading -> stride(feet, 2 * Math.PI * heading / HEADINGS))
@@ -58,7 +88,7 @@ public final class KeepClear {
   }
 
   /** Whether nothing is in the way to {@code to} and there is ground there. */
-  private static boolean open(VoxelGrid grid, Vec3 from, Vec3 to) {
+  private static boolean open(CellGrid grid, Vec3 from, Vec3 to) {
     var chest = to.plus(0, CHEST, 0);
     return grid.raycast(from.plus(0, CHEST, 0), chest, VoxelGrid.Layer.MOVEMENT).isEmpty()
         && grid.raycast(chest, to.plus(0, -DROP, 0), VoxelGrid.Layer.MOVEMENT).isPresent();

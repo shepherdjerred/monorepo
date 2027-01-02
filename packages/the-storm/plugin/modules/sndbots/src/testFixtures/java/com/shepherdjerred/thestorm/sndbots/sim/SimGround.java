@@ -6,8 +6,11 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 /** What a sim body collides with, asked for each step it takes. */
 interface SimGround {
 
-  /** How high {@code block} reaches, or negative infinity when a body passes through it. */
-  double top(BlockPos block);
+  /**
+   * How high {@code block} reaches over or under a body at {@code feet}, or negative infinity when
+   * the body passes it by.
+   */
+  double top(BlockPos block, Vec3 feet);
 
   /** Whether {@code block} is beyond the walls of the world; below its floor is a fall instead. */
   boolean outside(BlockPos block);
