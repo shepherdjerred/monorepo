@@ -813,7 +813,7 @@
     "packages/the-storm/plugin/modules/mechanics/src/main/java/com/shepherdjerred/thestorm/mechanics/adapter/paper/StargateServerHub.java": 628,
     "packages/the-storm/plugin/modules/mobs/src/test/java/com/shepherdjerred/thestorm/mobs/adapter/paper/BeginnerLuckListenerTest.java": 546,
     "packages/the-storm/plugin/modules/mobs/src/test/java/com/shepherdjerred/thestorm/mobs/adapter/paper/MobsPaperTest.java": 637,
-    "packages/the-storm/plugin/modules/npcs/src/main/java/com/shepherdjerred/thestorm/npcs/adapter/paper/CitizensBodies.java": 779,
+    "packages/the-storm/plugin/modules/npcs/src/main/java/com/shepherdjerred/thestorm/npcs/adapter/paper/CitizensBodies.java": 757,
     "packages/the-storm/plugin/modules/npcs/src/main/java/com/shepherdjerred/thestorm/npcs/adapter/paper/NpcWorld.java": 842,
     "packages/the-storm/plugin/modules/npcs/src/test/java/com/shepherdjerred/thestorm/npcs/adapter/paper/NpcsPaperTest.java": 731,
     "packages/the-storm/plugin/modules/npcs/src/test/java/com/shepherdjerred/thestorm/npcs/domain/content/ContentCompilerTest.java": 544,
