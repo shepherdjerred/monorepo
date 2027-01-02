@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /** A town's blocks and what they are made of, which a battle may dig up, wall off or flood. */
 final class Landscape implements Quarry {
@@ -47,13 +48,13 @@ final class Landscape implements Quarry {
   }
 
   @Override
-  public void dug(BlockPos cell) {
+  public void dug(BlockPos cell, UUID bot) {
     set(cell, Stuff.AIR);
     worked.add(cell);
   }
 
   @Override
-  public void built(BlockPos cell) {
+  public void built(BlockPos cell, UUID bot) {
     set(cell, Stuff.RUBBLE);
     worked.add(cell);
   }

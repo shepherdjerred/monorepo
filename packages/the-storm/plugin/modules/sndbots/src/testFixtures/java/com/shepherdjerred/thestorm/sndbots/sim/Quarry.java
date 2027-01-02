@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.work.Diggable;
+import java.util.UUID;
 
 /** Ground that the bots of a {@link SimBattle} may dig up and build on. */
 public interface Quarry {
@@ -14,11 +15,11 @@ public interface Quarry {
   /** What is in {@code cell}. */
   Matter matter(BlockPos cell);
 
-  /** A bot broke what was in {@code cell}. */
-  void dug(BlockPos cell);
+  /** {@code bot} broke what was in {@code cell}. */
+  void dug(BlockPos cell, UUID bot);
 
-  /** A bot put a block in {@code cell}. */
-  void built(BlockPos cell);
+  /** {@code bot} put a block in {@code cell}. */
+  void built(BlockPos cell, UUID bot);
 
   /** {@code blocks}, all made of earth. */
   static Quarry earth(BlockGrid blocks) {
@@ -34,12 +35,12 @@ public interface Quarry {
       }
 
       @Override
-      public void dug(BlockPos cell) {
+      public void dug(BlockPos cell, UUID bot) {
         blocks.set(cell, Block.AIR);
       }
 
       @Override
-      public void built(BlockPos cell) {
+      public void built(BlockPos cell, UUID bot) {
         blocks.set(cell, Block.SOLID);
       }
     };

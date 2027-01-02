@@ -154,7 +154,7 @@ final class SimWork {
 
     @Override
     public boolean take(BlockPos cell) {
-      quarry.dug(cell);
+      quarry.dug(cell, bot.uuid);
       return true;
     }
 
@@ -177,7 +177,7 @@ final class SimWork {
 
     @Override
     public boolean put(BlockPos cell) {
-      quarry.built(cell);
+      quarry.built(cell, bot.uuid);
       return true;
     }
   }

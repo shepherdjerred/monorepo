@@ -11,7 +11,7 @@ import java.util.Map;
  * How a battle went. Everything but {@link Pace} is the same every time a seed is fought.
  *
  * @param outcome who won and when
- * @param losses how many automatons fell
+ * @param losses how many automatons fell, and what the rest did
  * @param bots how well they got about
  * @param pace how long it took to work out
  */
@@ -28,7 +28,7 @@ record Scorecard(Outcome outcome, Losses losses, Tally bots, Pace pace) {
    */
   record Outcome(War.Ending ending, double seconds, int captured) {}
 
-  record Losses(int attackers, int defenders) {}
+  record Losses(int attackers, int defenders, Toil toil) {}
 
   /** Real time spent: all of it, and the part of it that was planning. */
   record Pace(Duration all, Duration thinking) {}
@@ -51,7 +51,17 @@ record Scorecard(Outcome outcome, Losses losses, Tally bots, Pace pace) {
     scores.put("Kept the map's way", ways.kept() + " of " + (ways.kept() + ways.led()));
     scores.put("Attackers lost", losses.attackers());
     scores.put("Defenders lost", losses.defenders());
+    scores.put("Stuck (%)", round(100 * stuckShare()));
+    scores.put("Dug", losses.toil().dug());
+    scores.put("Built", losses.toil().built());
+    scores.put("Needlessly", losses.toil().needless());
     return scores;
+  }
+
+  /** The share of automatons' time alive they were stuck for. */
+  double stuckShare() {
+    var alive = losses.toil().alive();
+    return alive > 0 ? bots.trouble().stuckTicks() / (alive * TICKS_PER_SECOND) : 0;
   }
 
   /** How many blocks were walked for each that had to be. */

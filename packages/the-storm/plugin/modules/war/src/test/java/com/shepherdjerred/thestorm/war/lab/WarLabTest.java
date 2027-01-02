@@ -31,7 +31,9 @@ final class WarLabTest {
     assertThat(card.outcome().ending()).isEqualTo(War.Ending.CONQUERED);
     assertThat(card.outcome().seconds()).isLessThan(60);
     assertThat(card.outcome().captured()).isBetween(5, 6);
-    assertThat(card.losses()).isEqualTo(new Scorecard.Losses(0, 0));
+    assertThat(card.losses().attackers() + card.losses().defenders()).isZero();
+    assertThat(card.stuckShare()).isZero();
+    assertThat(card.losses().toil().alive()).isPositive();
     assertThat(card.bots().trouble().stuckTicks()).isZero();
     assertThat(card.detour()).isBetween(0.9, 1.5);
   }

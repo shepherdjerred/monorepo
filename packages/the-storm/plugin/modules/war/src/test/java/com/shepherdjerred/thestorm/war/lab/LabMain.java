@@ -27,7 +27,7 @@ public final class LabMain {
   static final Path SHIPPED = Path.of("../../../server/owned/plugins/TheStorm");
 
   /** The page replays are shown in. */
-  private static final Path VIEWER = Path.of("src/test/resources/lab/viewer.html");
+  static final Path VIEWER = Path.of("src/test/resources/lab/viewer.html");
 
   private LabMain() {}
 
@@ -91,6 +91,10 @@ public final class LabMain {
   }
 
   public static void main(String[] words) throws Exception {
+    if (words.length > 0 && words[0].equals(StageThree.NAME)) {
+      StageThree.run(List.of(words).subList(1, words.length), System.out);
+      return;
+    }
     var asked = Asked.of(words);
     var fight = asked.fight();
     var out = System.out;

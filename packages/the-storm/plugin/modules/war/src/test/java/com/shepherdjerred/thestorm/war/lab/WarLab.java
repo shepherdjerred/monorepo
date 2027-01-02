@@ -97,7 +97,9 @@ final class WarLab {
   private final Fight fight;
   private final long seed;
   private final Landscape land;
+  private final Groundwork works;
   private final SimBattle battle;
+  private final Map<Side, List<Vec3>> goals = new EnumMap<>(Side.class);
   private final Map<Tile, List<Spot>> posts = new HashMap<>();
   private final War war;
   private final Map<Side, Deployment> deployments = new EnumMap<>(Side.class);
@@ -108,6 +110,7 @@ final class WarLab {
   private int step;
   private int captured;
   private int rescues;
+  private long alive;
 
   private WarLab(Ground ground, Fight fight, long seed) {
     this.ground = ground;
@@ -116,7 +119,8 @@ final class WarLab {
     random = new SplittableRandom(seed);
     sappers = new Sappers(ground.config().arms().explosives().satchel());
     land = ground.town().land().copy();
-    battle = new SimBattle(ground.brains(), ground.survey(), land, seed);
+    works = new Groundwork(land, this::errand);
+    battle = new SimBattle(ground.brains(), ground.survey(), works, seed);
     ground
         .survey()
         .posts()
@@ -182,7 +186,8 @@ final class WarLab {
     var card =
         new Scorecard(
             new Scorecard.Outcome(ending.orElseThrow(), step * STEP_SECONDS, captured),
-            new Scorecard.Losses(lost(Side.ATTACKERS), lost(Side.DEFENDERS)),
+            new Scorecard.Losses(
+                lost(Side.ATTACKERS), lost(Side.DEFENDERS), works.toil(alive * STEP_SECONDS)),
             tally,
             new Scorecard.Pace(
                 Duration.ofNanos(System.nanoTime() - started),
@@ -202,6 +207,7 @@ final class WarLab {
   private void watch() {
     for (var seen : battle.sightings()) {
       var body = body(seen.id());
+      if (seen.alive()) alive++;
       var stuck = seen.stuck();
       if (stuck && !body.stuck) replay.event(now(), "stuck", body.id);
       body.stuck = stuck;
@@ -351,6 +357,27 @@ final class WarLab {
             .map(post -> order(side, post))
             .toList();
     battle.orders(side.key(), orders);
+    sent(side, orders);
+  }
+
+  private void sent(Side side, List<Order> orders) {
+    goals.put(
+        side,
+        orders.stream()
+            .map(order -> posts(new Tile(order.cell().x(), order.cell().z())).getFirst())
+            .map(post -> new Vec3(post.x(), post.y(), post.z()))
+            .distinct()
+            .toList());
+  }
+
+  /** Where an automaton is, and everywhere its side is sent: nothing here tells which is its. */
+  private Groundwork.Errand errand(UUID id) {
+    var seen =
+        battle.sightings().stream()
+            .filter(sighting -> sighting.id().equals(id))
+            .findFirst()
+            .orElseThrow();
+    return new Groundwork.Errand(seen.stance().pos(), goals.getOrDefault(body(id).side, List.of()));
   }
 
   private Order order(Side side, Deployment.Post post) {

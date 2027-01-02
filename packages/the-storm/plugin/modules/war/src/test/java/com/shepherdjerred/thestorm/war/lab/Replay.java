@@ -174,11 +174,15 @@ final class Replay {
 
   /** The whole battle as JSON. */
   String json(Scorecard card) {
+    return json(card.scores());
+  }
+
+  String json(Map<String, Object> scores) {
     var all = new LinkedHashMap<>(head);
     all.put("actors", cast);
     all.put("frames", frames);
     all.put("events", events);
-    all.put("scores", card.scores());
+    all.put("scores", scores);
     return JsonMapper.shared().writeValueAsString(all);
   }
 
