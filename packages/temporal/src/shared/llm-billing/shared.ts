@@ -24,6 +24,15 @@ export type BilledDailyCost = {
   readonly account_status: "active" | "archived";
   readonly billed_usd: number;
   readonly is_complete: false;
+  readonly reported_credit_usd?: number;
+  readonly cost_observed?: boolean;
+  readonly incentive_observed?: boolean;
+  readonly incentivized_by_model?: Readonly<Record<string, number>>;
+  readonly incentivized_flagship_tokens?: number;
+  readonly incentivized_mini_tokens?: number;
+  readonly incentivized_unclassified_tokens?: number;
+  readonly incentivized_savings_usd?: number;
+  readonly savings_estimated?: boolean;
 };
 
 export function dailyCosts(

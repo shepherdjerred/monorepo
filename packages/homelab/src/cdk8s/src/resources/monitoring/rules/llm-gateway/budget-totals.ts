@@ -17,6 +17,21 @@ const GATEWAY_BUDGET_UTILIZATION_RATIO =
 /** Early-warning alerts for LLM Gateway soft limits and hard-limit utilization tiers. */
 export const llmGatewayBudgetRules: LlmRule[] = [
   {
+    alert: "LlmSubscriptionCreditWarning",
+    expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+      `max by (provider, reason) (llm_subscription_credit_warning{namespace="temporal",container="temporal-billing-worker"}) > 0`,
+    ),
+    for: "5m",
+    labels: { severity: "warning", category: "llm" },
+    annotations: {
+      summary: escapePrometheusTemplate(
+        "{{ $labels.provider }} subscription credits need attention ({{ $labels.reason }})",
+      ),
+      description:
+        "Check Hub Spend & Credits for the renewal date, estimated purchased balance use and latest provider observation. Verify the console balance before changing limits.",
+    },
+  },
+  {
     alert: "LlmGatewayBudgetSoftLimitExceeded",
     expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
       "sum by (provider, caller, scope, period) (increase(gateway_budget_soft_limit_exceeded_total[15m])) > 0",

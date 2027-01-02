@@ -80,6 +80,10 @@ pub(super) async fn grants(State(state): State<Arc<AdminState>>) -> Response {
     respond(async { state.finance()?.grants().await }.await)
 }
 
+pub(super) async fn runway(State(state): State<Arc<AdminState>>) -> Response {
+    respond(async { state.finance()?.runway(Utc::now()).await }.await)
+}
+
 pub(super) async fn balance_snapshots(State(state): State<Arc<AdminState>>) -> Response {
     respond(async { state.finance()?.latest_balance_snapshots().await }.await)
 }
@@ -143,8 +147,15 @@ pub(super) async fn ingest_bills(
     Json(report): Json<BillingReport>,
 ) -> Response {
     let ingest = async {
-        let written = state.finance()?.record_billing(&report).await?;
-        Ok(json!({ "written": written }))
+        let finance = state.finance()?;
+        let written = finance.record_billing(&report).await?;
+        let signals = finance
+            .runway(Utc::now())
+            .await?
+            .into_iter()
+            .map(|row| row.signal())
+            .collect::<Vec<_>>();
+        Ok(json!({ "written": written, "signals": signals }))
     };
     respond(ingest.await)
 }

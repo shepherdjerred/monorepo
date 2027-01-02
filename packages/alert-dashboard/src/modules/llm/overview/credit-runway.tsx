@@ -1,74 +1,208 @@
-import { Chip, State } from "@shepherdjerred/console-ui";
+import { Temporal } from "@js-temporal/polyfill";
+import { Chip, Meter, State } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 
-import { formatUsd, providerTitle } from "#modules/llm/presentation.ts";
-import { financeSummaryQuery } from "#modules/llm/reports/api.ts";
-import type { ProviderPosition } from "#modules/llm/reports/schema.ts";
+import { StaleNotice } from "#client/stale-notice.tsx";
+import { runwayQuery, type Runway } from "#modules/llm/finance/api.ts";
+import {
+  formatUsd,
+  formatInt,
+  providerTitle,
+} from "#modules/llm/presentation.ts";
 import { ProviderDot } from "#modules/llm/workbench/micro-bars.tsx";
-import { CreditMeter } from "#modules/llm/workbench/credit-watch.tsx";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
-import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
-import type { Range } from "#modules/llm/workbench/search.ts";
+import {
+  isNotAvailable,
+  NotAvailable,
+} from "#modules/llm/workbench/report-block.tsx";
+import { systemClock } from "#shared/time";
 
-function RunwayCard({
-  position,
-}: {
-  readonly position: ProviderPosition;
-}): React.JSX.Element {
-  const { plan, subscription_roi_multiplier: roi } = position;
+function money(value: number | null) {
+  return value === null ? "Unknown" : formatUsd(value);
+}
+
+function stamp(value: string) {
+  return Temporal.Instant.from(value)
+    .toString({ smallestUnit: "minute" })
+    .replace("T", " ")
+    .replace("Z", " UTC");
+}
+
+function renewal(value: string | null) {
+  if (value === null) return "Renewal unknown";
+  const instant = Temporal.Instant.from(value);
+  const days = Math.ceil(systemClock.now().until(instant).total("hour") / 24);
+  return `${stamp(value)} · ${days > 0 ? `${String(days)}d left` : "expired"}`;
+}
+
+function RunwayCard({ row }: { readonly row: Runway }) {
+  const unknown =
+    row.needs_observation || row.stale || row.projected_purchased_usd === null;
   return (
     <article className="llm-card">
       <header>
         <h3>
-          <ProviderDot provider={position.provider} />
-          {plan === null ? providerTitle(position.provider) : plan.plan_name}
+          <ProviderDot provider={row.provider} /> {providerTitle(row.provider)}
         </h3>
-        {roi === null ? null : (
-          <Chip severity={roi >= 1 ? "ok" : "unknown"}>
-            {`${roi.toFixed(2)}× fee`}
-          </Chip>
+        {row.at_risk ? (
+          <Chip severity="warning">Shortfall likely</Chip>
+        ) : unknown ? (
+          <Chip severity="unknown">Check balance</Chip>
+        ) : (
+          <Chip severity="ok">On track</Chip>
         )}
       </header>
-      <CreditMeter position={position} />
+      <strong>{money(row.estimated_remaining_usd)} included left</strong>
+      <span className="llm-card-foot">{renewal(row.expires_at)}</span>
+      <dl className="llm-runway-data">
+        <dt>Daily allowance</dt>
+        <dd>{money(row.daily_allowance_usd)}</dd>
+        <dt>7-day average</dt>
+        <dd>{money(row.daily_spend_usd)}</dd>
+        <dt>Projected depletion</dt>
+        <dd>
+          {row.depletion_at?.slice(0, 10) ??
+            (unknown || row.at_risk ? "Unknown" : "None due")}
+        </dd>
+        <dt>Purchased reserve at check</dt>
+        <dd>{money(row.purchased_usd)}</dd>
+        <dt>Est. used since check</dt>
+        <dd>{money(row.purchased_used_usd)}</dd>
+        <dt>Projected reserve use</dt>
+        <dd>{money(row.projected_purchased_usd)}</dd>
+      </dl>
       <span className="llm-card-foot">
-        {position.subscription_fee_usd > 0
-          ? `${formatUsd(position.subscription_api_equiv_usd)} of plan use for ${formatUsd(position.subscription_fee_usd)} in fees · `
-          : ""}
-        {`${formatUsd(position.net_cash_api_usd)} API cash`}
+        {row.observed_at === null
+          ? "No verified balance"
+          : `Verified ${stamp(row.observed_at)} · ${money(row.included_usd)} of ${money(row.grant_usd)} included`}
       </span>
+      {row.stale && <strong>Billing data stale</strong>}
+      {row.needs_observation && <strong>Record a new balance in Spend.</strong>}
     </article>
   );
 }
 
+function Incentives({ usage }: { readonly usage: Runway["complimentary"] }) {
+  return (
+    <article className="llm-card">
+      <h3>OpenAI data sharing</h3>
+      {usage === null ? (
+        <span>Daily usage unavailable</span>
+      ) : (
+        <>
+          <strong>{money(usage.savings_usd)} estimated savings</strong>
+          <span className="llm-card-foot">
+            {stamp(usage.reported_at)} · resets at 00:00 UTC
+          </span>
+          {(
+            [
+              ["Flagship", usage.flagship_tokens, usage.flagship_limit],
+              ["Mini", usage.mini_tokens, usage.mini_limit],
+            ] as const
+          ).map(
+            ([label, used, limit]) =>
+              limit > 0 && (
+                <Meter
+                  key={label}
+                  block
+                  label={label}
+                  value={used}
+                  max={limit}
+                  format={formatInt}
+                  severity="ok"
+                  detail={
+                    usage.unclassified_tokens > 0 || used > limit
+                      ? "Remaining unknown"
+                      : `${formatInt(limit - used)} tokens left`
+                  }
+                />
+              ),
+          )}
+          {usage.unclassified_tokens > 0 && (
+            <span className="llm-card-foot">
+              {formatInt(usage.unclassified_tokens)} free tokens outside known
+              groups
+            </span>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+function ForecastDetails({ rows }: { readonly rows: readonly Runway[] }) {
+  return (
+    <div className="llm-cards llm-runway">
+      {rows.map((row) => (
+        <RunwayCard key={row.provider} row={row} />
+      ))}
+      {rows
+        .filter((row) => row.provider === "openai")
+        .map((row) => (
+          <Incentives key={row.provider} usage={row.complimentary} />
+        ))}
+    </div>
+  );
+}
+
 export function CreditRunway({
-  range,
+  compact = false,
 }: {
-  readonly range: Range;
+  readonly compact?: boolean;
 }): React.JSX.Element {
-  const finance = useQuery(financeSummaryQuery(range));
-  const { data } = finance;
+  const query = useQuery(runwayQuery());
+  const runway = Loaded.fromQueryOutcome(query, ["runway"]);
   return (
     <Panel
       title="Credit runway"
-      note={
-        data === undefined
-          ? undefined
-          : `whole UTC days, ${data.since} to ${data.until}`
-      }
+      note="Current billing cycles · estimates across all projects"
     >
-      <ReportBlock query={finance} label="Credit runway">
-        {({ providers }) =>
-          providers.length === 0 ? (
-            <State kind="empty">No plans or credits are recorded.</State>
+      <LoadingBlock
+        values={{ runway }}
+        fallback={<State kind="loading">Loading credit forecasts…</State>}
+        renderError={(errors) =>
+          isNotAvailable(errors[0].error) ? (
+            <NotAvailable label="Credit runway" />
           ) : (
-            <div className="llm-cards">
-              {providers.map((position) => (
-                <RunwayCard key={position.provider} position={position} />
-              ))}
-            </div>
+            <State kind="error">
+              Forecast unavailable · {Loaded.messageOf(errors[0].error)}
+            </State>
           )
         }
-      </ReportBlock>
+      >
+        {({ runway: rows }, meta) => (
+          <>
+            <StaleNotice errors={meta.errors} label="Credit runway" />
+            {rows.length === 0 && (
+              <State kind="empty">No subscription forecasts available.</State>
+            )}
+            {compact && rows.length > 0 ? (
+              <details className="llm-runway-summary">
+                <summary>
+                  Forecast and free tokens
+                  {rows.map((row) => (
+                    <span key={row.provider}>
+                      <ProviderDot provider={row.provider} />{" "}
+                      {providerTitle(row.provider)}{" "}
+                      {money(row.estimated_remaining_usd)}
+                      {row.at_risk
+                        ? " · Shortfall likely"
+                        : row.stale || row.needs_observation
+                          ? " · Check balance"
+                          : ""}
+                    </span>
+                  ))}
+                </summary>
+                <ForecastDetails rows={rows} />
+              </details>
+            ) : (
+              <ForecastDetails rows={rows} />
+            )}
+          </>
+        )}
+      </LoadingBlock>
     </Panel>
   );
 }

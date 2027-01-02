@@ -1,4 +1,6 @@
 import { ApplicationFailure } from "@temporalio/common";
+import { Gauge } from "prom-client";
+import { register } from "#observability/metrics.ts";
 import { z } from "zod";
 import type { BilledDailyCost } from "#shared/llm-billing/shared.ts";
 
@@ -63,9 +65,42 @@ export async function ingestBilling(
         rows: rows.slice(index, index + 500),
       },
     );
-    await response.body?.cancel();
+    const { signals } = BillingReply.parse(await response.json());
+    for (const row of signals ?? []) {
+      if (row.provider !== provider) continue;
+      for (const reason of reasons) {
+        creditWarning.set({ provider, reason }, Number(row[reason]));
+      }
+    }
   }
 }
+
+const reasons = [
+  "at_risk",
+  "using_purchased",
+  "stale",
+  "needs_observation",
+] as const;
+const BillingReply = z.object({
+  written: z.number(),
+  signals: z
+    .array(
+      z.object({
+        provider: z.enum(["openai", "anthropic"]),
+        at_risk: z.boolean(),
+        using_purchased: z.boolean(),
+        stale: z.boolean(),
+        needs_observation: z.boolean(),
+      }),
+    )
+    .optional(),
+});
+const creditWarning = new Gauge({
+  name: "llm_subscription_credit_warning",
+  help: "Subscription credit forecast or balance observation needs attention",
+  labelNames: ["provider", "reason"],
+  registers: [register],
+});
 
 const BalanceRowsSchema = z.array(
   z.object({

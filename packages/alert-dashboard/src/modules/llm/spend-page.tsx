@@ -5,6 +5,7 @@ import { AiUsage } from "#client/ops/ai-usage.tsx";
 
 import { BalanceSnapshots } from "./finance/balance-snapshots.tsx";
 import { LlmConsoleShell } from "./layout.tsx";
+import { CreditRunway } from "./overview/credit-runway.tsx";
 import { SpendCadence } from "./overview/spend-cadence.tsx";
 import { CashCadence } from "./spend/cash-cadence.tsx";
 import { CreditInspector } from "./spend/credit-inspector.tsx";
@@ -56,9 +57,16 @@ export function LlmSpendPage(): React.JSX.Element {
         ) : null
       }
     >
+      <CreditRunway compact={open} />
       <FinanceStrip filters={filters} />
-      <PlansAndCredits range={filters.range} />
-      <BalanceSnapshots />
+      <details
+        className="llm-ledger-disclosure"
+        open={!open || selection?.kind === "credit"}
+      >
+        <summary>Plan settings and verified balances</summary>
+        <PlansAndCredits range={filters.range} />
+        <BalanceSnapshots />
+      </details>
       <SpendCadence filters={filters} />
       <CashCadence range={filters.range} providers={filters.provider} />
       <UsageCadence filters={filters} />

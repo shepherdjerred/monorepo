@@ -354,7 +354,9 @@ describe("a gateway that lacks a report", () => {
     await vi.waitFor(
       () => {
         for (const report of [
-          "Cash position",
+          "Period estimates",
+          "Credit runway",
+          "Verified balances",
           "Spend rollup",
           "Daily tokens",
         ]) {
@@ -366,6 +368,7 @@ describe("a gateway that lacks a report", () => {
       },
       { timeout: 10_000 },
     );
+    expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).not.toContain("$0.00");
   });
 
@@ -461,6 +464,9 @@ describe("a gateway that lacks a report", () => {
     await vi.waitFor(
       () => {
         expect(container.textContent).toContain("Sessions: not available yet");
+        expect(container.textContent).toContain(
+          "Credit runway: not available yet",
+        );
         expect(container.textContent).toContain(
           "Daily spend: not available yet",
         );

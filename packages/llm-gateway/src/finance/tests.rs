@@ -9,13 +9,13 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 mod billing_mode;
 mod duplicates;
 
-struct Fixture {
-    schema: IsolatedSchema,
-    finance: Finance,
+pub(super) struct Fixture {
+    pub(super) schema: IsolatedSchema,
+    pub(super) finance: Finance,
 }
 
 impl Fixture {
-    async fn create() -> TestResult<Self> {
+    pub(super) async fn create() -> TestResult<Self> {
         let schema = IsolatedSchema::create().await?;
         let pool = schema.replica().await?.pool().clone();
         let finance = Finance::new(pool.clone(), pool, test_catalog()?);
@@ -87,13 +87,12 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
         }]})
     };
     // Reporting a day again replaces it.
+    let record = async |row| finance.record_billing(&row).await;
     for usd in [1.0, 230.0] {
-        finance
-            .record_billing(&serde_json::from_value(bill(usd))?)
-            .await?;
+        record(serde_json::from_value(bill(usd))?).await?;
     }
-    // Days that OpenAI is still counting show its free tokens, but not yet its cost. One account
-    // is enough to keep a day open.
+    // Older provisional reports inform estimated costs but stay out of reconciled
+    // totals. Today's partial report does not override the gateway's measured usage.
     let partial = |day: &str, account: &str, is_complete: bool| {
         json!({
             "day": day, "account_id": account, "account_name": account,
@@ -107,14 +106,10 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
         partial("2026-12-23", "p1", false),
     ];
     let report = json!({"provider": "openai", "rows": rows});
-    finance
-        .record_billing(&serde_json::from_value(report)?)
-        .await?;
+    record(serde_json::from_value(report)?).await?;
     let today = Utc::now().date_naive().to_string();
     let early = json!({"provider": "openai", "rows": [partial(&today, "p1", true)]});
-    let refused = finance
-        .record_billing(&serde_json::from_value(early)?)
-        .await;
+    let refused = record(serde_json::from_value(early)?).await;
     assert!(matches!(refused, Err(GatewayError::BadRequest(_))));
 
     // Remove the grants for the current date, which the report made as well.
@@ -137,27 +132,18 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
     close(position.complimentary_savings_usd, 7.0);
     close(position.included_credit_applied_usd, 200.0);
     close(position.included_credit_remaining_usd, 0.0);
-    close(position.net_cash_api_usd, 35.0);
+    close(position.net_cash_api_usd, 30.02);
+    let reported = position.provider_reported_usd.ok_or("no provider report")?;
+    close(reported, 0.03);
     close(position.subscription_api_equiv_usd, 400.0);
-    let free = openai.complimentary_today.as_ref().map(|free| json!(free));
-    assert_eq!(
-        free.map(|free| free["flagship_tokens"].clone()),
-        Some(json!(250_000))
-    );
-    close(
-        position.subscription_fee_usd,
-        200.0 * 23.0 / (365.25 / 12.0),
-    );
-    assert!(
-        position
-            .subscription_roi_multiplier
-            .is_some_and(|roi| roi > 2.0)
-    );
+    let free = json!(openai.complimentary_today);
+    assert_eq!(free["flagship_tokens"], 250_000);
+    let month_fraction = 23.0 / (365.25 / 12.0);
+    close(position.subscription_fee_usd, 200.0 * month_fraction);
+    let roi = position.subscription_roi_multiplier.ok_or("missing ROI")?;
+    assert!(roi > 2.0);
     // Fees: three at $200, Grok at $30 and Muse at $15.
-    close(
-        summary.total.subscription_fee_usd,
-        645.0 * 23.0 / (365.25 / 12.0),
-    );
+    close(summary.total.subscription_fee_usd, 645.0 * month_fraction);
 
     // Google keeps unused credit for twelve months; the others start over.
     let next: DateTime<Utc> = "2027-01-02T00:00:00Z".parse()?;
@@ -165,17 +151,25 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
     for _ in 0..2 {
         let summary = finance.summary(span, next).await?;
         let left = |name: &str| {
-            let provider = summary
+            summary
                 .providers
                 .iter()
-                .find(|entry| entry.provider == name);
-            provider.map(|entry| entry.position.included_credit_remaining_usd)
+                .find(|entry| entry.provider == name)
+                .map(|entry| entry.position.included_credit_remaining_usd)
         };
         assert_eq!(left("google"), Some(200.0));
         assert_eq!(left("anthropic"), Some(200.0));
         assert_eq!(left("xai"), Some(0.0));
     }
-    assert_eq!(finance.grants().await?.len(), 6);
+    let grants = finance.grants().await?;
+    assert_eq!(grants.len(), 5);
+    let dates = grants
+        .iter()
+        .map(|g| (g.provider, g.granted_at.date_naive()))
+        .collect::<Vec<_>>();
+    assert!(dates.contains(&(Provider::Openai, day("2026-12-26")?)));
+    assert!(dates.contains(&(Provider::Openai, day("2026-11-26")?)));
+    assert!(dates.contains(&(Provider::Anthropic, day("2026-12-20")?)));
     fixture.schema.drop().await?;
     Ok(())
 }
@@ -244,7 +238,8 @@ async fn postgres_daily_positions_add_up_to_the_summary() -> TestResult {
     let partial = &days[4];
     assert_eq!(json!(partial)["provider_billed_usd"], Value::Null);
     assert!(!partial.is_complete);
-    close(partial.net_cash_api_usd, 5.0);
+    close(partial.gateway_api_usd, 5.0);
+    close(partial.net_cash_api_usd, 2.0);
     close(days[5].net_cash_api_usd, -3.0);
 
     let check = |position: &summary::Position, rows: Vec<&summary::DailyPosition>| {

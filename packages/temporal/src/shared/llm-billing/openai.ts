@@ -12,6 +12,7 @@
  * Google is absent on purpose: Cloud Billing has no API for spend to date, only
  * a daily export to BigQuery, which is a separate piece of work.
  */
+import { openAiDaily } from "./openai-daily.ts";
 import { z } from "zod";
 import {
   createBillingHttp,
@@ -26,7 +27,6 @@ import {
   accountKey,
   accountName,
   addCost,
-  dailyCosts,
   DAY_SECONDS,
   utcMidnightSeconds,
   utcMonthStartSeconds,
@@ -41,7 +41,8 @@ import {
 
 const OpenAiCostResultSchema = z
   .object({
-    amount: z.object({ value: z.number(), currency: z.string() }),
+    line_item: z.string().nullish(),
+    amount: z.object({ value: z.number(), currency: z.enum(["usd", "USD"]) }),
     project_id: z.string().min(1).nullable(),
   })
   .loose();
@@ -248,10 +249,10 @@ export async function fetchOpenAiBilling(input: {
     cancellationSignal: input.cancellationSignal,
   });
   const usageParams = {
-    start_time: String(today),
+    start_time: String(costWindowStart),
     end_time: String(end),
     bucket_width: "1d",
-    limit: "1",
+    limit: "31",
     group_by: ["project_id", "model", "service_tier"],
   };
   const [projects, costRows, completionUsageRows, decisionUsageRows] =
@@ -267,7 +268,7 @@ export async function fetchOpenAiBilling(input: {
               end_time: String(end),
               bucket_width: "1d",
               limit: "31",
-              group_by: ["project_id"],
+              group_by: ["project_id", "line_item"],
             },
             cursor,
           ),
@@ -289,35 +290,43 @@ export async function fetchOpenAiBilling(input: {
 
   const byAccountId: AccountTotals = new Map();
   for (const { startTime, result } of costRows) {
-    addCost(byAccountId, accountKey(result.project_id), result.amount.value, {
-      isToday: startTime >= today,
-      isWeek: startTime >= weekStart,
-      isMtd: startTime >= monthStart,
-    });
+    addCost(
+      byAccountId,
+      accountKey(result.project_id),
+      Math.max(0, result.amount.value),
+      {
+        isToday: startTime >= today,
+        isWeek: startTime >= weekStart,
+        isMtd: startTime >= monthStart,
+      },
+    );
   }
 
   const names = new Map(
     [...projects].map(([id, project]) => [id, project.name]),
   );
   const tokensBySeries = new Map<string, BilledTokenRow>();
-  for (const { result } of [...completionUsageRows, ...decisionUsageRows]) {
+  const usage = [...completionUsageRows, ...decisionUsageRows];
+  for (const { result, startTime } of usage) {
+    if (startTime !== today) continue;
     addUsageRow(tokensBySeries, names, result);
   }
 
   return {
-    daily: dailyCosts(
-      projects,
-      costRows.map(({ startTime, result }) => ({
-        start: startTime,
-        accountId: result.project_id,
-        usd: result.amount.value,
-      })),
-    ),
+    daily: openAiDaily(projects, costRows, usage),
     costs: accountCosts("openai", projects, byAccountId),
     tokens: [...tokensBySeries.values()],
     inputSplit: [
-      ...inputSplitRows("completions", names, completionUsageRows),
-      ...inputSplitRows("decisions", names, decisionUsageRows),
+      ...inputSplitRows(
+        "completions",
+        names,
+        completionUsageRows.filter((row) => row.startTime === today),
+      ),
+      ...inputSplitRows(
+        "decisions",
+        names,
+        decisionUsageRows.filter((row) => row.startTime === today),
+      ),
     ],
   };
 }

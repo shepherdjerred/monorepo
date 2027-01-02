@@ -25,10 +25,55 @@ pub(crate) struct NewBalanceSnapshot {
     balance_usd: f64,
     source: Source,
     expires_at: Option<DateTime<Utc>>,
+    #[serde(flatten)]
+    details: BalanceDetails,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+struct BalanceDetails {
+    included_usd: Option<f64>,
+    purchased_usd: Option<f64>,
+    grant_usd: Option<f64>,
+    grant_date: Option<NaiveDate>,
+    auto_reload: Option<bool>,
+    purchased_grants: Option<Vec<PurchasedGrant>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PurchasedGrant {
+    remaining_usd: f64,
+    granted_on: Option<NaiveDate>,
+    expires_on: Option<NaiveDate>,
 }
 
 impl NewBalanceSnapshot {
     fn validate(&self, now: DateTime<Utc>) -> Result<(), GatewayError> {
+        let details = &self.details;
+        let observed = self.observed_at.date_naive();
+        let nonnegative = |usd: f64| usd.is_finite() && usd >= 0.0;
+        let valid_details = details.included_usd.is_none_or(nonnegative)
+            && details.purchased_usd.is_none_or(nonnegative)
+            && details.grant_usd.is_none_or(|grant| {
+                grant.is_finite()
+                    && grant > 0.0
+                    && details
+                        .included_usd
+                        .is_none_or(|remaining| remaining <= grant)
+            })
+            && details.grant_date.is_none_or(|date| date <= observed)
+            && details.purchased_grants.as_ref().is_none_or(|grants| {
+                grants.iter().all(|grant| {
+                    nonnegative(grant.remaining_usd)
+                        && grant.granted_on.is_none_or(|date| date <= observed)
+                        && grant.expires_on.is_none_or(|date| date >= observed)
+                })
+            });
+        if !valid_details {
+            return Err(GatewayError::BadRequest(
+                "Check credit amounts, remaining balances and grant dates".to_owned(),
+            ));
+        }
         let valid = self.account_id == self.account_id.trim()
             && (1..=200).contains(&self.account_id.chars().count())
             && self.balance_usd.is_finite()
@@ -61,6 +106,8 @@ pub(crate) struct BalanceSnapshot {
     expires_at: Option<DateTime<Utc>>,
     estimate_usd: Option<f64>,
     difference_usd: Option<f64>,
+    #[serde(flatten)]
+    details: BalanceDetails,
 }
 
 // Only a prior verified balance with the same account and known expiry is an
@@ -127,8 +174,12 @@ impl Finance {
         };
         sqlx::query(
             "INSERT INTO provider_balance_snapshots
-                (id, provider, account_id, observed_at, through_date, balance_usd, source, expires_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                (id, provider, account_id, observed_at, through_date, balance_usd, source, expires_at,
+                 included_usd, purchased_usd, grant_usd, grant_date, auto_reload, purchased_grants,
+                 observation_day_cost_usd)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                (SELECT CASE WHEN bool_and(cost_observed) THEN sum(billed_usd) END FROM provider_billed_daily
+                 WHERE provider = $2 AND day = $15))
              ON CONFLICT (provider, account_id, observed_at) DO NOTHING",
         )
         .bind(Uuid::new_v4())
@@ -139,6 +190,13 @@ impl Finance {
         .bind(input.balance_usd)
         .bind(source)
         .bind(input.expires_at)
+        .bind(input.details.included_usd)
+        .bind(input.details.purchased_usd)
+        .bind(input.details.grant_usd)
+        .bind(input.details.grant_date)
+        .bind(input.details.auto_reload)
+        .bind(input.details.purchased_grants.as_ref().map(sqlx::types::Json))
+        .bind((input.observed_at.date_naive() == now.date_naive()).then_some(now.date_naive()))
         .execute(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("insert_balance_snapshot", err))?;
@@ -155,6 +213,7 @@ impl Finance {
         let snapshot: BalanceSnapshot = serde_json::from_value(row)
             .map_err(|err| GatewayError::Storage(format!("decode balance snapshot: {err}")))?;
         if snapshot.through_date != input.through_date
+            || snapshot.details != input.details
             || snapshot.balance_usd != input.balance_usd
             || snapshot.source != input.source
             || snapshot.expires_at.map(|at| at.timestamp_micros())
@@ -174,17 +233,51 @@ impl Finance {
 #[cfg(all(test, feature = "postgres-tests"))]
 mod tests {
     use super::*;
-    use crate::admin::tests::test_catalog;
-    use crate::anthropic_batch::test_store::IsolatedSchema;
     use crate::finance::BillingReport;
+    use crate::finance::tests::Fixture;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn split_balance_and_grant_round_trip() -> Result<(), Box<dyn std::error::Error>> {
+        let Fixture { schema, finance } = Fixture::create().await?;
+        let now = "2025-11-24T09:00:00Z".parse::<DateTime<Utc>>()?;
+        let mut row = json!({
+            "provider":"anthropic","account_id":"example","source":"console",
+            "observed_at":now,"expires_at":"2025-12-20T22:57:00Z","balance_usd":42.01,
+            "included_usd":30.0,"purchased_usd":12.0,"grant_usd":50.0,
+            "grant_date":"2025-11-20","auto_reload":false,
+            "purchased_grants":[{"remaining_usd":12.0,"granted_on":"2025-10-01"}]
+        });
+        let input = serde_json::from_value::<NewBalanceSnapshot>(row.clone())?;
+        let first = finance.record_balance_snapshot(input.clone(), now).await?;
+        assert_eq!(
+            first.id,
+            finance.record_balance_snapshot(input, now).await?.id
+        );
+        let loaded = finance.latest_balance_snapshots().await?;
+        assert_eq!(loaded[0].details, first.details);
+        assert_eq!(first.details.purchased_usd, Some(12.0));
+        row["auto_reload"] = json!(true);
+        assert!(
+            finance
+                .record_balance_snapshot(serde_json::from_value(row.clone())?, now)
+                .await
+                .is_err()
+        );
+        row["included_usd"] = json!(60.0);
+        assert!(
+            serde_json::from_value::<NewBalanceSnapshot>(row)?
+                .validate(now)
+                .is_err()
+        );
+        schema.drop().await?;
+        Ok(())
+    }
 
     #[tokio::test]
     async fn reconciles_only_complete_days_for_the_same_verified_account()
     -> Result<(), Box<dyn std::error::Error>> {
-        let schema = IsolatedSchema::create().await?;
-        let pool = schema.replica().await?.pool().clone();
-        let finance = Finance::new(pool.clone(), pool, test_catalog()?);
+        let Fixture { schema, finance } = Fixture::create().await?;
         let now = "2025-11-24T00:00:00Z".parse::<DateTime<Utc>>()?;
         let snapshot = |day: u32, usd: f64| {
             serde_json::from_value::<NewBalanceSnapshot>(json!({
@@ -229,6 +322,7 @@ mod tests {
         assert_eq!(balances.len(), 1);
         assert_eq!(balances[0].estimate_usd, Some(38.0));
         assert_eq!(balances[0].difference_usd, Some(-1.0));
+        schema.drop().await?;
         Ok(())
     }
 }

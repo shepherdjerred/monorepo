@@ -78,7 +78,7 @@ async fn postgres_filters_take_several_values_and_select_turns() -> TestResult {
         let (sessions, _) = fixture.reports.sessions(window, &filter, 10, None).await?;
         let turns = sessions
             .first()
-            .map_or(json!(0), |s| s["request_count"].clone());
+            .map_or_else(|| json!(0), |s| s["request_count"].clone());
         assert_eq!(turns, expected, "sessions?{query}");
         let spend = fixture
             .reports

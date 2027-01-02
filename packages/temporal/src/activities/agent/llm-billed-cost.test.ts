@@ -31,6 +31,9 @@ vi.mock("#shared/llm-billing/anthropic.ts", () => ({
   fetchAnthropicBilling: billingMocks.fetchAnthropicBilling,
 }));
 
+const warnings = () =>
+  register.getSingleMetricAsString("llm_subscription_credit_warning");
+
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
@@ -66,7 +69,20 @@ test("weekly replay sends provider rows and counts only the latest balance per a
   billingMocks.fetchOpenAiProjectCaps.mockResolvedValueOnce([]);
   const fetchMock = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ written: 1 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        written: 1,
+        signals: [
+          {
+            provider: "openai",
+            at_risk: true,
+            using_purchased: false,
+            stale: false,
+            needs_observation: false,
+          },
+        ],
+      }),
+    )
     .mockResolvedValueOnce(
       Response.json([
         {
@@ -96,6 +112,8 @@ test("weekly replay sends provider rows and counts only the latest balance per a
   ).resolves.toMatchObject({
     balances: { comparable: 1, discrepant: 1, unknown: 1 },
   });
+  expect(await warnings()).toMatch(/reason="at_risk"[^\n]* 1/u);
+  expect(await warnings()).toMatch(/reason="using_purchased"[^\n]* 0/u);
   expect(billingMocks.fetchOpenAiBilling).toHaveBeenCalledWith(
     expect.objectContaining({ lookbackDays: 62 }),
   );

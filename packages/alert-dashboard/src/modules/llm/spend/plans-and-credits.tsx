@@ -1,5 +1,5 @@
 /** Each provider's plan, credit and free tokens; a card opens its ledger. */
-import { Chip, Meter, State } from "@shepherdjerred/console-ui";
+import { Chip, State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { OpenAiComplimentaryUsage } from "#modules/llm/finance/credit-section.tsx";
@@ -7,7 +7,7 @@ import { formatUsd, providerTitle } from "#modules/llm/presentation.ts";
 import { financeSummaryQuery } from "#modules/llm/reports/api.ts";
 import type { ProviderPosition } from "#modules/llm/reports/schema.ts";
 import { CreditMeter } from "#modules/llm/workbench/credit-watch.tsx";
-import { formatTokens } from "#modules/llm/workbench/format.ts";
+
 import { ProviderDot } from "#modules/llm/workbench/micro-bars.tsx";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
@@ -16,45 +16,6 @@ import {
   useWorkbench,
   type Range,
 } from "#modules/llm/workbench/search.ts";
-
-function FreeTokenMeters({
-  position,
-}: {
-  readonly position: ProviderPosition;
-}): React.JSX.Element | null {
-  const today = position.complimentary_today;
-  if (today === null) return null;
-  const meters = [
-    {
-      label: "Free tokens, flagship",
-      used: today.flagship_tokens,
-      limit: today.flagship_limit,
-    },
-    {
-      label: "Free tokens, mini",
-      used: today.mini_tokens,
-      limit: today.mini_limit,
-    },
-  ].filter((meter) => meter.limit > 0);
-  return (
-    <>
-      {meters.map((meter) => (
-        <Meter
-          key={meter.label}
-          block
-          label={meter.label}
-          value={meter.used}
-          max={meter.limit}
-          format={formatTokens}
-          severity="ok"
-        />
-      ))}
-      <span className="llm-card-foot">
-        {`Today (UTC), last reported by ${providerTitle(position.provider)}`}
-      </span>
-    </>
-  );
-}
 
 function PlanCard({
   position,
@@ -93,7 +54,6 @@ function PlanCard({
           : `${plan.plan_name} · ${formatUsd(plan.monthly_fee_usd)} a month`}
       </span>
       <CreditMeter position={position} />
-      <FreeTokenMeters position={position} />
     </article>
   );
 }
@@ -106,7 +66,10 @@ export function PlansAndCredits({
   const { search, update } = useWorkbench();
   const finance = useQuery(financeSummaryQuery(range));
   return (
-    <Panel title="Plans and credits" note="open a provider for its ledger">
+    <Panel
+      title="Plans and credits"
+      note="Selected period estimates · open a provider for its ledger"
+    >
       <OpenAiComplimentaryUsage />
       <ReportBlock query={finance} label="Plans and credits">
         {({ providers }) =>

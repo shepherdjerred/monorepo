@@ -23,29 +23,17 @@ import {
   type BilledKeyTokenRow,
 } from "./shared.ts";
 
-const AnthropicCostPageSchema = z
-  .object({
-    data: z.array(
-      z
-        .object({
-          starting_at: z.string(),
-          results: z.array(
-            z
-              .object({
-                // Decimal string in the lowest currency unit (cents).
-                amount: z.string(),
-                currency: z.string(),
-                workspace_id: z.string().nullable().optional(),
-              })
-              .loose(),
-          ),
-        })
-        .loose(),
-    ),
-    has_more: z.boolean(),
-    next_page: z.string().nullable().optional(),
-  })
-  .loose();
+const AnthropicCostPageSchema = z.object({
+  data: z.array(
+    z.object({
+      starting_at: z.iso.datetime({ offset: true }),
+      group: z.object({ workspace_id: z.string().nullable() }),
+      cost: z.object({ amount: z.string(), currency: z.literal("USD") }),
+    }),
+  ),
+  has_more: z.boolean(),
+  next_page: z.string().nullable().optional(),
+});
 
 const AnthropicUsagePageSchema = z
   .object({
@@ -100,7 +88,7 @@ const AnthropicUsagePageSchema = z
 
 function centsToUsd(amount: string): number {
   const cents = Number(amount);
-  if (!Number.isFinite(cents)) {
+  if (amount.trim() === "" || !Number.isFinite(cents)) {
     throw new TypeError(`Anthropic cost report returned a non-numeric amount`);
   }
   return cents / 100;
@@ -171,21 +159,21 @@ async function anthropicCostRows(input: {
   let page: string | undefined;
   do {
     const url = new URL(
-      "https://api.anthropic.com/v1/organizations/cost_report",
+      "https://api.anthropic.com/v1/organizations/analytics/cost",
     );
     url.searchParams.set("starting_at", input.startDate.toISOString());
     url.searchParams.set("ending_at", input.endDate.toISOString());
+    url.searchParams.set("time_bucket_width", "1d");
+    url.searchParams.set("order_by", "time");
     url.searchParams.append("group_by[]", "workspace_id");
     if (page !== undefined) url.searchParams.set("page", page);
     const parsed = AnthropicCostPageSchema.parse(await input.http.getJson(url));
     rows.push(
-      ...parsed.data.flatMap((bucket) =>
-        bucket.results.map((result) => ({
-          start: Date.parse(bucket.starting_at) / 1000,
-          accountId: result.workspace_id ?? null,
-          usd: centsToUsd(result.amount),
-        })),
-      ),
+      ...parsed.data.map((row) => ({
+        start: Date.parse(row.starting_at) / 1000,
+        accountId: row.group.workspace_id,
+        usd: centsToUsd(row.cost.amount),
+      })),
     );
     page = input.http.nextCursor(parsed.has_more, parsed.next_page);
   } while (page !== undefined);

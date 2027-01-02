@@ -94,6 +94,7 @@ test("alerts on live and provider-billed LLM spend", () => {
     ["LlmBilledProjectCapApproaching", "warning"],
     ["LlmBilledProjectCapExceeded", "critical"],
     ["LlmBilledReconciliationStale", "warning"],
+    ["LlmSubscriptionCreditWarning", "warning"],
     ["TemporalAiProviderBudgetDeferred", "warning"],
   ] as const) {
     expect(alertNamed(name)?.labels).toEqual({ severity, category: "llm" });

@@ -1,4 +1,4 @@
-/** Six money figures of whole UTC days: from list price to cash paid. */
+/** Range estimates are separate from verified current-cycle balances. */
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 
@@ -83,18 +83,31 @@ function figures(summary: FinanceSummary, providers: Providers): Figure[] {
     {
       label: "Free tokens",
       value: formatRecordedUsd(position.complimentary_savings_usd),
-      hint: "saved at list price",
+      hint: "recorded discounts only",
     },
     billedFigure(summary, providers),
     {
-      label: "Credits used",
+      label: "Included used",
       value: formatRecordedUsd(position.included_credit_applied_usd),
       hint: `${formatRecordedUsd(position.included_credit_remaining_usd)} estimated remaining`,
     },
     {
-      label: "API cash",
+      label: "Purchased used",
+      value:
+        position.purchased_credit_applied_usd === undefined
+          ? "Unknown"
+          : formatRecordedUsd(position.purchased_credit_applied_usd),
+      hint: "estimated reserve draw",
+    },
+    {
+      label: "Est. uncovered",
       value: formatRecordedUsd(position.net_cash_api_usd),
-      hint: `plus ${formatRecordedUsd(position.subscription_fee_usd)} in plan fees`,
+      hint: "cash purchases unverified",
+    },
+    {
+      label: "Plan fees",
+      value: formatRecordedUsd(position.subscription_fee_usd),
+      hint: "prorated for period",
     },
     {
       label: "Plan use at API prices",
@@ -116,7 +129,7 @@ export function FinanceStrip({
   ).length;
   return (
     <div className="llm-slice">
-      <ReportBlock query={finance} label="Cash position">
+      <ReportBlock query={finance} label="Period estimates">
         {(summary) => (
           <>
             <dl className="llm-kpis" aria-label="Spend and credits">

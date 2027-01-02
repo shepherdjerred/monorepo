@@ -237,6 +237,8 @@ const PositionShape = {
   included_credit_available_usd: z.number(),
   included_credit_applied_usd: z.number(),
   included_credit_remaining_usd: z.number(),
+  purchased_credit_applied_usd: z.number().optional(),
+  purchased_credit_remaining_usd: z.number().optional(),
   net_cash_api_usd: z.number(),
   subscription_fee_usd: z.number(),
   subscription_api_equiv_usd: z.number(),
@@ -278,6 +280,7 @@ export const FinanceDaySchema = z.object({
   provider_billed_usd: z.number().nullable(),
   is_complete: z.boolean(),
   included_credit_applied_usd: z.number(),
+  purchased_credit_applied_usd: z.number().optional(),
   /** Below zero after a refund. */
   net_cash_api_usd: z.number(),
 });
