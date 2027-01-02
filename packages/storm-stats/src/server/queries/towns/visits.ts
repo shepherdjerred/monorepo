@@ -91,11 +91,12 @@ export function loadMostVisited(
       `SELECT town_details.name AS name, town_visits.visitors AS visitors
        FROM town_visits
        JOIN town_details USING (town_id)
-       WHERE town_visits.week_start = ? AND town_details.kind = 'town'
-       ORDER BY town_visits.visitors DESC, town_details.name`,
+       WHERE town_visits.week_start = ? AND town_details.kind = 'town'`,
     )
     .all(weekStart)
     .filter(({ name }) => names.has(name))
+    // A tie goes to the name, as on Leaderboards.
+    .toSorted((a, b) => b.visitors - a.visitors || a.name.localeCompare(b.name))
     .slice(0, TOWNS_RANKED);
   if (towns.length === 0) return null;
   const lastWeek = addCalendarDays(mondayOfCalendarDay(toPacificDay(now)), -7);

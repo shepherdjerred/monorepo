@@ -110,3 +110,16 @@ test("a finished week without a report is left out, not called quiet", () => {
   expect(visits?.[0]).toEqual({ weekStart: "2026-12-21", visitors: 12 });
   expect(ranked).toMatchObject({ weekStart: "2026-12-21", isLastWeek: false });
 });
+
+test("towns with the same number are ranked by name, whatever its case", () => {
+  const ranked = read((db) => {
+    db.run("UPDATE town_details SET name = 'alpha' WHERE town_id = ?", [BUSY]);
+    db.run("UPDATE town_details SET name = 'Bravo' WHERE town_id = ?", [QUIET]);
+    db.run(
+      "INSERT INTO town_visits (town_id, week_start, visitors) VALUES (?, '2026-12-21', 12)",
+      [QUIET],
+    );
+    return loadMostVisited(db, [settlement("Bravo"), settlement("alpha")], NOW);
+  });
+  expect(ranked?.towns.map(({ name }) => name)).toEqual(["alpha", "Bravo"]);
+});
