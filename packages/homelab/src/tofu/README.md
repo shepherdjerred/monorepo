@@ -30,7 +30,7 @@ tofu/
 ├── anthropic-federation/ # Anthropic workload identity federation (staged for Delivery reviewed-plan)
 ├── google/              # Per-workload Gemini API projects and budgets (operator-applied)
 ├── seaweedfs/           # SeaweedFS S3 bucket management (AWS provider, custom endpoint)
-└── tailscale/           # Tailnet ACL policy (deny-by-default access control)
+└── tailscale/           # Tailnet ACL policy (deny-by-default access control) and the tag on Iris's Mac
 ```
 
 Each subdirectory is an independent root module with its own S3 state on
@@ -99,7 +99,7 @@ To add a stack, follow `packages/homelab-cdktn/README.md`.
 - Per-stack credentials:
   - `cloudflare` — `CLOUDFLARE_API_TOKEN`, `TF_VAR_cloudflare_account_id`
   - `github` — `TF_VAR_github_token` (fine-grained PAT, classic PAT, or GitHub App token)
-  - `tailscale` — `TAILSCALE_OAUTH_CLIENT_ID` / `TAILSCALE_OAUTH_CLIENT_SECRET` (scope `acl`)
+  - `tailscale` — `TAILSCALE_OAUTH_CLIENT_ID` / `TAILSCALE_OAUTH_CLIENT_SECRET` (scopes `policy_file` and `devices:core`, with `tag:assistant`)
   - `apple` — `ASC_ISSUER_ID`, `ASC_KEY_ID`, `ASC_PRIVATE_KEY`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE` (`apple.env`; unattended `.p8` key, zero 2FA)
   - `apple-portal` — `ASC_WEB_APPLE_ID` (cached `asc web auth login` 2FA session), `XCODE_CLOUD_WEBHOOK_TOKEN`, optional `TF_VAR_cloudkit_management_token`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE` (`apple-portal.env`)
   - `argocd` — the `tofu-argocd` account's token as `TOFU_ARGOCD_AUTH_TOKEN` (`argocd.env`) plus `OP_SERVICE_ACCOUNT_TOKEN` for 1Password item writes
@@ -633,6 +633,10 @@ Edit it there, run `bun run --cwd packages/homelab-cdktn synth`, and commit the
 regenerated `tailscale/main.tf.json`. OpenTofu's `jsonencode` writes object keys
 sorted, so key order in the object does not change the applied policy.
 
+The stack also puts `tag:assistant` on Iris's Mac (`jobs`). Removing that
+resource does not give the Mac its user identity back: it must sign in to
+Tailscale again.
+
 `tagOwners` is not written there. It has one entry per tag in
 [`platform-model.json`](../platform-model.json) (`tailnet.tags`), owned by what
 carries the tag: the operator alone for the default proxy tags, the operator
@@ -647,7 +651,7 @@ so the existing operator can register that proxy. Tailnet access remains
 admin-only; tagged workloads receive no access to Delivery.
 
 Apply this stack's reviewed tag policy before creating the Delivery Ingress.
-The existing ACL-scoped OAuth credentials manage the policy. Delivery needs
+The stack's existing OAuth credentials manage the policy. Delivery needs
 no separate OAuth client, admin API key, node credential or encrypted state
 passphrase. Browser identity comes from the operator-managed proxy; machine
 API credentials remain separate.

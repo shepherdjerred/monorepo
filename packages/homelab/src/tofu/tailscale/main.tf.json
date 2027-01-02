@@ -1,4 +1,7 @@
 {
+  "data": {
+    "tailscale_device": { "jobs": { "name": "jobs.tailnet-1a49.ts.net" } }
+  },
   "locals": {
     "policy": {
       "acls": [
@@ -141,6 +144,13 @@
       "homelab": {
         "acl": "${jsonencode(local.policy)}",
         "overwrite_existing_content": true
+      }
+    },
+    "tailscale_device_tags": {
+      "jobs_tags": {
+        "depends_on": ["tailscale_acl.homelab"],
+        "device_id": "${data.tailscale_device.jobs.node_id}",
+        "tags": ["tag:assistant"]
       }
     }
   },

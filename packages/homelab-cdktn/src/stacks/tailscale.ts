@@ -1,12 +1,15 @@
 import type { Construct } from "constructs";
 import { Fn, TerraformLocal, TerraformVariable, Token } from "cdktn";
+import { platformModel } from "homelab/src/platform-model.ts";
 import { Acl } from "#generated/providers/tailscale/acl/index.ts";
+import { DataTailscaleDevice } from "#generated/providers/tailscale/data-tailscale-device/index.ts";
+import { DeviceTags } from "#generated/providers/tailscale/device-tags/index.ts";
 import { TailscaleProvider } from "#generated/providers/tailscale/provider/index.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { TAILNET_POLICY } from "#src/stacks/tailscale-policy.ts";
 
 /**
- * The tailnet policy (ACLs) as code. See `tailscale-policy.ts` for the rules
+ * The tailnet policy (ACLs) as code, and the tag on Iris's Mac. See `tailscale-policy.ts` for the rules
  * and `packages/homelab/src/tofu/README.md` for how the stack is run.
  *
  * `overwrite_existing_content = true` REPLACES whatever policy exists in the
@@ -35,7 +38,8 @@ export class TailscaleStack extends HomelabStack {
     // OAuth client credentials are read from the environment:
     //   TAILSCALE_OAUTH_CLIENT_ID / TAILSCALE_OAUTH_CLIENT_SECRET
     // The OAuth client (admin console, Settings > OAuth clients) has the
-    // `acl` scope (write). The stack wrapper injects them.
+    // `policy_file` scope (write) for the policy, and `devices:core` (write)
+    // with `tag:assistant` to tag Iris's Mac. The stack wrapper injects them.
     new TailscaleProvider(this, "tailscale", {
       tailnet: tailnet.stringValue,
     });
@@ -48,11 +52,23 @@ export class TailscaleStack extends HomelabStack {
       Token.asAny(TAILNET_POLICY),
     );
 
-    new Acl(this, "homelab", {
+    const acl = new Acl(this, "homelab", {
       // Required to take over the existing console-managed policy on first
       // apply. Keep true so this stack stays the source of truth thereafter.
       overwriteExistingContent: true,
       acl: Fn.jsonencode(policy.asAnyMap),
+    });
+
+    // Iris's Mac stops acting as its owner once it is tagged. Dropping this
+    // resource does not undo that: the Mac must sign in to Tailscale again.
+    const jobs = new DataTailscaleDevice(this, "jobs", {
+      name: `jobs.${platformModel.tailnet.domain}`,
+    });
+    new DeviceTags(this, "jobs_tags", {
+      deviceId: jobs.nodeId,
+      tags: ["tag:assistant"],
+      // The tag's access rules must be live before the Mac depends on them.
+      dependsOn: [acl],
     });
   }
 }
