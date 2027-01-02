@@ -14,7 +14,7 @@ import type { WorldHealthSnapshot } from "@shepherdjerred/storm-stats/shared/ing
 import {
   formatInt,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatMinecraftTime } from "@shepherdjerred/storm-stats/web/format-minecraft.ts";
 import { useNarrow } from "./narrow.ts";
 
