@@ -1,0 +1,10 @@
+{
+  "testRunner": "vitest",
+  "coverageAnalysis": "perTest",
+  "mutate": ["recurrence/rrule-parser.ts", "recurrence/wall-clock.ts"],
+  "thresholds": {
+    "high": 88,
+    "low": 83,
+    "break": 83
+  }
+}
