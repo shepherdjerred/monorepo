@@ -80,9 +80,15 @@ final class Towns {
     return buildings(s).stream()
         .flatMap(b -> {
           var square = b.at().at().equals(s.line().from());
-          var places = square ? List.of(SQUARE) : jobs.getOrDefault(b.name(), List.of());
+          var places = square ? List.of(SQUARE) : jobs(b.name());
           return places.stream().map(p -> b.at().place(p.x(), p.y(), p.z()));
         })
         .toList();
+  }
+
+  private List<Spot> jobs(String building) {
+    var places = jobs.get(building);
+    if (places == null) throw new IllegalStateException("No jobs are listed for " + building);
+    return places;
   }
 }
