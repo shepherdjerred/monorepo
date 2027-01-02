@@ -136,7 +136,7 @@ final class SpawnListener implements Listener {
     return traits;
   }
 
-  private static SpawnSite site(Location location) {
+  static SpawnSite site(Location location) {
     var world = location.getWorld();
     var spawn = world.getSpawnLocation();
     var distance = Math.hypot(location.getX() - spawn.getX(), location.getZ() - spawn.getZ());

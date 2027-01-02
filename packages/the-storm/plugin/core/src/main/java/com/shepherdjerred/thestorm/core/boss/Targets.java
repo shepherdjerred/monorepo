@@ -1,8 +1,7 @@
-package com.shepherdjerred.thestorm.arena.domain.boss;
+package com.shepherdjerred.thestorm.core.boss;
 
 import static java.util.Comparator.comparingDouble;
 
-import com.shepherdjerred.thestorm.arena.domain.geometry.Point;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;

@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.skylands.adapter.paper;
 
-import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -19,7 +18,7 @@ public final class SkylandsWorlds {
   private SkylandsWorlds() {}
 
   /** A world that loaded, and what stands where in it when its format knows. */
-  public record Opened(World world, Optional<SkylandsPlaces> places) {}
+  public record Opened(World world, Optional<SkylandsTerrain.Sites> sites) {}
 
   /**
    * Creates or loads the world, or leaves it absent. A fault in this one world must not stop the
@@ -72,7 +71,7 @@ public final class SkylandsWorlds {
     var terrain = source.get();
     var world = create(server, config, terrain);
     placeSpawn(world, terrain.spawn().apply(world));
-    return new Opened(world, terrain.places());
+    return new Opened(world, terrain.sites());
   }
 
   private static World create(Server server, SkylandsConfig config, SkylandsTerrain terrain) {

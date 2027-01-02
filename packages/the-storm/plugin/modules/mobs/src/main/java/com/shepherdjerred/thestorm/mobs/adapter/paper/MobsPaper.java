@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.mobs.adapter.db.JooqBeginnerTimeStore;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.FairMobKills;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
+import com.shepherdjerred.thestorm.mobs.app.PlaceLevels;
 import com.shepherdjerred.thestorm.mobs.domain.config.MobsConfig;
 import com.shepherdjerred.thestorm.mobs.domain.level.LevelCalculator;
 import com.shepherdjerred.thestorm.mobs.domain.spawn.SpawnPolicy;
@@ -91,10 +92,14 @@ public final class MobsPaper {
             config.levels().cap(),
             config.nameplate(),
             hooks.namedMobPersistence());
+    var calculator = new LevelCalculator(config.levels(), config.progression());
+    context
+        .services()
+        .provide(PlaceLevels.class, new PaperPlaceLevels(calculator, levels, context.random()));
     var rules =
         new SpawnListener.Rules(
             new SpawnPolicy(config.exclusions(), config.adminRegions().policy()),
-            new LevelCalculator(config.levels(), config.progression()),
+            calculator,
             sealed,
             hooks.activeMillis());
     var beginner =
