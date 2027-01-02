@@ -131,6 +131,12 @@ public interface BattleBots {
     /** Replaces {@code side}'s orders, most important first. */
     void orders(String side, List<Order> orders);
 
+    /**
+     * Replaces what is about to blow up. Until the next call, every bot within reach of one runs
+     * clear of it before it does anything else with its feet.
+     */
+    void avoid(List<Danger> dangers);
+
     Vitals vitals();
 
     /** Ends the battle and removes every bot. */

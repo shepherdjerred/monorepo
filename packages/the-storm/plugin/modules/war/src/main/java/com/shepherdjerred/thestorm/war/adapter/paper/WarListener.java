@@ -7,10 +7,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockFromToEvent;
-import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
@@ -20,8 +16,8 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
- * Holds a running war to its rules: no friendly fire, players sit out instead of dying, and nothing
- * the town is made of can be carried off.
+ * Holds a running war to its rules: no friendly fire but from blasts, players sit out instead of
+ * dying, and nothing the town is made of can be carried off.
  */
 public final class WarListener implements Listener {
 
@@ -35,14 +31,23 @@ public final class WarListener implements Listener {
     return wars.running().filter(war -> war.world().equals(world));
   }
 
+  /**
+   * Blades and arrows spare their own side. Blasts hurt everyone in reach, whoever set them off.
+   */
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void friendlyFire(EntityDamageByEntityEvent event) {
+    if (blast(event.getCause())) return;
     in(event.getEntity().getWorld())
         .ifPresent(war -> {
           var one = war.side(event.getDamager());
           var other = war.side(event.getEntity());
           if (one.isPresent() && one.equals(other)) event.setCancelled(true);
         });
+  }
+
+  private static boolean blast(EntityDamageEvent.DamageCause cause) {
+    return cause == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION
+        || cause == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION;
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -66,30 +71,6 @@ public final class WarListener implements Listener {
           event.setDroppedExp(0);
           event.deathMessage(null);
         });
-  }
-
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  void dig(BlockBreakEvent event) {
-    in(event.getBlock().getWorld()).ifPresent(war -> war.scar(event.getBlock()));
-  }
-
-  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void build(BlockPlaceEvent event) {
-    in(event.getBlock().getWorld())
-        .ifPresent(war -> {
-          // The block is already placed here; what it replaced is what must come back.
-          war.scar(event.getBlock(), event.getBlockReplacedState().getBlockData());
-        });
-  }
-
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  void shift(EntityChangeBlockEvent event) {
-    in(event.getBlock().getWorld()).ifPresent(war -> war.scar(event.getBlock()));
-  }
-
-  @EventHandler(ignoreCancelled = true)
-  void flow(BlockFromToEvent event) {
-    if (in(event.getBlock().getWorld()).isPresent()) event.setCancelled(true);
   }
 
   @EventHandler(ignoreCancelled = true)

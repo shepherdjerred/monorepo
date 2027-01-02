@@ -8,8 +8,9 @@ public final class Army {
   private int sent;
   private int fallen;
 
+  /** An army of {@code size}, none at all for a side that is not there. */
   public Army(int size, int liveCap) {
-    if (size < 1 || liveCap < 1) throw new IllegalArgumentException("an army needs automatons");
+    if (size < 0 || liveCap < 1) throw new IllegalArgumentException("invalid army");
     this.size = size;
     this.liveCap = Math.min(liveCap, size);
   }

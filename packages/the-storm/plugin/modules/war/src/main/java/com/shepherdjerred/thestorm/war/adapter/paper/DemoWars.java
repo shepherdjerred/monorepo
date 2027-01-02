@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.war.domain.War;
 import com.shepherdjerred.thestorm.war.domain.WarConfig;
 import com.shepherdjerred.thestorm.war.domain.WarCopy;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -37,13 +38,15 @@ public final class DemoWars {
   enum Role {
     ATTACK,
     DEFEND,
-    WATCH;
+    WATCH,
+    /** Watches attackers take a town nobody defends. */
+    DRILL;
 
     @Nullable Side side() {
       return switch (this) {
         case ATTACK -> Side.ATTACKERS;
         case DEFEND -> Side.DEFENDERS;
-        case WATCH -> null;
+        case WATCH, DRILL -> null;
       };
     }
   }
@@ -53,6 +56,12 @@ public final class DemoWars {
   private final BattleBots bots;
   private final WarKits kits;
   private @Nullable CompletableFuture<BattleBots.Survey> survey;
+
+  /** The ground of the war that is on, or of the last one until it is as it was. */
+  private @Nullable Restore ground;
+
+  private final Owed owed = new Owed();
+  private CompletableFuture<Void> restored = CompletableFuture.completedFuture(null);
   private boolean preparing;
   private @Nullable DemoWar running;
   private @Nullable Cancellable clock;
@@ -63,7 +72,8 @@ public final class DemoWars {
     this.bots = bots;
     this.kits =
         new WarKits(
-            new NamespacedKey(context.plugin(), "war_cap_armor"), new Tags(context.plugin()));
+            new NamespacedKey(context.plugin(), "war_cap_armor"),
+            new Tags(context.plugin(), config.arms().explosives().tnt()));
   }
 
   Optional<DemoWar> running() {
@@ -109,21 +119,51 @@ public final class DemoWars {
       return 0;
     }
     var world = world();
+    // A copy still here belongs to a war whose ground could not be put back: try again.
+    if (ground != null && restored.isDone()) stop();
     preparing = true;
-    var ground = mapped();
-    if (!ground.isDone()) sender.sendMessage(info(WarCopy.preparing(config.demo().town().name())));
+    var map = mapped();
+    var town = config.demo().town().name();
+    if (!restored.isDone()) sender.sendMessage(info(WarCopy.restoring(town)));
+    else if (!map.isDone()) sender.sendMessage(info(WarCopy.preparing(town)));
     var _ =
-        ground
-            .thenAcceptAsync(
-                survey -> begin(sender, request, new Setup.Site(world, survey)),
+        restored
+            .thenCombine(map, (ignored, survey) -> survey)
+            .thenComposeAsync(
+                survey ->
+                    copy(world, request.size())
+                        .thenAccept(plot -> begin(sender, request, new Setup.Site(plot, survey))),
                 context.scheduler().mainThread())
-            .whenComplete((ignored, failure) -> {
-              preparing = false;
-              if (failure == null) return;
-              stop();
-              fail(sender, failure);
-            });
+            .whenCompleteAsync(
+                (ignored, failure) -> {
+                  preparing = false;
+                  if (failure == null) return;
+                  fail(sender, failure);
+                  stop();
+                },
+                context.scheduler().mainThread());
     return 1;
+  }
+
+  /** Copies the ground a war of {@code size} may change, so that it can be put back. */
+  private CompletableFuture<Restore.Plot> copy(World world, int size) {
+    if (ground != null) throw new IllegalStateException("the last war's ground is not back yet");
+    var area = config.demo().field(size).grown(config.physics().spill());
+    var land =
+        new Restore(
+            new Restore.Plot(context, world, area, chunk -> List.of(chunk.getTileEntities(true))),
+            owed);
+    ground = land;
+    return land.copy().thenApply(ignored -> land.plot());
+  }
+
+  /** The ground a war has hold of, from before it begins until it is as it was. */
+  Optional<Restore.Plot> plot() {
+    return Optional.ofNullable(ground).map(Restore::plot);
+  }
+
+  boolean fireSpreads() {
+    return config.physics().fireSpreads();
   }
 
   private void fail(CommandSender sender, Throwable failure) {
@@ -158,16 +198,16 @@ public final class DemoWars {
   }
 
   private void begin(CommandSender sender, Request request, Setup.Site site) {
-    prepare(site.world());
+    prepare(site.plot().world());
     var war =
         new DemoWar(
             new Setup(
                 new Setup.Tools(context, config, kits),
                 site,
                 bots,
-                new Setup.Forces(request.size(), request.gear())));
+                new Setup.Forces(request.size(), request.gear(), request.role() == Role.DRILL)));
     running = war;
-    clock = context.scheduler().repeatOnMainThread(STEP, STEP, this::step);
+    clock = context.scheduler().repeatOnMainThread(STEP, STEP, () -> step(sender, request));
     var conquest = war.war().conquest();
     context
         .logger()
@@ -181,16 +221,18 @@ public final class DemoWars {
       switch (request.role()) {
         case ATTACK -> player.sendMessage(info(WarCopy.roleAttack()));
         case DEFEND -> player.sendMessage(info(WarCopy.roleDefend()));
-        case WATCH -> {}
+        case WATCH, DRILL -> {}
       }
-      if (request.role() != Role.WATCH) player.sendMessage(info(WarCopy.armTip()));
+      if (request.role().side() != null) player.sendMessage(info(WarCopy.armTip()));
     }
+    var town = config.demo().town().name();
+    var needed = String.valueOf(conquest.needed());
+    var tiles = String.valueOf(conquest.tiles().size());
     sender.sendMessage(
         info(
-            WarCopy.began(
-                config.demo().town().name(),
-                String.valueOf(conquest.needed()),
-                String.valueOf(conquest.tiles().size()))));
+            request.role() == Role.DRILL
+                ? WarCopy.drillBegan(town, needed, tiles)
+                : WarCopy.began(town, needed, tiles)));
   }
 
   /** Keeps everything but the war out of the world: other modules, mobs, night and weather. */
@@ -200,22 +242,47 @@ public final class DemoWars {
     world.setGameRule(GameRules.SPAWN_MOBS, false);
     world.setGameRule(GameRules.ADVANCE_TIME, false);
     world.setGameRule(GameRules.ADVANCE_WEATHER, false);
-    world.setGameRule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0);
+    var fire = GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER;
+    world.setGameRule(fire, fireSpreads() ? fire.getDefaultValue() : 0);
     world.setGameRule(GameRules.PVP, true);
     world.setTime(NOON);
     world.setStorm(false);
   }
 
-  private void step() {
+  private void step(CommandSender sender, Request request) {
     var war = running;
     if (war == null) return;
     war.step()
         .ifPresent(ending -> {
           war.report();
-          context.logger().info("war: over, {}: {} win", ending, ending.winner());
-          war.tell(text(ending));
+          if (request.role() == Role.DRILL) {
+            sender.sendMessage(info(drilled(war.war(), ending, request.size())));
+          } else {
+            context.logger().info("war: over, {}: {} win", ending, ending.winner());
+            war.tell(text(ending));
+          }
           stop();
         });
+  }
+
+  /** Logs how a drill of {@code size} attackers went, and says it in words. */
+  private String drilled(War war, War.Ending ending, int size) {
+    var conquest = war.conquest();
+    var held = conquest.held(Side.ATTACKERS);
+    context
+        .logger()
+        .info(
+            "war: drill over, {}: {} attackers took {} of the {} chunks they need in {} s",
+            ending,
+            size,
+            held,
+            conquest.needed(),
+            war.seconds());
+    var town = config.demo().town().name();
+    var clock = WarDisplay.clock(war.seconds());
+    return ending.winner() == Side.ATTACKERS
+        ? WarCopy.drillWon(town, clock)
+        : WarCopy.drillLost(town, clock, String.valueOf(held), String.valueOf(conquest.needed()));
   }
 
   private String text(War.Ending ending) {
@@ -223,6 +290,7 @@ public final class DemoWars {
     return switch (ending) {
       case CONQUERED -> WarCopy.endingConquered(town);
       case ROUTED -> WarCopy.endingRouted(town);
+      case OVERRUN -> WarCopy.endingOverrun(town);
       case HELD -> WarCopy.endingHeld(town);
     };
   }
@@ -238,14 +306,44 @@ public final class DemoWars {
     return 1;
   }
 
-  /** Ends the running war, if any, and puts everyone and everything back. */
-  public void stop() {
+  /** Ends the running war, if any, sends everyone home and starts putting the town back. */
+  private void stop() {
+    try {
+      dismiss();
+    } finally {
+      putBack();
+    }
+  }
+
+  private void putBack() {
+    var land = ground;
+    if (land == null || !restored.isDone()) return;
+    restored =
+        land.restore()
+            .whenComplete((ignored, failure) -> {
+              if (failure == null) ground = null;
+              else context.logger().error("The demo town could not be put back", failure);
+            });
+  }
+
+  private void dismiss() {
     var ticking = clock;
     clock = null;
     if (ticking != null) ticking.cancel();
     var war = running;
     running = null;
     if (war != null) war.close();
+  }
+
+  /** The module is going away: ends everything and puts the town back before returning. */
+  public void close() {
+    try {
+      dismiss();
+    } finally {
+      var land = ground;
+      ground = null;
+      if (land != null) land.restoreNow();
+    }
   }
 
   private static Component info(String text) {

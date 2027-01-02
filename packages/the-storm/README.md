@@ -5617,3 +5617,20 @@ February 2016 world archive.
 3. Mapping the town takes about a minute after boot. The log says `war: mapped` when it is done.
 4. As an operator, run `/battle demo attack|defend|watch [size] [gear]`, and `/battle demo stop` to
    end it. The log reports the war every ten seconds.
+5. To time attackers alone, run `/battle demo drill [size]`, from the console too. Nobody defends the
+   town, and the log and the sender are told how long taking it took.
+
+Attackers win by holding enough chunks, or as soon as the defenders have no automatons left, whoever
+else still defends. Explosions hurt both sides; swords and ordinary arrows only the other. A satchel
+costs `arms.explosives.tnt.base` TNT and a bomb arrow that times its potency squared, unless `free` is
+on, as it is for the demo.
+
+Water, lava, sand and gravel move during a battle. Before one, the module copies the battlefield and a
+margin around it; nothing outside that copy may change, and water stops at its edge. Afterwards it
+compares every block with the copy and puts back what differs, with chests' contents and signs' text,
+over a few seconds. It looks again until nothing differs, and says so in the log. The next battle waits
+for that, and a server that stops does it all at once. A server that crashes loses the copy, so keep the
+original world directory.
+
+Animals, villagers and vehicles on that ground take no harm during a battle. Blocks that will not stay
+put back are logged, and the next battle's copy has what they were before, not what it finds.

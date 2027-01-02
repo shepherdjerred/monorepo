@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.war.domain.WarCopy;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,8 +24,6 @@ import java.util.UUID;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -52,7 +51,6 @@ final class DemoWar {
   private final Recruits recruits;
   private final Map<Side, Deployment> deployments = new EnumMap<>(Side.class);
   private final WarDisplay display;
-  private final Scars scars = new Scars();
   private final Arsenal arsenal;
   private final Map<Side, Location> goals = new EnumMap<>(Side.class);
   private final WarLog log;
@@ -68,20 +66,20 @@ final class DemoWar {
     war =
         new War(
             field.conquest(),
-            new Army(size, cap),
-            new Army(size, cap),
+            new Army(setup.forces().of(Side.ATTACKERS), cap),
+            new Army(setup.forces().of(Side.DEFENDERS), cap),
             setup.config().rules().length().seconds(size));
     display = new WarDisplay(setup.context().hud());
     battle = setup.bots().open(setup.site().survey());
     soldiers = new Soldiers(setup, battle);
     recruits = new Recruits(setup);
-    arsenal = new Arsenal(setup, new Roll(), new Blasts.Ground(scars, setup.kits().tags()), battle);
+    arsenal = new Arsenal(setup, new Roll(), battle);
     log = new WarLog(setup.context().logger(), war, battle, arsenal);
     for (var n = 0; n < cap; n++) {
       soldiers.enlist(Side.ATTACKERS, n);
-      soldiers.enlist(Side.DEFENDERS, n);
+      if (!setup.forces().drill()) soldiers.enlist(Side.DEFENDERS, n);
     }
-    fortify();
+    if (!setup.forces().drill()) fortify();
   }
 
   /** Gives the defenders their turrets, in chunks of their own picked at random. */
@@ -185,16 +183,6 @@ final class DemoWar {
     recruits.fall(player);
   }
 
-  /** Remembers {@code block} and what leans on it before it changes. */
-  void scar(Block block) {
-    scars.remember(block);
-  }
-
-  /** Remembers that {@code block}, already changed, was {@code before}. */
-  void scar(Block block, BlockData before) {
-    scars.remember(block, before);
-  }
-
   /** Moves the war on by {@link #STEP_SECONDS}; says how it ended, if it has. */
   Optional<War.Ending> step() {
     step++;
@@ -218,7 +206,9 @@ final class DemoWar {
   /** Moves the sappers, turrets and creatures on. */
   private void fight(Map<Tile, Headcount> standing) {
     soldiers.work(war, arsenal, STEP_SECONDS);
+    battle.avoid(arsenal.blasts().dangers(setup.world()));
     arsenal.turrets().step(STEP_SECONDS);
+    if (setup.forces().drill()) return;
     for (var side : Side.values()) {
       arsenal.beasts().reinforce(side, STEP_SECONDS, field.muster(war.conquest(), side, standing));
     }
@@ -316,9 +306,24 @@ final class DemoWar {
   void close() {
     if (closed) return;
     closed = true;
-    for (var recruit : recruits.all()) leave(recruit.player());
-    arsenal.beasts().clear();
-    battle.close();
-    scars.heal();
+    // Whatever goes wrong with one, the rest still goes.
+    try {
+      dismiss(recruits.all().iterator());
+    } finally {
+      try {
+        arsenal.beasts().clear();
+      } finally {
+        battle.close();
+      }
+    }
+  }
+
+  private void dismiss(Iterator<Recruit> recruits) {
+    if (!recruits.hasNext()) return;
+    try {
+      leave(recruits.next().player());
+    } finally {
+      dismiss(recruits);
+    }
   }
 }

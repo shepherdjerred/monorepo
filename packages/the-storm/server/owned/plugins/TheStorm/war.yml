@@ -10,18 +10,23 @@ rules:
   # Engineers fill craters and build turrets.
   automatons: { skill: 0.5, archerEvery: 4, sapperEvery: 6, engineerEvery: 5 }
 arms:
-  # Blast powers are on the scale where TNT is 4.
-  bombBow:
-    seconds: 3
-    # One arrow in this many from an automaton archer is a bomb.
-    automatonEvery: 8
-    # More potency reaches further and breaks tougher blocks, but hurts fighters only a little more.
-    potencies:
-      - { times: 1, tnt: 5, power: 2, harm: 1 }
-      - { times: 3, tnt: 15, power: 6, harm: 1.1 }
-      - { times: 5, tnt: 25, power: 10, harm: 1.2 }
-      - { times: 10, tnt: 50, power: 20, harm: 1.4 }
-  satchel: { power: 3, fuseSeconds: 1.5 }
+  # Blast powers are on the scale where TNT is 4. Blasts hurt both sides.
+  explosives:
+    bombBow:
+      seconds: 3
+      # One arrow in this many from an automaton archer is a bomb.
+      automatonEvery: 8
+      # More potency reaches further and breaks tougher blocks, but hurts fighters only a little
+      # more.
+      potencies:
+        - { times: 1, power: 2, harm: 1 }
+        - { times: 3, power: 6, harm: 1.1 }
+        - { times: 5, power: 10, harm: 1.2 }
+        - { times: 10, power: 20, harm: 1.4 }
+    satchel: { seconds: 3, power: 3, fuseSeconds: 1.5 }
+    # A satchel takes base TNT, and a bomb arrow base x times squared: 5, 45, 125 and 500. Players
+    # pay from what they carry, unless it is free, as in the demo: then the cost is only shown.
+    tnt: { base: 5, free: true }
   turret:
     range: 20
     everySeconds: 1
@@ -44,3 +49,9 @@ demo:
   bases:
     attackers: { x: 104, y: 124, z: 8 }
     defenders: { x: 272, y: 130, z: 8 }
+physics:
+  # Water, lava, sand and gravel always move. Fire does not spread unless this is on: a wooden town
+  # would burn down and end most battles.
+  fireSpreads: false
+  # How many chunks water may run beyond where automatons may walk. All of it is put back afterwards.
+  spill: 1

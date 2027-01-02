@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.war.domain;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -8,18 +9,41 @@ import java.util.List;
  * @param rules how a war is won
  * @param arms what blasts, turrets and creatures do
  * @param demo the ground demo wars are fought on
+ * @param physics how that ground behaves
  */
-public record WarConfig(Rules rules, Arms arms, Demo demo) {
+public record WarConfig(Rules rules, Arms arms, Demo demo, Physics physics) {
+
+  /**
+   * How a battlefield behaves. Water, lava, sand and gravel always move as they do anywhere.
+   *
+   * @param fireSpreads whether fire spreads and burns blocks away
+   * @param spill how many chunks beyond where automatons may walk water may run; it stops there,
+   *     because nothing further out is put back afterwards
+   */
+  public record Physics(boolean fireSpreads, int spill) {
+
+    public Physics {
+      if (spill < 0) throw new IllegalArgumentException("invalid war physics");
+    }
+  }
 
   /**
    * The unusual weapons. Blast powers are on the scale where TNT is 4.
    *
-   * @param bombBow what bomb arrows do and cost
-   * @param satchel what a thrown satchel and a sapper's charge do
+   * @param explosives what blows up
    * @param turret what a turret does
    * @param beasts the creatures each side has
    */
-  public record Arms(BombBow bombBow, Satchel satchel, Turret turret, Beasts beasts) {}
+  public record Arms(Explosives explosives, Turret turret, Beasts beasts) {}
+
+  /**
+   * What blows up.
+   *
+   * @param bombBow what bomb arrows do
+   * @param satchel what a thrown satchel and a sapper's charge do
+   * @param tnt what either costs a player
+   */
+  public record Explosives(BombBow bombBow, Satchel satchel, Tnt tnt) {}
 
   /**
    * Bomb arrows.
@@ -54,14 +78,13 @@ public record WarConfig(Rules rules, Arms arms, Demo demo) {
    * How strong a bomb arrow is.
    *
    * @param times what players call it: 3 for 3x
-   * @param tnt how much TNT one takes
    * @param power how far it reaches and how tough a block it breaks
    * @param harm how much it hurts fighters, against the least potency's 1
    */
-  public record Potency(int times, int tnt, double power, double harm) {
+  public record Potency(int times, double power, double harm) {
 
     public Potency {
-      if (times < 1 || tnt < 1 || power <= 0 || harm <= 0)
+      if (times < 1 || power <= 0 || harm <= 0)
         throw new IllegalArgumentException("invalid potency");
     }
   }
@@ -69,13 +92,15 @@ public record WarConfig(Rules rules, Arms arms, Demo demo) {
   /**
    * A charge, thrown by a player or carried by a sapper.
    *
+   * @param seconds how long until a player can throw another
    * @param power how hard it blasts
    * @param fuseSeconds how long it burns first
    */
-  public record Satchel(double power, double fuseSeconds) {
+  public record Satchel(double seconds, double power, double fuseSeconds) {
 
     public Satchel {
-      if (power <= 0 || fuseSeconds <= 0) throw new IllegalArgumentException("invalid satchel");
+      if (seconds < 0 || power <= 0 || fuseSeconds <= 0)
+        throw new IllegalArgumentException("invalid satchel");
     }
   }
 
@@ -240,6 +265,15 @@ public record WarConfig(Rules rules, Arms arms, Demo demo) {
           && tile.z() <= to.z();
     }
 
+    /** Every chunk in it. */
+    public List<Tile> tiles() {
+      var tiles = new ArrayList<Tile>();
+      for (var x = from.x(); x <= to.x(); x++) {
+        for (var z = from.z(); z <= to.z(); z++) tiles.add(new Tile(x, z));
+      }
+      return tiles;
+    }
+
     /** This area and {@code chunks} more on every side. */
     public Area grown(int chunks) {
       return new Area(
@@ -261,6 +295,11 @@ public record WarConfig(Rules rules, Arms arms, Demo demo) {
     /** Every chunk automatons may walk in. */
     public Area field() {
       return ground.whole().grown(walk.margin());
+    }
+
+    /** The chunks armies of {@code size} fight over and may walk in around them. */
+    public Area field(int size) {
+      return ground.of(size).grown(walk.margin());
     }
   }
 

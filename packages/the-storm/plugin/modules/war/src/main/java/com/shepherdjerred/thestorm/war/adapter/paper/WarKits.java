@@ -24,7 +24,7 @@ final class WarKits {
 
   private static final int ARROWS = 64;
 
-  /** A stack of what bomb arrows are made of; a life gets three. */
+  /** A stack of what explosives take; a life gets three. */
   private static final int TNT = 64;
 
   private static final Color SAPPER = Color.fromRGB(0xE88020);
@@ -84,7 +84,7 @@ final class WarKits {
         new ItemStack(Material.IRON_SWORD),
         new ItemStack(Material.BOW),
         tags.bow(0, bombs),
-        tags.item(Arm.SATCHEL),
+        tags.satchel(),
         tags.item(Arm.TURRET),
         tags.item(Arm.GOLEM),
         tags.item(Arm.WOLVES),

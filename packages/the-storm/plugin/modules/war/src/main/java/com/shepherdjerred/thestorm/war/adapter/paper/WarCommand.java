@@ -50,10 +50,24 @@ public final class WarCommand {
                     .then(start("attack", DemoWars.Role.ATTACK))
                     .then(start("defend", DemoWars.Role.DEFEND))
                     .then(start("watch", DemoWars.Role.WATCH))
+                    .then(drill())
                     .then(
                         Commands.literal("stop")
                             .executes(run -> wars.stop(run.getSource().getSender()))))
             .build());
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> drill() {
+    return Commands.literal("drill")
+        .executes(run -> drill(run.getSource().getSender(), MIN_SIZE))
+        .then(
+            Commands.argument(SIZE, IntegerArgumentType.integer(MIN_SIZE, MAX_SIZE))
+                .executes(run ->
+                    drill(run.getSource().getSender(), IntegerArgumentType.getInteger(run, SIZE))));
+  }
+
+  private int drill(CommandSender sender, int size) {
+    return start(sender, new DemoWars.Request(DemoWars.Role.DRILL, size, Gear.MIXED));
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> start(String name, DemoWars.Role role) {

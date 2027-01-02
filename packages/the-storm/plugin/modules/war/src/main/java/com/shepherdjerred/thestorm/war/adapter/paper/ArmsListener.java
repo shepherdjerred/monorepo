@@ -77,7 +77,7 @@ public final class ArmsListener implements Listener {
     if (!(event.getEntity().getShooter() instanceof Player shooter)) return;
     in(shooter.getWorld())
         .filter(war -> war.automaton(shooter.getUniqueId()))
-        .ifPresent(war -> war.arsenal().loosed(event.getEntity()));
+        .ifPresent(war -> war.arsenal().loosed(event.getEntity(), shooter));
   }
 
   @EventHandler(ignoreCancelled = true)

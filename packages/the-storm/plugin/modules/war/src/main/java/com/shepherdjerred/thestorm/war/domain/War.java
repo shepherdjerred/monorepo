@@ -13,6 +13,8 @@ public final class War {
     CONQUERED(Side.ATTACKERS),
     /** The attackers have no automatons left. */
     ROUTED(Side.DEFENDERS),
+    /** The defenders have no automatons left. */
+    OVERRUN(Side.ATTACKERS),
     /** The town held until the clock ran out. */
     HELD(Side.DEFENDERS);
 
@@ -31,6 +33,7 @@ public final class War {
   private final Army attackers;
   private final Army defenders;
   private double secondsLeft;
+  private double seconds;
 
   public War(Conquest conquest, Army attackers, Army defenders, double seconds) {
     this.conquest = conquest;
@@ -51,16 +54,28 @@ public final class War {
     return Math.max(0, secondsLeft);
   }
 
+  /** How long the war has lasted. */
+  public double seconds() {
+    return seconds;
+  }
+
   public List<Conquest.Capture> advance(Map<Tile, Headcount> standing, double seconds) {
     if (seconds < 0) throw new IllegalArgumentException("time cannot run back: " + seconds);
     secondsLeft -= seconds;
+    this.seconds += seconds;
     return conquest.advance(standing, seconds);
   }
 
-  /** How the war has ended, if it has. */
+  /**
+   * How the war has ended, if it has. A side without automatons has lost, whatever players it has;
+   * when both run out at once the town stands. Defenders who never had any, as in a drill, can only
+   * lose the ground.
+   */
   public Optional<Ending> ending() {
     if (conquest.conquered()) return Optional.of(Ending.CONQUERED);
     if (army(Side.ATTACKERS).left() == 0) return Optional.of(Ending.ROUTED);
+    var defending = army(Side.DEFENDERS);
+    if (defending.size() > 0 && defending.left() == 0) return Optional.of(Ending.OVERRUN);
     if (secondsLeft <= 0) return Optional.of(Ending.HELD);
     return Optional.empty();
   }

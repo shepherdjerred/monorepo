@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkStats;
 import com.shepherdjerred.thestorm.sndbots.app.TraceSink;
 import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
+import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.FrontDealer;
@@ -232,6 +233,11 @@ final class BattleRuntime implements BattleBots.Battle {
   public void orders(String side, List<Order> orders) {
     requireSide(side);
     dealer.orders(IdMap.team(side), orders);
+  }
+
+  @Override
+  public void avoid(List<Danger> dangers) {
+    driver.avoid(dangers);
   }
 
   @Override

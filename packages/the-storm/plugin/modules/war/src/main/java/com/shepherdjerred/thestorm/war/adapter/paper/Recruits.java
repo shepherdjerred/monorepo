@@ -79,7 +79,7 @@ final class Recruits {
     // Attackers come from the west, so each side starts looking at the other.
     at.setYaw(side == Side.ATTACKERS ? EAST : WEST);
     recruit.fight(at);
-    var bombs = setup.config().arms().bombBow().potencies();
+    var bombs = setup.config().arms().explosives().bombBow().potencies();
     setup.kits().arm(recruit.player(), side, bombs.getFirst());
   }
 

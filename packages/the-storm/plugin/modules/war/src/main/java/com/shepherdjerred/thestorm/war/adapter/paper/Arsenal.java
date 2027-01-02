@@ -11,8 +11,11 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -30,15 +33,15 @@ final class Arsenal {
   private final Blasts blasts;
   private final Engineers engineers;
 
-  Arsenal(Setup setup, Ranks ranks, Blasts.Ground ground, BattleBots.Battle battle) {
+  Arsenal(Setup setup, Ranks ranks, BattleBots.Battle battle) {
     var rules = setup.config().arms();
     this.setup = setup;
-    this.tags = ground.tags();
+    this.tags = setup.kits().tags();
     this.ranks = ranks;
-    turrets = new Turrets(rules.turret(), ranks, ground.scars(), tags);
+    turrets = new Turrets(rules.turret(), ranks, tags, setup.site().plot()::covers);
     beasts = new Beasts(rules.beasts(), ranks, battle);
     engineers = new Engineers(ranks, turrets);
-    blasts = new Blasts(rules, ranks, turrets, ground);
+    blasts = new Blasts(rules.explosives(), ranks, turrets, tags);
   }
 
   Turrets turrets() {
@@ -62,23 +65,61 @@ final class Arsenal {
     var arm = tags.arm(item).filter(kind -> kind != Arm.BOMB_BOW);
     var side = ranks.side(player.getUniqueId());
     if (arm.isEmpty() || side.isEmpty() || item == null) return false;
-    if (use(arm.orElseThrow(), player, side.orElseThrow(), at)) item.subtract();
+    if (arm.orElseThrow() == Arm.SATCHEL) toss(player, side.orElseThrow(), item);
+    else if (use(arm.orElseThrow(), player, side.orElseThrow(), at)) item.subtract();
     return true;
   }
 
+  private void toss(Player player, Side side, ItemStack satchel) {
+    if (player.hasCooldown(satchel) || !pay(player, 1)) return;
+    blasts.toss(player, side);
+    player.setCooldown(satchel, ticks(explosives().satchel().seconds()));
+  }
+
+  /**
+   * Takes what something of potency {@code times} costs; false when {@code player} has too little.
+   */
+  private boolean pay(Player player, int times) {
+    var tnt = explosives().tnt();
+    // Only plain TNT: the satchel itself is not for blowing up.
+    var plain = new ItemStack(Material.TNT);
+    var carried =
+        player.getInventory().all(Material.TNT).values().stream()
+            .filter(plain::isSimilar)
+            .mapToInt(ItemStack::getAmount)
+            .sum();
+    var price = tnt.take(carried, times);
+    if (price.isEmpty()) {
+      var cost = String.valueOf(tnt.cost(times));
+      player.sendMessage(HouseStyle.error(WarCopy.label(), Component.text(WarCopy.armNoTnt(cost))));
+      return false;
+    }
+    if (price.orElseThrow() > 0) {
+      player.getInventory().removeItem(new ItemStack(Material.TNT, price.orElseThrow()));
+    }
+    return true;
+  }
+
+  private static int ticks(double seconds) {
+    return (int) Math.round(seconds * TICKS);
+  }
+
+  /** Uses an arm that is gone once used; false when it could not be. */
   private boolean use(Arm arm, Player player, Side side, @Nullable Location at) {
     return switch (arm) {
-      case BOMB_BOW -> false;
-      case SATCHEL -> {
-        blasts.toss(player, side);
-        yield true;
-      }
-      case TURRET -> at != null && turrets.place(side, at.clone().add(0, 0.1, 0).getBlock());
+      case BOMB_BOW, SATCHEL -> false;
+      case TURRET -> at != null && build(player, side, at.clone().add(0, 0.1, 0).getBlock());
       case GOLEM -> at != null && call(BattleBots.Beast.GOLEM, 1, player, at);
       case WOLVES ->
           call(
               BattleBots.Beast.WOLF, WOLVES_PER_CALL, player, requireNonNull(player.getLocation()));
     };
+  }
+
+  private boolean build(Player player, Side side, Block block) {
+    if (turrets.allows(block)) return turrets.place(side, block);
+    player.sendMessage(HouseStyle.error(WarCopy.label(), Component.text(WarCopy.armOutside())));
+    return false;
   }
 
   private boolean call(BattleBots.Beast kind, int number, Player player, Location at) {
@@ -102,8 +143,12 @@ final class Arsenal {
     return true;
   }
 
+  private WarConfig.Explosives explosives() {
+    return setup.config().arms().explosives();
+  }
+
   private WarConfig.BombBow rules() {
-    return setup.config().arms().bombBow();
+    return explosives().bombBow();
   }
 
   /**
@@ -113,22 +158,19 @@ final class Arsenal {
   boolean shot(Player player, @Nullable ItemStack bow, Entity arrow) {
     if (bow == null || tags.arm(bow).filter(Arm.BOMB_BOW::equals).isEmpty()) return true;
     var level = tags.level(bow);
-    var tnt = rules().potencies().get(level).tnt();
-    // Only plain TNT: satchel charges are for throwing.
-    if (!player.getInventory().containsAtLeast(new ItemStack(Material.TNT), tnt)) {
-      player.sendMessage(
-          HouseStyle.error(WarCopy.label(), Component.text(WarCopy.armNoTnt(String.valueOf(tnt)))));
-      return false;
-    }
-    player.getInventory().removeItem(new ItemStack(Material.TNT, tnt));
+    if (!pay(player, rules().potencies().get(level).times())) return false;
     tags.bomb(arrow, level);
-    player.setCooldown(bow, (int) Math.round(rules().seconds() * TICKS));
+    player.setCooldown(bow, ticks(rules().seconds()));
     return true;
   }
 
-  /** An automaton shot {@code arrow}; now and then it is a bomb. */
-  void loosed(Entity arrow) {
-    if (setup.context().random().nextInt(rules().automatonEvery()) == 0) {
+  /**
+   * An automaton shot {@code arrow}. Now and then it is a bomb, unless where it is headed has more
+   * of the automaton's own side than enemies.
+   */
+  void loosed(Projectile arrow, LivingEntity archer) {
+    if (setup.context().random().nextInt(rules().automatonEvery()) != 0) return;
+    if (blasts.worthFiring(arrow, archer, rules().potencies().getFirst().power())) {
       tags.bomb(arrow, 0);
     }
   }
