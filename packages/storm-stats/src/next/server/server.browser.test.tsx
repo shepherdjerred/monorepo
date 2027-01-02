@@ -121,6 +121,11 @@ describe("server and trends", () => {
     await expect
       .poll(() => firstSlot()?.getAttribute("aria-pressed"))
       .toBe("true");
+    // Choosing it again lets it go.
+    firstSlot()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await expect
+      .poll(() => firstSlot()?.getAttribute("aria-pressed"))
+      .toBe("false");
     await expectAccessible();
   });
 

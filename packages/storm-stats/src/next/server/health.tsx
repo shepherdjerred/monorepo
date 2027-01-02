@@ -161,8 +161,8 @@ function Charts({ data }: { readonly data: ServerHealthResponse }) {
     to - HEALTH_WINDOW_SETTINGS[data.window].days * 86_400_000,
     Date.parse(firstSample.capturedAt),
   );
-  const pin = (at: string) => {
-    set({ at }, "health");
+  const pin = (at: string | null) => {
+    set({ at: at ?? undefined }, "health");
   };
   const distances = data.series.flatMap((point) =>
     point.simulationDistance == null
