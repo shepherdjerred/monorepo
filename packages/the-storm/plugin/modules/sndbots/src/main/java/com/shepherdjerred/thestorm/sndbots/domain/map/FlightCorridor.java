@@ -1,67 +1,90 @@
 package com.shepherdjerred.thestorm.sndbots.domain.map;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Capsule;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementMotor;
-import java.util.OptionalInt;
 
-/** Offline capsule sweeps of the calibrated controller, including launch momentum and landing. */
-final class FlightCorridor {
-  private final BlockClassification blocks;
+/**
+ * Flies each sprint leap in world coordinates, launch momentum and landing included. Slower than
+ * {@link Leaps} and all but always of the same mind. The order of the arithmetic is part of what
+ * shipped maps were baked with: {@code NavGraphGoldenTest} holds it to them.
+ */
+final class FlightCorridor implements LeapFlights {
+  private static final int MOST_TICKS = 80;
+  private static final int SETTLING_TICKS = 30;
 
-  FlightCorridor(BlockClassification blocks) {
-    this.blocks = blocks;
+  private final Footing footing;
+  private BlockPos from = new BlockPos(0, 0, 0);
+
+  FlightCorridor(Footing footing) {
+    this.footing = footing;
   }
 
-  OptionalInt duration(BlockPos from, BlockPos to) {
+  /** Left to each flight: how a direction rounds depends on how far the leap goes. */
+  @Override
+  public boolean runUp(int direction, int fromX, int fromY, int fromZ) {
+    from = new BlockPos(fromX, fromY, fromZ);
+    return true;
+  }
+
+  @Override
+  public int duration(int direction, int span, int descent) {
+    var to = from.offset(Leaps.dx(direction) * span, -descent, Leaps.dz(direction) * span);
+    return duration(from, to);
+  }
+
+  private int duration(BlockPos from, BlockPos to) {
     var direction = feet(to).minus(feet(from)).horizontal().normalized();
     var takeoff = feet(from).plus(direction.scale(LaunchData.TAKEOFF_OFFSET));
-    if (!runUp(takeoff, direction)) return OptionalInt.empty();
+    if (!runUp(takeoff, direction)) return 0;
     var point = takeoff;
     var velocity = MovementMotor.jump(direction.scale(MovementMotor.SPRINT_SPEED), true);
-    for (var tick = 0; tick < 80; tick++) {
-      var next = point.plus(velocity);
-      var frame = new Frame(point, next, velocity, tick);
-      if (shape(BlockPos.of(next)).swim() && shape(to).swim()) {
+    for (var tick = 0; tick < MOST_TICKS; tick++) {
+      var frame = new Frame(point, point.plus(velocity), velocity, tick);
+      if (swims(frame.next()) && footing.swims(to.x(), to.y(), to.z()))
         return fluidArrival(frame, to);
-      }
-      if (velocity.y() <= 0 && next.y() <= feet(to).y() + 0.02) {
+      if (velocity.y() <= 0 && frame.next().y() <= feet(to).y() + 0.02)
         return groundArrival(frame, to);
-      }
-      if (!sweep(point, next)) return OptionalInt.empty();
-      var friction = tick == 0 ? 0.546 : 0.91;
-      velocity =
-          new Vec3(velocity.x() * friction, (velocity.y() - 0.08) * 0.98, velocity.z() * friction);
-      velocity =
-          MovementMotor.steer(
-              velocity, new MovementMotor.Control(feet(to).minus(next), true, false, 1));
-      point = next;
+      if (!sweep(point, frame.next())) return 0;
+      velocity = LeapFlight.onward(velocity, feet(to).minus(frame.next()), tick);
+      point = frame.next();
     }
-    return OptionalInt.empty();
+    return 0;
   }
 
   private record Frame(Vec3 point, Vec3 next, Vec3 velocity, int tick) {}
 
-  private OptionalInt fluidArrival(Frame frame, BlockPos to) {
-    if (!sweep(frame.point(), frame.next()) || !fluidCorridor(frame.next(), to.feet()))
-      return OptionalInt.empty();
-    var swim =
-        Math.max(
-            frame.next().horizontalDistance(to.feet()) / MovementMotor.WALK_SPEED,
-            Math.abs(frame.next().y() - to.y()) * TraversalCosts.SWIM_VERTICAL);
-    return OptionalInt.of(frame.tick() + 2 + (int) Math.ceil(swim));
+  private int fluidArrival(Frame frame, BlockPos to) {
+    if (!sweep(frame.point(), frame.next()) || !fluidCorridor(frame.next(), to.feet())) return 0;
+    return frame.tick() + 2 + LeapFlight.swim(frame.next(), to.feet());
   }
 
-  private OptionalInt groundArrival(Frame frame, BlockPos to) {
-    if (frame.point().y() < feet(to).y()) return OptionalInt.empty();
-    var contact = new Vec3(frame.point().x(), feet(to).y(), frame.point().z());
-    if (!caught(contact) || !sweep(frame.point(), contact)) return OptionalInt.empty();
-    var landing = new Vec3(frame.next().x(), feet(to).y(), frame.next().z());
-    if (!caught(landing) || !sweep(contact, landing)) return OptionalInt.empty();
-    var settle = groundedArrival(landing, frame.velocity().horizontal(), feet(to));
-    return settle.isPresent()
-        ? OptionalInt.of(frame.tick() + 2 + settle.orElseThrow())
-        : OptionalInt.empty();
+  private int groundArrival(Frame frame, BlockPos to) {
+    if (frame.point().y() < feet(to).y()) return 0;
+    var contact = frame.point().withY(feet(to).y());
+    if (!caught(contact) || !sweep(frame.point(), contact)) return 0;
+    var landing = frame.next().withY(feet(to).y());
+    if (!caught(landing) || !sweep(contact, landing)) return 0;
+    var settled = groundedArrival(landing, frame.velocity().horizontal(), feet(to));
+    return settled < 0 ? 0 : frame.tick() + 2 + settled;
+  }
+
+  /**
+   * A broad platform may safely catch the body beyond its waypoint; certify the grounded return.
+   * The ticks it takes, or -1 if it cannot.
+   */
+  private int groundedArrival(Vec3 start, Vec3 incoming, Vec3 goal) {
+    var point = start;
+    var velocity = incoming;
+    for (var tick = 0; tick <= SETTLING_TICKS; tick++) {
+      if (point.horizontalDistance(goal) <= 0.4) return tick;
+      velocity = LeapFlight.grounded(velocity, goal.minus(point));
+      var next = point.plus(velocity);
+      if (!caught(next) || !sweep(point, next)) return -1;
+      point = next;
+    }
+    return -1;
   }
 
   private boolean runUp(Vec3 takeoff, Vec3 direction) {
@@ -72,81 +95,51 @@ final class FlightCorridor {
     return true;
   }
 
+  /** Whether all of the body's footprint is held up. */
   private boolean supported(Vec3 point) {
-    var min = BlockPos.of(point.plus(-0.299, -0.01, -0.299));
-    var max = BlockPos.of(point.plus(0.299, -0.01, 0.299));
-    for (var x = min.x(); x <= max.x(); x++)
-      for (var z = min.z(); z <= max.z(); z++)
-        if (!shape(new BlockPos(x, min.y(), z)).standable()) return false;
-    return true;
+    return Sweep.underfoot(point).stream().allMatch(this::holds);
   }
 
   /** Native collision can catch a landing when any part of the footprint overlaps support. */
   private boolean caught(Vec3 point) {
-    var min = BlockPos.of(point.plus(-0.299, -0.01, -0.299));
-    var max = BlockPos.of(point.plus(0.299, -0.01, 0.299));
-    for (var x = min.x(); x <= max.x(); x++)
-      for (var z = min.z(); z <= max.z(); z++)
-        if (shape(new BlockPos(x, min.y(), z)).standable()) return true;
-    return false;
+    return Sweep.underfoot(point).stream().anyMatch(this::holds);
   }
 
-  private Vec3 feet(BlockPos cell) {
-    return BlockFeet.at(blocks, cell);
+  private boolean holds(BlockPos cell) {
+    return (footing.at(cell.x(), cell.y(), cell.z()) & CellCode.HOLDS) != 0;
   }
 
-  /**
-   * A broad platform may safely catch the body beyond its waypoint; certify the grounded return.
-   */
-  private OptionalInt groundedArrival(Vec3 start, Vec3 incoming, Vec3 goal) {
-    var point = start;
-    var velocity = incoming;
-    for (var tick = 0; tick <= 30; tick++) {
-      if (point.horizontalDistance(goal) <= 0.4) return OptionalInt.of(tick);
-      velocity =
-          MovementMotor.steer(
-              velocity.scale(0.546), new MovementMotor.Control(goal.minus(point), true, true, 1));
-      var next = point.plus(velocity);
-      if (!caught(next) || !sweep(point, next)) return OptionalInt.empty();
-      point = next;
-    }
-    return OptionalInt.empty();
-  }
-
-  private boolean sweep(Vec3 from, Vec3 to) {
+  private boolean sweep(Vec3 start, Vec3 end) {
     for (var fraction = 0.25; fraction <= 1; fraction += 0.25)
-      if (!clear(from.plus(to.minus(from).scale(fraction)))) return false;
+      if (!clear(start.plus(end.minus(start).scale(fraction)))) return false;
     return true;
   }
 
-  private boolean fluidCorridor(Vec3 from, Vec3 to) {
-    var divisions = Math.max(1, (int) Math.ceil(from.distance(to) / 0.2));
+  private boolean fluidCorridor(Vec3 start, Vec3 end) {
+    var divisions = Math.max(1, (int) Math.ceil(start.distance(end) / 0.2));
     for (var step = 0; step <= divisions; step++) {
-      var point = from.plus(to.minus(from).scale((double) step / divisions));
-      if (!shape(BlockPos.of(point)).swim() || !clear(point)) return false;
+      var point = start.plus(end.minus(start).scale((double) step / divisions));
+      if (!swims(point) || !clear(point)) return false;
     }
     return true;
   }
 
   private boolean clear(Vec3 point) {
-    var min = BlockPos.of(point.plus(-0.299, 0.001, -0.299));
-    var max = BlockPos.of(point.plus(0.299, 1.799, 0.299));
-    for (var x = min.x(); x <= max.x(); x++)
-      for (var y = min.y(); y <= max.y(); y++)
-        for (var z = min.z(); z <= max.z(); z++)
-          if (collides(new BlockPos(x, y, z), point.y())) return false;
-    return true;
+    return Capsule.within(
+        point,
+        cell -> {
+          var code = footing.at(cell.x(), cell.y(), cell.z());
+          return !CellCode.blocks(code)
+              || (CellCode.is(code, BlockShape.SLAB_BOTTOM) && point.y() >= cell.y() + 0.5);
+        });
   }
 
-  private boolean collides(BlockPos cell, double feetY) {
-    var material = shape(cell);
-    return material.blocksMovement()
-        && !(material == BlockShape.SLAB_BOTTOM && feetY >= cell.y() + 0.5);
+  private boolean swims(Vec3 point) {
+    var cell = BlockPos.of(point);
+    return footing.swims(cell.x(), cell.y(), cell.z());
   }
 
-  private BlockShape shape(BlockPos cell) {
-    return blocks.bounds().contains(cell)
-        ? blocks.shape(cell.x(), cell.y(), cell.z())
-        : BlockShape.FULL;
+  private Vec3 feet(BlockPos cell) {
+    return cell.feet().plus(0, footing.halfOffset(cell.x(), cell.y(), cell.z()) * 0.5, 0);
   }
 }

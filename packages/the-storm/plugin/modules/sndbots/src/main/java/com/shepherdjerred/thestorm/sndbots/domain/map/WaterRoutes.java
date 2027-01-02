@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.map;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Capsule;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementMotor;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
@@ -221,13 +222,7 @@ public final class WaterRoutes {
     }
 
     private boolean clearCapsule(Vec3 point) {
-      var min = BlockPos.of(point.plus(-0.299, 0.001, -0.299));
-      var max = BlockPos.of(point.plus(0.299, 1.799, 0.299));
-      for (var x = min.x(); x <= max.x(); x++)
-        for (var y = min.y(); y <= max.y(); y++)
-          for (var z = min.z(); z <= max.z(); z++)
-            if (grid.blocksMovement(new BlockPos(x, y, z))) return false;
-      return true;
+      return Capsule.within(point, cell -> !grid.blocksMovement(cell));
     }
 
     private Route reconstruct(Label goal) {

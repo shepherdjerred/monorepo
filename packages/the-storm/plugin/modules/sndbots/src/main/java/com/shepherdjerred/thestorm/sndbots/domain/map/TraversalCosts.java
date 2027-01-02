@@ -20,10 +20,13 @@ public final class TraversalCosts {
   }
 
   public static float swim(BlockPos from, BlockPos to) {
-    return (float)
-        Math.max(
-            from.feet().horizontalDistance(to.feet()) / MovementMotor.WALK_SPEED,
-            Math.abs(from.y() - to.y()) * SWIM_VERTICAL);
+    return swim(to.x() - from.x(), to.y() - from.y(), to.z() - from.z());
+  }
+
+  /** Swimming so many cells each way. */
+  static float swim(int dx, int dy, int dz) {
+    var across = Math.sqrt((double) dx * dx + (double) dz * dz);
+    return (float) Math.max(across / MovementMotor.WALK_SPEED, Math.abs(dy) * SWIM_VERTICAL);
   }
 
   public static float drop(int depth) {

@@ -80,16 +80,14 @@ final class CobwebCostTest {
     var out = edge(new BlockPos(3, 1, 1), new BlockPos(4, 1, 1), Hop.WALK);
     var clear = edge(new BlockPos(1, 1, 1), new BlockPos(2, 1, 1), Hop.WALK);
     assertThat(GRAPH.edgeCost(clear)).isEqualTo(NavGraph.WALK_COST);
-    assertThat(GRAPH.edgeCost(into))
-        .isEqualTo(NavGraph.WALK_COST * NavGraphBuilder.COBWEB_SLOWDOWN);
-    assertThat(GRAPH.edgeCost(out)).isEqualTo(NavGraph.WALK_COST * NavGraphBuilder.COBWEB_SLOWDOWN);
+    assertThat(GRAPH.edgeCost(into)).isEqualTo(NavGraph.WALK_COST * MoveRules.COBWEB_SLOWDOWN);
+    assertThat(GRAPH.edgeCost(out)).isEqualTo(NavGraph.WALK_COST * MoveRules.COBWEB_SLOWDOWN);
   }
 
   @Test
   void aDropThroughACobwebIsSlow() {
     var drop = edge(new BlockPos(4, 6, 5), new BlockPos(5, 1, 5), Hop.DROP);
-    assertThat(GRAPH.edgeCost(drop))
-        .isEqualTo(TraversalCosts.drop(5) * NavGraphBuilder.COBWEB_SLOWDOWN);
+    assertThat(GRAPH.edgeCost(drop)).isEqualTo(TraversalCosts.drop(5) * MoveRules.COBWEB_SLOWDOWN);
   }
 
   @Test
