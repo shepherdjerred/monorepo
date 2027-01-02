@@ -96,7 +96,7 @@ public final class Block {
     return KNOWN.computeIfAbsent(state, Block::new);
   }
 
-  /** Every state named so far. After the world is loaded, every state it can place. */
+  /** Every state named so far. After the world is loaded, nearly every state it can place. */
   public static Collection<Block> known() {
     return List.copyOf(KNOWN.values());
   }
