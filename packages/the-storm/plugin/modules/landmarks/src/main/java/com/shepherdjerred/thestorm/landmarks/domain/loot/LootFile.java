@@ -27,8 +27,9 @@ public record LootFile(
    *
    * @param first for a player's first win at a site
    * @param again for every later win there
+   * @param guide whether it also gives a compass to a landmark the player has never won
    */
-  public record Reward(String first, String again) {}
+  public record Reward(String first, String again, boolean guide) {}
 
   /** Draws between {@code min} and {@code max} times from the same entries. */
   public record Roll(int min, int max, List<Entry> entries) {

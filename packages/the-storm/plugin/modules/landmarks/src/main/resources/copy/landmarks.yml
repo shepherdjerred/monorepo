@@ -10,6 +10,7 @@ step:
     - "castellan = The Castellan"
     - "marrow = Climb inside the Titan"
     - "heartkeeper = The Heartkeeper"
+    - "rings = The Clockwork Observatory"
   hints:
     - "climb = Lightning strikes the glowing rings. Stand under a lightning rod to be safe."
     - "waves = Something is coming out of the burrows."
@@ -20,6 +21,7 @@ step:
     - "castellan = Nothing hurts him while one of his guards lives."
     - "marrow = Ice falls on the ringed spots. The copper lamps in the floor are safe."
     - "heartkeeper = When the cold comes, run to a soul lantern."
+    - "rings = Climb to the platform at the top. Turn the three rings until they match the sky."
 
 event:
   too_late: "This fight has already started. You can take part in the next one."
@@ -78,6 +80,8 @@ mob:
     - "rimeguard = Rime Guard"
     - "rimebow = Rime Bow"
     - "heartkeeper = The Heartkeeper"
+    - "cog = Loose Cog"
+    - "sentinel = Brass Sentinel"
   plates: "{name} {plates}"
 
 rooms:
@@ -104,6 +108,25 @@ rooms:
     - "What does a Root Claw improve? = A Grappling Hook | A glider | A shield | A boat"
     - "Where do the Rootlings live? = In the Root Hollow | In the Storm Spire | In the Sunken Library | In the villages"
     - "How do you let go of a Grappling Hook? = Sneak | Jump twice | Drop it | Close your eyes"
+
+dials:
+  hint: "Sneak on a dial to turn its ring. It turns the next ring with it."
+  label: "{ring}\nshows: {sign}\nsky: {sky}"
+  bar: "Turns left: {turns}"
+  slipped: "The rings slip"
+  # From the first dial to the last. A turn of a ring also turns the one after it.
+  rings:
+    - "First ring"
+    - "Second ring"
+    - "Third ring"
+  # In the order in which a ring turns through them.
+  signs:
+    - "Sun"
+    - "Moon"
+    - "Star"
+    - "Comet"
+    - "Cloud"
+    - "Lightning"
 
 boss:
   waiting: "Step into the room to begin"
@@ -134,6 +157,10 @@ vault:
   emptied: "You have already emptied this vault."
   reward: "From the vault:"
   wait: "The vault is still turning. Try again in a moment."
+
+guide:
+  name: "Compass to {place}"
+  lore: "It points to x {x}, z {z} in Skylands."
 
 chest:
   title: "Found here"

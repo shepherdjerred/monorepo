@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Scene;
 import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Stage;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Boss;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Dials;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
@@ -24,6 +25,7 @@ final class Stages {
     return switch (step) {
       case Boss boss -> new BossStage(boss, scene);
       case Climb climb -> new ClimbStage(climb, scene);
+      case Dials dials -> RoomsStage.of(dials, scene);
       case Halls halls -> RoomsStage.of(halls, scene);
       case Rooms rooms -> RoomsStage.of(rooms, scene);
       case Waves waves -> new WavesStage(waves, scene);

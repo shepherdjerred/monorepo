@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Spots;
 import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Tools;
 import com.shepherdjerred.thestorm.landmarks.app.LandmarkStore;
+import com.shepherdjerred.thestorm.landmarks.domain.Guide;
 import com.shepherdjerred.thestorm.landmarks.domain.LandmarksCopy;
 import com.shepherdjerred.thestorm.landmarks.domain.run.SiteRun;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Landmark;
@@ -53,6 +54,17 @@ final class LandmarkEvents implements Listener {
                         new SiteEvent.Site(place, new Spots(place.id(), built.spots()), landmark)))
             .toList();
     for (var site : all) site.landmark().spots().forEach(site.spots()::require);
+  }
+
+  /** Every landmark here, for whoever looks for one. */
+  List<Guide.Goal> goals() {
+    return all.stream()
+        .map(site ->
+            new Guide.Goal(
+                site.place().id(),
+                site.place().name(),
+                site.spots().one(site.landmark().start().spot())))
+        .toList();
   }
 
   /** Where the buildings are, and the named spots in them. */

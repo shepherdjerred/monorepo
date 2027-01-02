@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.landmarks.domain.Spot;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Boss;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Dials;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Guards;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Reach;
@@ -108,6 +109,18 @@ final class ShippedSpotsTest {
         assertThat(at(site, name)).as(site).hasSize(3);
         assertThat(at(site, name)).as(site).allMatch(spot -> boss.ground().holds(heart, spot));
       }
+    }
+  }
+
+  @Test
+  void everyObservatoryHasItsDialsAndGuardsOnOnePlatform() {
+    var dials = step("clockwork-observatory", Dials.class);
+    for (var site : spots.keySet()) {
+      if (!site.startsWith("clockwork-observatory-")) continue;
+      var middle = at(site, Dials.MIDDLE).getFirst();
+      for (var name : Dials.DIALS) assertThat(at(site, name)).as("%s %s", site, name).hasSize(1);
+      assertThat(near(dials.reach(), middle, at(site, Guards.SPOT))).as(site).isEqualTo(3);
+      assertThat(near(dials.reach(), middle, at(site, "start"))).as(site).isZero();
     }
   }
 
