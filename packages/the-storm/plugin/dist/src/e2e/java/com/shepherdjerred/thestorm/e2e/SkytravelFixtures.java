@@ -24,6 +24,7 @@ final class SkytravelFixtures {
   private SkytravelFixtures() {}
 
   static void install(JavaPlugin plugin) {
+    new SkygearFixtures(plugin).register();
     plugin
         .getLifecycleManager()
         .registerEventHandler(

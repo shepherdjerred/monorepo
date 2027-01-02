@@ -84,3 +84,8 @@ trade:
   no_room: "Make room in your inventory first."
   gift: "Your first Wind Charm is free. Keep it in your inventory."
   gift_no_room: "Your first Wind Charm is free. Come back with an empty slot."
+
+command:
+  players_only: "Only players can trade."
+  unknown_item: "There is no Skylands item called {item}."
+  gave: "Gave {player} {amount} {item}."
