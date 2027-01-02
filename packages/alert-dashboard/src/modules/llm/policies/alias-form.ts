@@ -14,6 +14,11 @@ const TargetSchema = z.object({
   model: z.string().trim().min(1),
 });
 
+const DraftTargetSchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+});
+
 export const AliasFormSchema = z.object({
   alias: z
     .string()
@@ -27,7 +32,7 @@ export const AliasFormSchema = z.object({
     "Choose a provider and a model.",
   ),
   chain: z
-    .array(z.custom<AliasTarget>())
+    .array(DraftTargetSchema)
     .max(MAX_FALLBACK_TARGETS)
     .refine(
       (chain) => chain.every((step) => TargetSchema.safeParse(step).success),

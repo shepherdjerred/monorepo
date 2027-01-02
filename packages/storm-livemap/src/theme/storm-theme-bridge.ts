@@ -146,15 +146,6 @@ export function useStormTheme(): {
   );
 
   useEffect(() => {
-    populateHiddenThemeSelect();
-    const initial = readDomThemeState();
-    applyStormPaletteTokens(
-      initial.resolvedThemeId,
-      initial.mode,
-      initial.appearance,
-    );
-    setState(readDomThemeState());
-
     const observer = new MutationObserver(() => {
       setState(readDomThemeState());
     });
@@ -174,6 +165,13 @@ export function useStormTheme(): {
         subtree: true,
       });
     }
+    populateHiddenThemeSelect();
+    const initial = readDomThemeState();
+    applyStormPaletteTokens(
+      initial.resolvedThemeId,
+      initial.mode,
+      initial.appearance,
+    );
     return () => {
       observer.disconnect();
     };

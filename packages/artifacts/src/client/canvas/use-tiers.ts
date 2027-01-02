@@ -45,25 +45,30 @@ export function useFrameTiers({
 
   useEffect(() => {
     const view = visibleRect(settled.camera, size);
-    setPreviews((current) => {
-      const next = selectPreviews({
-        frames: frames.map((frame) => ({
-          id: frame.id,
-          kind: frame.summary.kind,
-          rect: frame.rect,
-        })),
-        view,
-        mounted: current,
-        requested,
-        liveId: activeId,
-        cap,
-        evictFar: settled.kind === "pan",
+    const frame = requestAnimationFrame(() => {
+      setPreviews((current) => {
+        const next = selectPreviews({
+          frames: frames.map((item) => ({
+            id: item.id,
+            kind: item.summary.kind,
+            rect: item.rect,
+          })),
+          view,
+          mounted: current,
+          requested,
+          liveId: activeId,
+          cap,
+          evictFar: settled.kind === "pan",
+        });
+        // The live frame stays in the set, so leaving it never unmounts the
+        // iframe for a render (which would reload it).
+        if (activeId !== null) next.add(activeId);
+        return sameSet(current, next) ? current : next;
       });
-      // The live frame stays in the set, so leaving it never unmounts the
-      // iframe for a render (which would reload it).
-      if (activeId !== null) next.add(activeId);
-      return sameSet(current, next) ? current : next;
     });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
   }, [frames, settled, size, requested, activeId, cap]);
 
   const mountedIds = useMemo(() => {

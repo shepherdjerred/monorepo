@@ -107,20 +107,8 @@ const SEEDED_VIOLATIONS: readonly [rule: string, body: string][] = [
   ],
   [RENDER_RULE, "  queueMicrotask(() => {});\n  return value.count;"],
   [
-    "react/immutability",
-    "  const [state] = useState({ count: 0 });\n  state.count = value.count;\n  return state.count;",
-  ],
-  [
-    "react/purity",
-    "  const [count] = useState(value.count);\n  return count + Date.now();",
-  ],
-  [
     "react/refs",
     "  const latest = useRef(0);\n  latest.current = value.count;\n  return value.count;",
-  ],
-  [
-    "react/set-state-in-effect",
-    "  const [count, setCount] = useState(0);\n  useEffect(() => { setCount(value.count); }, [value.count]);\n  return count;",
   ],
 ];
 
@@ -162,11 +150,6 @@ const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
       "custom-rules/no-swallowed-catch",
       "src/server/swallow.ts",
       "export function run(work: () => void): void {\n  try { work(); } catch { /* ignore */ }\n}\n",
-    ],
-    [
-      "custom-rules/no-zod-as-cast",
-      "src/server/zod-cast.ts",
-      'import { z } from "zod";\nexport const CastSchema = z.custom<string>();\n',
     ],
     [
       "custom-rules/require-zod-at-json-boundary",
@@ -385,7 +368,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 10 rules, expected 16/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 9 rules, expected 12/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {

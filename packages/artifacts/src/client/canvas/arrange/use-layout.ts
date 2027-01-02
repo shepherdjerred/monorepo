@@ -58,34 +58,37 @@ export function useBoardLayout(slug: string, base: BoardIndex): BoardLayout {
   const latest = useCallback(() => indexRef.current, []);
 
   const send = useCallback(async (): Promise<void> => {
-    if (inflight.current.length > 0 || queued.current.length === 0) return;
-    inflight.current = coalesceOps(queued.current);
-    queued.current = [];
-    setStatus("saving");
-    try {
-      const document = await client.boards.applyOps.mutate({
-        slug,
-        ops: inflight.current,
-      });
-      queryClient.setQueryData(trpc.boards.get.queryKey({ slug }), (old) =>
-        old === undefined ? old : { ...old, index: document.index },
-      );
-      inflight.current = [];
-      setRevision((value) => value + 1);
-      if (queued.current.length > 0) {
+    async function run(): Promise<void> {
+      if (inflight.current.length > 0 || queued.current.length === 0) return;
+      inflight.current = coalesceOps(queued.current);
+      queued.current = [];
+      setStatus("saving");
+      try {
+        const document = await client.boards.applyOps.mutate({
+          slug,
+          ops: inflight.current,
+        });
+        queryClient.setQueryData(trpc.boards.get.queryKey({ slug }), (old) =>
+          old === undefined ? old : { ...old, index: document.index },
+        );
+        inflight.current = [];
+        setRevision((value) => value + 1);
+        if (queued.current.length > 0) {
+          timer.current = setTimeout(() => {
+            void run();
+          }, SAVE_DEBOUNCE_MS);
+        } else setStatus("idle");
+      } catch {
+        // Keep everything and try again; the ops replay safely.
+        queued.current = coalesceOps([...inflight.current, ...queued.current]);
+        inflight.current = [];
+        setStatus("error");
         timer.current = setTimeout(() => {
-          void send();
-        }, SAVE_DEBOUNCE_MS);
-      } else setStatus("idle");
-    } catch {
-      // Keep everything and try again; the ops replay safely.
-      queued.current = coalesceOps([...inflight.current, ...queued.current]);
-      inflight.current = [];
-      setStatus("error");
-      timer.current = setTimeout(() => {
-        void send();
-      }, RETRY_MS);
+          void run();
+        }, RETRY_MS);
+      }
     }
+    await run();
   }, [slug, client, queryClient, trpc]);
 
   const flush = useCallback(() => {

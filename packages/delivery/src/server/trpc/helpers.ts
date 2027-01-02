@@ -6,12 +6,17 @@ export const Id = z.string().min(1);
 export const ById = z.object({ id: Id });
 export const ByDeploymentId = z.object({ deploymentId: Id });
 
+function isJsonObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * A request body exactly as the REST route receives it. Its handler validates
  * it, as REST's does, so both refuse the same bodies with the same message;
  * the type is what callers write.
  */
-export const body = <T>() => z.custom<T>();
+export const body = <T>() =>
+  z.custom<T>(isJsonObject, "Request body must be a JSON object");
 
 export const ofBody = (value: unknown) => () => Promise.resolve(value);
 

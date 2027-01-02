@@ -142,17 +142,42 @@ export function describeFrame(frame: IncidentStreamFrame): string {
 }
 
 type Tick = {
-  now: number;
-  timer: ReturnType<typeof setInterval> | null;
-  readonly listeners: Set<() => void>;
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly snapshot: () => number;
 };
+
+function createTick(intervalMs: number): Tick {
+  let now = Date.now();
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const listeners = new Set<() => void>();
+
+  return {
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      if (timer === null) {
+        now = Date.now();
+        timer = setInterval(() => {
+          now = Date.now();
+          for (const listener of listeners) listener();
+        }, intervalMs);
+      }
+      return () => {
+        listeners.delete(onChange);
+        if (timer === null || listeners.size > 0) return;
+        clearInterval(timer);
+        timer = null;
+      };
+    },
+    snapshot: () => now,
+  };
+}
 
 const ticks = new Map<number, Tick>();
 
 function tickFor(intervalMs: number): Tick {
   const existing = ticks.get(intervalMs);
   if (existing !== undefined) return existing;
-  const created: Tick = { now: Date.now(), timer: null, listeners: new Set() };
+  const created = createTick(intervalMs);
   ticks.set(intervalMs, created);
   return created;
 }
@@ -164,28 +189,5 @@ function tickFor(intervalMs: number): Tick {
  */
 export function useNow(intervalMs = 15_000): number {
   const tick = tickFor(intervalMs);
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      tick.listeners.add(onChange);
-      if (tick.timer === null) {
-        tick.now = Date.now();
-        tick.timer = setInterval(() => {
-          tick.now = Date.now();
-          for (const listener of tick.listeners) listener();
-        }, intervalMs);
-      }
-      return () => {
-        tick.listeners.delete(onChange);
-        if (tick.listeners.size > 0 || tick.timer === null) return;
-        clearInterval(tick.timer);
-        tick.timer = null;
-      };
-    },
-    [tick, intervalMs],
-  );
-  return useSyncExternalStore(
-    subscribe,
-    () => tick.now,
-    () => tick.now,
-  );
+  return useSyncExternalStore(tick.subscribe, tick.snapshot, tick.snapshot);
 }

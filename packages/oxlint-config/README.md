@@ -130,13 +130,12 @@ value kept in state, because `react/set-state-in-render` reports only
 unconditional ones. An update made through a local helper function or a setter
 received as a prop is not seen.
 
-Four native render-purity rules are on probation too. `react/refs` reports a ref
-read or written during render and is not in the preset at all.
-`react/immutability`, `react/purity` and `react/set-state-in-effect` are errors
-in `.tsx` files of workspaces with `react: true`; the ratchet also counts them
-in `.ts` files, where most hooks live, and in workspaces without the React
-rules. Because they ship with oxlint, a change to this package's `package.json`
-judges the whole tree.
+One native render-purity rule remains on probation: `react/refs` reports a ref
+read or written during render and is not in the preset yet.
+`react/immutability`, `react/purity`, and `react/set-state-in-effect` have
+graduated into `recommended()` for all `.ts`, `.tsx`, and `.jsx` files. Because
+they ship with oxlint, a change to this package's `package.json` judges the
+whole tree.
 
 ## Architecture
 

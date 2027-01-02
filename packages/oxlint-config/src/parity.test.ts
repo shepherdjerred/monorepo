@@ -465,6 +465,52 @@ describe("Zero-baseline security lint gates", () => {
   });
 });
 
+describe("Graduated probation lint gates", () => {
+  it("enables custom-rules/no-zod-as-cast directly under recommended()", async () => {
+    expect(
+      recommended({ typeAware: false }).rules?.["custom-rules/no-zod-as-cast"],
+    ).toBe("error");
+    const bad = await runRecommendedOxlint(
+      "src/server/cast.ts",
+      'import { z } from "zod";\nexport const A = z.custom<string>();\nexport const B = z.any();\n',
+    );
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.output).toContain("custom-rules(no-zod-as-cast)");
+    const good = await runRecommendedOxlint(
+      "src/server/checked.ts",
+      'import { z } from "zod";\nexport const Fn = z.custom<() => void>((v) => typeof v === "function");\n',
+    );
+    expect(good.exitCode).toBe(0);
+  });
+
+  it("enables react/immutability, react/purity, and react/set-state-in-effect across .ts files", async () => {
+    const base = recommended({ typeAware: false }).rules;
+    const cases = [
+      [
+        "react/immutability",
+        "react(immutability)",
+        'import { useState } from "react";\nexport function useMut(n: number): number { const [s] = useState({ c: 0 }); s.c = n; return s.c; }\n',
+      ],
+      [
+        "react/purity",
+        "react(purity)",
+        'import { useState } from "react";\nexport function useImpure(n: number): number { const [c] = useState(n); return c + Date.now(); }\n',
+      ],
+      [
+        "react/set-state-in-effect",
+        "react(set-state-in-effect)",
+        'import { useEffect, useState } from "react";\nexport function useSync(n: number): number { const [c, set] = useState(0); useEffect(() => { set(n); }, [n]); return c; }\n',
+      ],
+    ] as const;
+    for (const [rule, code, source] of cases) {
+      expect(base?.[rule]).toBe("error");
+      const res = await runRecommendedOxlint("src/hooks/use-bad.ts", source);
+      expect(res.exitCode).not.toBe(0);
+      expect(res.output).toContain(code);
+    }
+  });
+});
+
 describe("Ratcheted probation lint gates", () => {
   it("registers custom-rules/no-swallowed-catch for probation enforcement and rejects swallowed errors", async () => {
     expect(
@@ -538,27 +584,9 @@ describe("Ratcheted probation lint gates", () => {
     expect([okTsx.exitCode, okTest.exitCode]).toEqual([0, 0]);
   });
 
-  it("registers custom-rules/no-zod-as-cast and custom-rules/max-effective-params for probation enforcement", async () => {
+  it("registers custom-rules/max-effective-params for probation enforcement", async () => {
     const base = recommended({ typeAware: false }).rules;
-    expect(base?.["custom-rules/no-zod-as-cast"]).toBeUndefined();
     expect(base?.["custom-rules/max-effective-params"]).toBeUndefined();
-    const zodRule = {
-      "custom-rules/no-zod-as-cast": "error" as const,
-      "custom-rules/no-type-assertions": "off" as const,
-    };
-    const badZod = await runRecommendedOxlint(
-      "src/server/cast.ts",
-      'import { z } from "zod";\nconst S = z.object({ id: z.string() });\nexport const A = z.custom<string>();\nexport const load = (raw: unknown) => raw as z.infer<typeof S>;\n',
-      zodRule,
-    );
-    expect(badZod.exitCode).not.toBe(0);
-    expect(badZod.output).toContain("custom-rules(no-zod-as-cast)");
-    const okZod = await runRecommendedOxlint(
-      "src/server/checked.ts",
-      'import { z } from "zod";\nexport const Fn = z.custom<() => void>((v) => typeof v === "function");\n',
-      zodRule,
-    );
-    expect(okZod.exitCode).toBe(0);
     const paramsRule = {
       "custom-rules/max-effective-params": "error" as const,
     };

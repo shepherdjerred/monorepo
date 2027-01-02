@@ -1849,9 +1849,8 @@
     "packages/scout-for-lol/packages/app/src/hooks/use-analytics-identity.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-debounced-value.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-explore-marker-discovery.ts": 1,
-    "packages/scout-for-lol/packages/app/src/hooks/use-explore-run-markers.ts": 3,
+    "packages/scout-for-lol/packages/app/src/hooks/use-explore-run-markers.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-explore-run-observer.ts": 1,
-    "packages/scout-for-lol/packages/app/src/hooks/use-explore-share.ts": 2,
     "packages/scout-for-lol/packages/app/src/hooks/use-guild-analytics-context.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-now.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-pinned-scroll.ts": 1,
@@ -1915,7 +1914,7 @@
     "packages/streambot/src/web/client/room/use-queue-removal.ts": 3,
     "packages/streambot/src/web/client/room/use-room.ts": 2,
     "packages/streambot/src/web/client/search/search-box.tsx": 2,
-    "packages/streambot/src/web/client/search/use-search.ts": 2,
+    "packages/streambot/src/web/client/search/use-search.ts": 1,
     "packages/streambot/src/web/client/telemetry/track.ts": 3,
     "packages/streambot/src/web/client/use-control.ts": 2,
     "packages/tasknotes-web/src/app/app.tsx": 2,
@@ -1935,10 +1934,6 @@
     "packages/tasknotes-web/src/workspace/inspector.tsx": 4,
     "packages/tasknotes-web/src/workspace/voice-notes/voice-notes-sections.tsx": 2,
     "packages/tasknotes-web/src/workspace/voice-notes/voice-notes.tsx": 1
-  },
-  "custom-rules/no-zod-as-cast": {
-    "packages/alert-dashboard/src/modules/llm/policies/alias-form.ts": 1,
-    "packages/delivery/src/server/trpc/helpers.ts": 1
   },
   "custom-rules/require-zod-at-json-boundary": {
     "ci/scripts/images/application-image-runtime.ts": 2,
@@ -2299,13 +2294,6 @@
     "packages/tracker/src/client/hierarchy/sub-issues.tsx": 1,
     "packages/tracker/src/client/views/filter-bar.tsx": 1
   },
-  "react/immutability": {
-    "packages/artifacts/src/client/canvas/arrange/use-layout.ts": 1,
-    "packages/artifacts/src/client/canvas/use-camera.ts": 1,
-    "packages/incidents/src/client/live.ts": 2,
-    "packages/streambot/src/web/client/search/use-search.ts": 2
-  },
-  "react/purity": {},
   "react/refs": {
     "packages/arcade/packages/frontend/src/controller.tsx": 5,
     "packages/arcade/packages/frontend/src/input/analog-stick.tsx": 1,
@@ -2359,12 +2347,5 @@
     "packages/tracker/src/client/issues/issue-list.tsx": 1,
     "packages/tracker/src/client/shell/shortcuts.ts": 1,
     "packages/tracker/src/client/ui/markdown.tsx": 1
-  },
-  "react/set-state-in-effect": {
-    "packages/artifacts/src/client/canvas/use-tiers.ts": 1,
-    "packages/artifacts/src/client/pages/focused-state.ts": 1,
-    "packages/scout-for-lol/packages/app/src/hooks/use-explore-run-markers.ts": 1,
-    "packages/scout-for-lol/packages/app/src/hooks/use-explore-share.ts": 2,
-    "packages/storm-livemap/src/theme/storm-theme-bridge.ts": 1
   }
 }
