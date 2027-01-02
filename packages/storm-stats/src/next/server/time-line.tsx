@@ -154,7 +154,10 @@ export function TimeLine({
                     key={start}
                     className="statsChartDay serverSlot"
                     data-pinned={isPinned(index)}
-                    aria-pressed={isPinned(index)}
+                    // Pressed only for this very sample: another moment can be
+                    // pinned inside the same stretch, and choosing this one
+                    // then moves the pin rather than releasing it.
+                    aria-pressed={at === pinned}
                     x={LEFT + index * slot}
                     y={TOP}
                     width={slot}
@@ -165,12 +168,12 @@ export function TimeLine({
                     // Choosing a moment pins it, so each is a toggle button.
                     role="button"
                     onClick={() => {
-                      onPin(isPinned(index) ? null : at);
+                      onPin(at === pinned ? null : at);
                     }}
                     onKeyDown={(event) => {
                       if (event.key !== "Enter" && event.key !== " ") return;
                       event.preventDefault();
-                      onPin(isPinned(index) ? null : at);
+                      onPin(at === pinned ? null : at);
                     }}
                   />
                 ),

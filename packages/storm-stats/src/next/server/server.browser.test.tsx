@@ -107,8 +107,16 @@ describe("server and trends", () => {
     const slowest = page.getByRole("button", { name: "Slowest moment" });
     await expect.element(slowest).toBeVisible();
     await slowest.click();
-    await userEvent.keyboard("{Tab}");
-    expect(router.state.location.searchStr).toContain("at=");
+    await expect.poll(() => router.state.location.searchStr).toContain("at=");
+    // A moment in the chart answers the keyboard too: Enter pins it, and a
+    // second Enter releases it.
+    const slot = firstSlot();
+    if (!(slot instanceof SVGElement)) throw new TypeError("no chart moment");
+    slot.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => slot.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => slot.getAttribute("aria-pressed")).toBe("false");
     expect(router.state.location.hash).toBe("health");
   });
 
