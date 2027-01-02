@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.sndbots.adapter.content.SndBotsConfig;
 import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.PersonalityCatalog;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -39,7 +40,7 @@ public final class PaperBattleBots implements BattleBots {
 
   @Override
   public Battle open(Survey survey) {
-    if (!(survey instanceof BattleField.Surveyed surveyed)) {
+    if (!(survey instanceof Surveyed surveyed)) {
       throw new IllegalArgumentException("this survey was not made here");
     }
     close();

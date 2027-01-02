@@ -21,6 +21,13 @@
       "args": ["-p", "plugin", ":sndbots:simulationTest"]
     },
     {
+      "runner": "gradle",
+      "group": "jvm",
+      "tier": "extended",
+      "name": "war-simulation",
+      "args": ["-p", "plugin", ":war:simulationTest"]
+    },
+    {
       "runner": "vitest",
       "group": "tools",
       "args": [

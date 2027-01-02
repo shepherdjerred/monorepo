@@ -72,6 +72,7 @@ export async function simulationInputs() {
     throw new Error("Simulation classpath contains duplicate entries");
   const directories = [
     "plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/sim",
+    "plugin/modules/sndbots/src/testFixtures/java/com/shepherdjerred/thestorm/sndbots/sim",
   ];
   const sourceFiles = [
     "plugin/modules/sndbots/build.gradle.kts",

@@ -118,8 +118,7 @@ final class BattleDriver {
             .orElseGet(() -> new Percept(PerceptionState.EMPTY, List.of(), tick));
     var nav = parts.session().nav();
     var input =
-        BotTicker.freshTarget(
-            ReflexInput.of(self.orElseThrow(), frame.snapshot(), decision, percept), nav.grid());
+        ReflexInput.of(self.orElseThrow(), frame.snapshot(), decision, percept).fresh(nav.grid());
     var context =
         new ReflexContext(
             nav,

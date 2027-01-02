@@ -3887,6 +3887,7 @@
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.5.0",
         "@types/react": "catalog:",
+        "html-validate": "catalog:",
         "minecraft-data": "3.119.0",
         "mineflayer": "4.39.0",
         "prismarine-nbt": "2.8.0",

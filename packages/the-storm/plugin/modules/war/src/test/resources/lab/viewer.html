@@ -1,0 +1,2253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>War replay</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: #f4f4f1;
+        --surface: #ffffff;
+        --ink: #191b1a;
+        --ink-soft: #5b605d;
+        --line: #d6d8d3;
+        --control: #ecede9;
+        --side-0: #d9541a;
+        --side-1: #1b64be;
+        --stuck: #b3127a;
+        --blast: #6f5b00;
+        --target: 32px;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #111312;
+          --surface: #1a1d1b;
+          --ink: #eceeeb;
+          --ink-soft: #a3a9a5;
+          --line: #353a37;
+          --control: #282c2a;
+          --side-0: #f0763a;
+          --side-1: #58a3f5;
+          --stuck: #ff6ac8;
+          --blast: #e0c24a;
+        }
+      }
+
+      @media (pointer: coarse) {
+        :root {
+          --target: 44px;
+        }
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+      }
+
+      h1,
+      h2,
+      p,
+      dl,
+      dd,
+      ol,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+
+      h1 {
+        font-size: 1rem;
+        text-wrap: balance;
+      }
+
+      h2 {
+        margin-bottom: 6px;
+        font-size: 0.875rem;
+      }
+
+      ol,
+      ul {
+        list-style: none;
+      }
+
+      button,
+      select,
+      .file,
+      .toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-width: var(--target);
+        min-height: var(--target);
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--control);
+        color: var(--ink);
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover,
+      select:hover,
+      .file:hover,
+      .toggle:hover {
+        border-color: var(--ink-soft);
+      }
+
+      :focus-visible,
+      .file:focus-within {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      input {
+        accent-color: var(--ink);
+      }
+
+      .soft {
+        color: var(--ink-soft);
+      }
+
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      /* Before a replay is loaded. */
+      .loader {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        min-height: 100dvh;
+        padding: 24px;
+        text-align: center;
+      }
+
+      .loader h1 {
+        font-size: 1.5rem;
+      }
+
+      .error {
+        max-width: 60ch;
+        color: var(--stuck);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .dropping {
+        outline: 4px dashed var(--ink);
+        outline-offset: -8px;
+      }
+
+      .app {
+        display: grid;
+        grid-template: "head head" auto "map side" minmax(
+            0,
+            1fr
+          ) "time side" auto / minmax(0, 1fr) 336px;
+        height: 100dvh;
+      }
+
+      header {
+        display: flex;
+        grid-area: head;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 14px;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+
+      header .file {
+        margin-left: auto;
+      }
+
+      .map {
+        position: relative;
+        grid-area: map;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      #view {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      .tools {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .probe,
+      .banner {
+        position: absolute;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: var(--surface);
+        pointer-events: none;
+      }
+
+      .probe {
+        bottom: 10px;
+        left: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .banner {
+        bottom: 10px;
+        left: 50%;
+        padding: 10px 18px;
+        border: 2px solid var(--ink);
+        font-weight: 700;
+        text-align: center;
+        translate: -50% 0;
+      }
+
+      .time {
+        display: grid;
+        grid-area: time;
+        gap: 6px;
+        padding: 8px 14px 12px;
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+      }
+
+      .lanes {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0 8px;
+        font-size: 0.75rem;
+        line-height: 14px;
+      }
+
+      #ticks {
+        display: block;
+        width: 100%;
+        height: 42px;
+      }
+
+      #slider {
+        grid-column: 2;
+        width: 100%;
+        height: 28px;
+        margin: 0;
+        appearance: none;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      #slider::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--ink-soft);
+      }
+
+      #slider::-moz-range-track {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--ink-soft);
+      }
+
+      #slider::-webkit-slider-thumb {
+        width: 16px;
+        height: 24px;
+        margin-top: -9px;
+        border: 3px solid var(--surface);
+        border-radius: 7px;
+        appearance: none;
+        background: var(--ink);
+      }
+
+      #slider::-moz-range-thumb {
+        width: 16px;
+        height: 24px;
+        border: 3px solid var(--surface);
+        border-radius: 7px;
+        background: var(--ink);
+      }
+
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      #play {
+        min-width: 76px;
+        border-color: var(--ink);
+        background: var(--ink);
+        color: var(--surface);
+        font-weight: 600;
+      }
+
+      #clock {
+        min-width: 15ch;
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+
+      aside {
+        display: grid;
+        grid-area: side;
+        align-content: start;
+        gap: 18px;
+        min-height: 0;
+        padding: 14px;
+        overflow-y: auto;
+        border-left: 1px solid var(--line);
+        background: var(--surface);
+      }
+
+      aside > * {
+        min-width: 0;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+
+      th,
+      td {
+        padding: 4px 0;
+        text-align: right;
+      }
+
+      th:first-child {
+        text-align: left;
+      }
+
+      thead th {
+        color: var(--ink-soft);
+        font-weight: 400;
+      }
+
+      tbody td {
+        font-size: 1.125rem;
+        font-weight: 600;
+      }
+
+      tbody canvas {
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+
+      dl {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 2px 14px;
+      }
+
+      dt {
+        color: var(--ink-soft);
+      }
+
+      dd {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+
+      .follow {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+
+      .follow select {
+        flex: 1;
+        min-width: 0;
+      }
+
+      figure {
+        position: relative;
+        margin: 0 0 12px;
+      }
+
+      figcaption {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      figure canvas {
+        display: block;
+        width: 100%;
+        height: 64px;
+        cursor: crosshair;
+      }
+
+      #feed {
+        min-height: 12em;
+      }
+
+      #feed button {
+        justify-content: start;
+        width: 100%;
+        min-height: 28px;
+        padding: 0 4px;
+        border-color: transparent;
+        background: none;
+        text-align: left;
+      }
+
+      #feed time {
+        min-width: 4.5ch;
+        color: var(--ink-soft);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .key {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 10px;
+      }
+
+      .key li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .key canvas {
+        flex: none;
+      }
+
+      summary {
+        min-height: 28px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      kbd {
+        padding: 0 5px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--control);
+        font: inherit;
+      }
+
+      @media (max-width: 760px) {
+        .app {
+          grid-template: "head" auto "map" 54dvh "time" auto "side" auto / minmax(
+              0,
+              1fr
+            );
+          height: auto;
+        }
+
+        aside {
+          border-top: 1px solid var(--line);
+          border-left: 0;
+          overflow: visible;
+        }
+
+        #clock {
+          min-width: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section id="loader" class="loader" aria-label="Open a replay">
+      <h1>War replay</h1>
+      <p>Drop a replay file here, or choose one from this device.</p>
+      <label class="file">
+        Choose replay
+        <input class="sr" type="file" accept=".json,application/json" />
+      </label>
+      <p id="error" class="error" role="alert"></p>
+    </section>
+
+    <div id="app" class="app" hidden>
+      <header>
+        <h1 id="title">War replay</h1>
+        <span id="subtitle" class="soft"></span>
+        <label class="file">
+          Open another
+          <input class="sr" type="file" accept=".json,application/json" />
+        </label>
+      </header>
+
+      <main class="map">
+        <canvas
+          id="view"
+          role="img"
+          aria-label="Battle seen from above"
+        ></canvas>
+        <div class="tools">
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="zoom-out" type="button" aria-label="Zoom out">
+            &minus;
+          </button>
+          <button id="fit" type="button">Fit</button>
+          <label class="toggle">
+            <input id="show-trails" type="checkbox" checked /> Trails
+          </label>
+          <label class="toggle">
+            <input id="show-owners" type="checkbox" checked /> Ownership
+          </label>
+        </div>
+        <p id="probe" class="probe" hidden></p>
+        <p id="banner" class="banner" hidden></p>
+      </main>
+
+      <section class="time" aria-label="Playback">
+        <div class="lanes">
+          <div class="soft" aria-hidden="true">
+            Captures<br />Blasts<br />Stuck
+          </div>
+          <canvas id="ticks" aria-hidden="true"></canvas>
+          <input id="slider" type="range" min="0" step="1" aria-label="Time" />
+        </div>
+        <div class="buttons">
+          <button id="play" type="button">Play</button>
+          <button id="back" type="button" aria-label="Back one frame">
+            &minus;1
+          </button>
+          <button id="forward" type="button" aria-label="Forward one frame">
+            +1
+          </button>
+          <label class="sr" for="speed">Speed</label>
+          <select id="speed">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+            <option value="8">8x</option>
+            <option value="16">16x</option>
+          </select>
+          <button id="next-stuck" type="button">Next stuck</button>
+          <span id="clock"></span>
+        </div>
+      </section>
+
+      <aside aria-label="Battle details">
+        <section>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Side</th>
+                <th scope="col">Chunks</th>
+                <th scope="col">Alive</th>
+                <th scope="col">Stuck</th>
+              </tr>
+            </thead>
+            <tbody id="standing"></tbody>
+          </table>
+        </section>
+
+        <section>
+          <h2><label for="actor">Follow</label></h2>
+          <div class="follow">
+            <select id="actor"></select>
+            <button id="track" type="button" hidden>Re-center</button>
+          </div>
+          <dl id="details" hidden></dl>
+          <p id="hint" class="soft">Click a fighter on the map, or pick one.</p>
+        </section>
+
+        <section id="charts">
+          <h2>Over time</h2>
+        </section>
+
+        <section id="score-section">
+          <h2>Scores</h2>
+          <dl id="scores"></dl>
+        </section>
+
+        <section>
+          <h2>Latest events</h2>
+          <ol id="feed"></ol>
+        </section>
+
+        <details open>
+          <summary>Map key</summary>
+          <ul id="key" class="key"></ul>
+        </details>
+
+        <details>
+          <summary>Keyboard</summary>
+          <dl>
+            <dt>Play or pause</dt>
+            <dd><kbd>Space</kbd></dd>
+            <dt>Step one frame</dt>
+            <dd><kbd>Left</kbd> <kbd>Right</kbd></dd>
+            <dt>Jump 5 seconds</dt>
+            <dd><kbd>Shift</kbd> + <kbd>Left</kbd> <kbd>Right</kbd></dd>
+            <dt>Start or end</dt>
+            <dd><kbd>Home</kbd> <kbd>End</kbd></dd>
+            <dt>Slower or faster</dt>
+            <dd><kbd>[</kbd> <kbd>]</kbd></dd>
+            <dt>Next stuck</dt>
+            <dd><kbd>N</kbd></dd>
+            <dt>Trails, ownership</dt>
+            <dd><kbd>T</kbd> <kbd>O</kbd></dd>
+            <dt>Zoom, fit</dt>
+            <dd><kbd>+</kbd> <kbd>-</kbd> <kbd>F</kbd></dd>
+            <dt>Stop following</dt>
+            <dd><kbd>Esc</kbd></dd>
+          </dl>
+        </details>
+      </aside>
+    </div>
+
+    <!--
+      A writer replaces null with replay-v1 JSON, with "<" escaped as \u003c.
+      Whitespace matters inside pre, so the formatter keeps the slot on one line.
+    -->
+    <pre hidden><script type="application/json" id="replay">null</script></pre>
+
+    <script>
+      "use strict";
+
+      const TICKS_PER_SECOND = 20;
+      const CHUNK = 16;
+      const TRAIL_TICKS = 100;
+      const FOLLOWED_TRAIL_TICKS = 600;
+      const DEATH_TICKS = 160;
+      const BLAST_TICKS = 30;
+      const SAY_TICKS = 80;
+      // A fighter cannot cover this much ground between frames on foot, so a
+      // longer hop is a rescue or a respawn and is not drawn as movement.
+      const TELEPORT_BLOCKS = 6;
+      const TEXELS = 4;
+      const SHADOW_REACH = 6;
+      const STATES = [
+        "moving",
+        "holding",
+        "fighting",
+        "stuck",
+        "building or digging",
+      ];
+      const STUCK = 3;
+      const KINDS = ["automaton", "player", "golem", "wolf", "turret"];
+
+      const $ = (id) => document.getElementById(id);
+      const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+      const view = $("view");
+      const ctx = view.getContext("2d");
+      const darkScheme = matchMedia("(prefers-color-scheme: dark)");
+
+      let replay = null;
+      let theme = null;
+      let tick = 0;
+      let playing = false;
+      let dirty = true;
+      let lastTime = 0;
+      let lastPanel = 0;
+      let selected = -1;
+      let tracking = false;
+      const camera = { x: 0, z: 0, scale: 4, fitted: true };
+      const size = { width: 1, height: 1, ratio: 1 };
+
+      // ---- Reading a replay ----
+
+      function check(condition, message) {
+        if (!condition) throw new Error(message);
+      }
+
+      function decodeBytes(text, length, name) {
+        const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+        check(
+          bytes.length === length,
+          `map.${name} holds ${bytes.length} bytes, expected ${length}`,
+        );
+        return bytes;
+      }
+
+      function parseColor(hex) {
+        check(/^#[0-9a-f]{6}$/iu.test(hex), `bad palette color ${hex}`);
+        return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+      }
+
+      // Role letters: the first letter of each role not already taken.
+      function roleLetters(actors) {
+        const letters = new Map();
+        for (const { role } of actors) {
+          if (letters.has(role)) continue;
+          const taken = new Set(letters.values());
+          const free = [...role.toUpperCase()].find((c) => !taken.has(c));
+          letters.set(role, free ?? String(letters.size));
+        }
+        return letters;
+      }
+
+      function readFrames(data) {
+        const { frames, actors } = data;
+        check(frames.length > 0, "the replay has no frames");
+        const count = actors.length;
+        const track = {
+          times: Float64Array.from(frames, (f) => f.t),
+          x: new Float32Array(frames.length * count).fill(Number.NaN),
+          y: new Float32Array(frames.length * count),
+          z: new Float32Array(frames.length * count),
+          yaw: new Float32Array(frames.length * count),
+          health: new Float32Array(frames.length * count),
+          state: new Uint8Array(frames.length * count),
+        };
+        for (const [f, frame] of frames.entries()) {
+          check(
+            f === 0 || frame.t > frames[f - 1].t,
+            "frames are not in order",
+          );
+          for (const [actor, x, y, z, yaw, health, state] of frame.a) {
+            check(actor in actors, `frame ${frame.t} names actor ${actor}`);
+            check(state in STATES, `frame ${frame.t} has state ${state}`);
+            const i = f * count + actor;
+            track.x[i] = x;
+            track.y[i] = y;
+            track.z[i] = z;
+            track.yaw[i] = yaw;
+            track.health[i] = health;
+            track.state[i] = state;
+          }
+        }
+        return track;
+      }
+
+      // Gives every world-changing event the values it replaced, so the world
+      // can be stepped backwards exactly.
+      function readEvents(data, heights, colors) {
+        const { originX, originZ, width, depth } = data.map;
+        const owners = data.chunks.map((chunk) => chunk.owner);
+        const h = heights.slice();
+        const c = colors.slice();
+        const readers = {
+          owner(event) {
+            check(event.chunk in owners, `no chunk ${event.chunk}`);
+            const previous = owners[event.chunk];
+            owners[event.chunk] = event.side;
+            return { ...event, previous };
+          },
+          blocks(event) {
+            const cells = event.cells.map(([x, z, height, color]) => {
+              const column = x - originX;
+              const row = z - originZ;
+              check(
+                column >= 0 && row >= 0 && column < width && row < depth,
+                `blocks event at tick ${event.t} is off the map: ${x}, ${z}`,
+              );
+              const index = row * width + column;
+              const cell = {
+                index,
+                height,
+                color,
+                oldH: h[index],
+                oldC: c[index],
+              };
+              h[index] = height;
+              c[index] = color;
+              return cell;
+            });
+            return { ...event, cells };
+          },
+        };
+        const same = (event) => event;
+        for (const type of [
+          "blast",
+          "death",
+          "spawn",
+          "stuck",
+          "rescue",
+          "say",
+          "over",
+        ]) {
+          readers[type] = same;
+        }
+        let last = 0;
+        return data.events.map((event) => {
+          check(
+            Object.hasOwn(readers, event.type),
+            `unknown event ${event.type}`,
+          );
+          check(event.t >= last, "events are not in order");
+          last = event.t;
+          return readers[event.type](event);
+        });
+      }
+
+      function readSeries(data, track, events) {
+        const frames = track.times.length;
+        const count = data.actors.length;
+        const make = () => data.sides.map(() => new Float32Array(frames));
+        const series = { chunks: make(), alive: make(), stuck: make() };
+        const owners = data.chunks.map((chunk) => chunk.owner);
+        const moves = events.filter((event) => event.type === "owner");
+        let next = 0;
+        for (let f = 0; f < frames; f++) {
+          while (next < moves.length && moves[next].t <= track.times[f]) {
+            owners[moves[next].chunk] = moves[next].side;
+            next++;
+          }
+          for (const owner of owners) {
+            if (owner >= 0) series.chunks[owner][f]++;
+          }
+          for (let a = 0; a < count; a++) {
+            const actor = data.actors[a];
+            const i = f * count + a;
+            if (actor.kind !== "automaton" || Number.isNaN(track.x[i]))
+              continue;
+            series.alive[actor.side][f]++;
+            if (track.state[i] === STUCK) series.stuck[actor.side][f]++;
+          }
+        }
+        return series;
+      }
+
+      function readReplay(data) {
+        check(data !== null && typeof data === "object", "not a replay file");
+        check(data.version === 1, `replay version ${data.version} is not 1`);
+        check(data.sides.length === 2, "a replay needs exactly two sides");
+        for (const actor of data.actors) {
+          check(KINDS.includes(actor.kind), `unknown kind ${actor.kind}`);
+          check(actor.side in data.sides, `${actor.name} has no side`);
+        }
+        const cells = data.map.width * data.map.depth;
+        const heights = decodeBytes(data.map.heights, cells, "heights");
+        const colors = decodeBytes(data.map.colors, cells, "colors");
+        const track = readFrames(data);
+        const events = readEvents(data, heights, colors);
+        const texture = document.createElement("canvas");
+        texture.width = data.map.width * TEXELS;
+        texture.height = data.map.depth * TEXELS;
+        const end = Math.max(track.times.at(-1), events.at(-1)?.t ?? 0);
+        return {
+          ...data,
+          palette: data.map.palette.map(parseColor),
+          heights,
+          colors,
+          owners: data.chunks.map((chunk) => chunk.owner),
+          chunkAt: new Map(data.chunks.map((c, i) => [`${c.x},${c.z}`, i])),
+          track,
+          events,
+          stuckEvents: events.filter((event) => event.type === "stuck"),
+          feed: events.filter((e) => !["blocks", "blast"].includes(e.type)),
+          series: readSeries(data, track, events),
+          letters: roleLetters(data.actors),
+          end,
+          applied: 0,
+          // Where each fighter is drawn now: refreshed by placeActors.
+          poses: data.actors.map(() => ({
+            shown: false,
+            x: 0,
+            y: 0,
+            z: 0,
+            yaw: 0,
+            health: 0,
+            state: 0,
+          })),
+          texture,
+          pixels: new ImageData(texture.width, texture.height),
+          low: Math.min(...new Set(heights)),
+          high: Math.max(...new Set(heights)),
+        };
+      }
+
+      // ---- Moving through time ----
+
+      // Index of the last entry at or before t, or -1.
+      function lastAt(length, timeOf, t) {
+        let low = 0;
+        let high = length;
+        while (low < high) {
+          const middle = (low + high) >> 1;
+          if (timeOf(middle) <= t) low = middle + 1;
+          else high = middle;
+        }
+        return low - 1;
+      }
+
+      const frameAt = (t) =>
+        lastAt(replay.track.times.length, (i) => replay.track.times[i], t);
+      const eventAt = (t) =>
+        lastAt(replay.events.length, (i) => replay.events[i].t, t);
+
+      function changeCell(cell, height, color, changed) {
+        replay.heights[cell.index] = height;
+        replay.colors[cell.index] = color;
+        const x = cell.index % replay.map.width;
+        const z = Math.floor(cell.index / replay.map.width);
+        changed.x0 = Math.min(changed.x0, x);
+        changed.z0 = Math.min(changed.z0, z);
+        changed.x1 = Math.max(changed.x1, x);
+        changed.z1 = Math.max(changed.z1, z);
+      }
+
+      function setTick(value) {
+        tick = clamp(value, 0, replay.end);
+        dirty = true;
+        const { events, owners } = replay;
+        const changed = { x0: Infinity, z0: Infinity, x1: -1, z1: -1 };
+        while (
+          replay.applied < events.length &&
+          events[replay.applied].t <= tick
+        ) {
+          const event = events[replay.applied++];
+          if (event.type === "owner") owners[event.chunk] = event.side;
+          if (event.type !== "blocks") continue;
+          for (const cell of event.cells) {
+            changeCell(cell, cell.height, cell.color, changed);
+          }
+        }
+        while (replay.applied > 0 && events[replay.applied - 1].t > tick) {
+          const event = events[--replay.applied];
+          if (event.type === "owner") owners[event.chunk] = event.previous;
+          if (event.type !== "blocks") continue;
+          for (const cell of event.cells.toReversed()) {
+            changeCell(cell, cell.oldH, cell.oldC, changed);
+          }
+        }
+        if (changed.x1 >= 0) paintTerrain(changed);
+      }
+
+      function seek(value) {
+        setTick(value);
+        lastPanel = 0;
+      }
+
+      function stepFrame(direction) {
+        setPlaying(false);
+        const { times } = replay.track;
+        const now = frameAt(tick);
+        const onFrame = now >= 0 && times[now] === tick;
+        const next = direction > 0 ? now + 1 : now - (onFrame ? 1 : 0);
+        seek(times[clamp(next, 0, times.length - 1)]);
+      }
+
+      function setPlaying(value) {
+        if (value && tick >= replay.end) seek(0);
+        playing = value;
+        $("play").textContent = playing ? "Pause" : "Play";
+        dirty = true;
+      }
+
+      // ---- Terrain ----
+
+      // Light falls from the north-west. Ground is lighter the higher it is,
+      // walls and hills throw a shadow south-east, and a step of two or more
+      // blocks, which nobody can walk up, gets a hard edge.
+      function paintTerrain({ x0, z0, x1, z1 }) {
+        const { width, depth } = replay.map;
+        const { heights, colors, palette, pixels, low, high } = replay;
+        const left = Math.max(0, x0 - 1);
+        const top = Math.max(0, z0 - 1);
+        const right = Math.min(width - 1, x1 + SHADOW_REACH);
+        const bottom = Math.min(depth - 1, z1 + SHADOW_REACH);
+        const words = new Uint32Array(pixels.data.buffer);
+        const stride = width * TEXELS;
+        for (let z = top; z <= bottom; z++) {
+          for (let x = left; x <= right; x++) {
+            const i = z * width + x;
+            const h = heights[i];
+            const north = z > 0 ? heights[i - width] : h;
+            const west = x > 0 ? heights[i - 1] : h;
+            const south = z < depth - 1 ? heights[i + width] : h;
+            const east = x < width - 1 ? heights[i + 1] : h;
+            let light =
+              0.66 + (0.34 * (h - low)) / Math.max(1, high - low) + theme.lift;
+            light += clamp(h * 2 - north - west, -3, 3) * 0.045;
+            for (let k = 1; k <= SHADOW_REACH && k <= x && k <= z; k++) {
+              if (heights[i - k * (width + 1)] - h >= k + 1) {
+                light *= 0.66;
+                break;
+              }
+            }
+            const base = palette[colors[i]];
+            const gray = base[0] * 0.3 + base[1] * 0.59 + base[2] * 0.11;
+            const ink = (factor) => {
+              const [r, g, b] = base.map((value) =>
+                clamp((value * 0.66 + gray * 0.34) * light * factor, 0, 255),
+              );
+              return (255 << 24) | (b << 16) | (g << 8) | r;
+            };
+            const edge = (other) => {
+              if (other - h >= 2) return 0.34;
+              if (h - other >= 2) return 1.32;
+              return other > h ? 0.86 : 1;
+            };
+            const fill = ink(1);
+            const edges = [north, south, west, east].map((o) => ink(edge(o)));
+            const start = z * TEXELS * stride + x * TEXELS;
+            for (let v = 0; v < TEXELS; v++) {
+              for (let u = 0; u < TEXELS; u++) {
+                let color = fill;
+                if (u === 0) color = edges[2];
+                else if (u === TEXELS - 1) color = edges[3];
+                if (v === 0 && edges[0] !== fill) color = edges[0];
+                if (v === TEXELS - 1 && edges[1] !== fill) color = edges[1];
+                words[start + v * stride + u] = color;
+              }
+            }
+          }
+        }
+        replay.texture
+          .getContext("2d")
+          .putImageData(
+            pixels,
+            0,
+            0,
+            left * TEXELS,
+            top * TEXELS,
+            (right - left + 1) * TEXELS,
+            (bottom - top + 1) * TEXELS,
+          );
+      }
+
+      const paintAllTerrain = () =>
+        paintTerrain({
+          x0: 0,
+          z0: 0,
+          x1: replay.map.width - 1,
+          z1: replay.map.depth - 1,
+        });
+
+      // ---- Theme ----
+
+      // Ownership has a texture as well as a tint: stripes for the first side,
+      // dots for the second.
+      function sidePattern(side, color) {
+        const tile = document.createElement("canvas");
+        tile.width = 12;
+        tile.height = 12;
+        const pen = tile.getContext("2d");
+        pen.strokeStyle = color;
+        pen.fillStyle = color;
+        pen.lineWidth = 1.6;
+        if (side === 0) {
+          pen.beginPath();
+          for (const offset of [-12, 0, 12]) {
+            pen.moveTo(offset - 2, 14);
+            pen.lineTo(offset + 14, -2);
+          }
+          pen.stroke();
+        } else {
+          pen.beginPath();
+          pen.arc(6, 6, 1.7, 0, Math.PI * 2);
+          pen.fill();
+        }
+        return ctx.createPattern(tile, "repeat");
+      }
+
+      function readTheme() {
+        const styles = getComputedStyle(document.documentElement);
+        const color = (name) => styles.getPropertyValue(`--${name}`).trim();
+        // The map keeps one set of side colors in both themes because the
+        // ground under it is the same.
+        const map = ["#d9460f", "#1557b0"];
+        theme = {
+          page: color("page"),
+          surface: color("surface"),
+          ink: color("ink"),
+          soft: color("ink-soft"),
+          line: color("line"),
+          stuck: color("stuck"),
+          blast: color("blast"),
+          sides: [color("side-0"), color("side-1")],
+          map,
+          patterns: map.map((value, side) => sidePattern(side, value)),
+          lift: darkScheme.matches ? 0 : 0.16,
+        };
+      }
+
+      // ---- Drawing the battle ----
+
+      const toX = (x) => (x - camera.x) * camera.scale + size.width / 2;
+      const toY = (z) => (z - camera.z) * camera.scale + size.height / 2;
+      const markerRadius = () => clamp(camera.scale * 0.85, 6.5, 14);
+
+      function placeActors() {
+        const { track, actors, poses } = replay;
+        const count = actors.length;
+        const frame = Math.max(0, frameAt(tick));
+        const next = Math.min(frame + 1, track.times.length - 1);
+        const span = track.times[next] - track.times[frame];
+        const part =
+          span > 0 ? clamp((tick - track.times[frame]) / span, 0, 1) : 0;
+        for (let a = 0; a < count; a++) {
+          const i = frame * count + a;
+          const j = next * count + a;
+          const pose = poses[a];
+          pose.shown = !Number.isNaN(track.x[i]);
+          if (!pose.shown) continue;
+          const dx = track.x[j] - track.x[i];
+          const dz = track.z[j] - track.z[i];
+          // A missing next frame makes the distance NaN, which also holds.
+          const blend = Math.hypot(dx, dz) < TELEPORT_BLOCKS ? part : 0;
+          pose.x = track.x[i] + (blend && dx * blend);
+          pose.z = track.z[i] + (blend && dz * blend);
+          pose.y = track.y[i] + (blend && (track.y[j] - track.y[i]) * blend);
+          const turn =
+            ((((track.yaw[j] - track.yaw[i] + 180) % 360) + 360) % 360) - 180;
+          pose.yaw = track.yaw[i] + (blend && turn * blend);
+          pose.health = track.health[i];
+          pose.state = track.state[i];
+        }
+        // A death between two frames takes effect at once.
+        for (let e = replay.applied - 1; e >= 0; e--) {
+          const event = replay.events[e];
+          if (event.t <= track.times[frame]) break;
+          if (event.type === "death") poses[event.actor].shown = false;
+        }
+      }
+
+      function drawOwners() {
+        const { chunks, owners, chunkAt } = replay;
+        const edge = CHUNK * camera.scale;
+        for (const [i, chunk] of chunks.entries()) {
+          const left = toX(chunk.x * CHUNK);
+          const top = toY(chunk.z * CHUNK);
+          const owner = owners[i];
+          if (owner >= 0) {
+            ctx.save();
+            ctx.translate(left, top);
+            ctx.globalAlpha = 0.12;
+            ctx.fillStyle = theme.map[owner];
+            ctx.fillRect(0, 0, edge, edge);
+            ctx.globalAlpha = 0.42;
+            ctx.fillStyle = theme.patterns[owner];
+            ctx.fillRect(0, 0, edge, edge);
+            ctx.restore();
+          }
+          ctx.strokeStyle = "rgb(255 255 255 / 0.3)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(left, top, edge, edge);
+        }
+        const front = new Path2D();
+        for (const [i, chunk] of chunks.entries()) {
+          const left = toX(chunk.x * CHUNK);
+          const top = toY(chunk.z * CHUNK);
+          const differs = (x, z) => {
+            const other = owners[chunkAt.get(`${x},${z}`)];
+            return other !== undefined && other !== owners[i];
+          };
+          if (differs(chunk.x + 1, chunk.z)) {
+            front.moveTo(left + edge, top);
+            front.lineTo(left + edge, top + edge);
+          }
+          if (differs(chunk.x, chunk.z + 1)) {
+            front.moveTo(left, top + edge);
+            front.lineTo(left + edge, top + edge);
+          }
+        }
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 7;
+        ctx.stroke(front);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 3.5;
+        ctx.stroke(front);
+      }
+
+      // Adds one fighter's path to up to `paths.length` age bands, oldest first.
+      function addTrail(actor, ticks, paths) {
+        const { track, actors, poses } = replay;
+        const count = actors.length;
+        const last = frameAt(tick);
+        const first = Math.max(0, frameAt(tick - ticks));
+        for (let f = first; f <= last; f++) {
+          const i = f * count + actor;
+          const live = f === last;
+          const x = live ? poses[actor].x : track.x[i + count];
+          const z = live ? poses[actor].z : track.z[i + count];
+          const hop = Math.hypot(x - track.x[i], z - track.z[i]);
+          if (!(hop < TELEPORT_BLOCKS) || (live && !poses[actor].shown))
+            continue;
+          const age = (tick - track.times[f]) / ticks;
+          const band = clamp(
+            Math.floor((1 - age) * paths.length),
+            0,
+            paths.length - 1,
+          );
+          paths[band].moveTo(toX(track.x[i]), toY(track.z[i]));
+          paths[band].lineTo(toX(x), toY(z));
+        }
+      }
+
+      function drawTrails() {
+        ctx.lineCap = "round";
+        for (const side of [0, 1]) {
+          const bands = Array.from({ length: 4 }, () => new Path2D());
+          for (const [a, actor] of replay.actors.entries()) {
+            if (actor.side === side) addTrail(a, TRAIL_TICKS, bands);
+          }
+          for (const [band, path] of bands.entries()) {
+            ctx.globalAlpha = 0.2 + band * 0.2;
+            ctx.strokeStyle = side === 0 ? "#ffd9c4" : "#cfe4ff";
+            ctx.lineWidth = 3.5;
+            ctx.stroke(path);
+            ctx.strokeStyle = theme.map[side];
+            ctx.lineWidth = 1.8;
+            ctx.stroke(path);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Dots rather than a line, so it cannot be taken for the front line. They
+      // are half a second apart: wide gaps mean speed, a clump means standing.
+      function drawFollowedTrail() {
+        const { track, actors } = replay;
+        const dots = new Path2D();
+        let next = tick - FOLLOWED_TRAIL_TICKS;
+        for (let f = Math.max(0, frameAt(next)); f <= frameAt(tick); f++) {
+          const i = f * actors.length + selected;
+          if (track.times[f] < next || Number.isNaN(track.x[i])) continue;
+          next = track.times[f] + TICKS_PER_SECOND / 2;
+          const x = toX(track.x[i]);
+          const y = toY(track.z[i]);
+          dots.moveTo(x, y);
+          dots.lineTo(x, y);
+        }
+        drawDots(ctx, dots);
+      }
+
+      function drawDots(pen, dots) {
+        pen.lineCap = "round";
+        pen.strokeStyle = "#111";
+        pen.lineWidth = 6.5;
+        pen.stroke(dots);
+        pen.strokeStyle = "#fff";
+        pen.lineWidth = 3.5;
+        pen.stroke(dots);
+      }
+
+      function bodyPath(pen, kind, r) {
+        pen.beginPath();
+        if (kind === "automaton") {
+          pen.arc(0, 0, r, 0, Math.PI * 2);
+        } else if (kind === "player") {
+          pen.moveTo(0, -r * 1.35);
+          pen.lineTo(r * 1.35, 0);
+          pen.lineTo(0, r * 1.35);
+          pen.lineTo(-r * 1.35, 0);
+          pen.closePath();
+        } else if (kind === "golem") {
+          pen.rect(-r * 1.25, -r * 1.25, r * 2.5, r * 2.5);
+        } else if (kind === "wolf") {
+          pen.moveTo(0, -r * 1.2);
+          pen.lineTo(r * 1.15, r * 0.8);
+          pen.lineTo(-r * 1.15, r * 0.8);
+          pen.closePath();
+        } else {
+          for (let k = 0; k < 6; k++) {
+            const angle = (k * Math.PI) / 3;
+            pen.lineTo(Math.cos(angle) * r * 1.3, Math.sin(angle) * r * 1.3);
+          }
+          pen.closePath();
+        }
+      }
+
+      // One fighter at the pen's origin. The first side is solid with a light
+      // letter; the second is hollow with a dark one.
+      function drawMarker(pen, { side, kind, letter, yaw, state, r }) {
+        const color = theme.map[side];
+        if (yaw !== null) {
+          pen.save();
+          // Yaw 0 looks along +z, which is down the screen; 90 looks west.
+          pen.rotate((yaw * Math.PI) / 180);
+          pen.beginPath();
+          const reach = kind === "golem" ? 2.3 : 2;
+          pen.moveTo(0, r * reach);
+          pen.lineTo(r * 0.85, r * 0.75);
+          pen.lineTo(-r * 0.85, r * 0.75);
+          pen.closePath();
+          pen.fillStyle = color;
+          pen.strokeStyle = "#fff";
+          pen.lineWidth = 2.5;
+          pen.stroke();
+          pen.fill();
+          pen.restore();
+        }
+        bodyPath(pen, kind, r);
+        pen.strokeStyle = "#fff";
+        pen.lineWidth = 4.5;
+        pen.stroke();
+        pen.fillStyle = side === 0 ? color : "#fff";
+        pen.fill();
+        pen.strokeStyle = color;
+        pen.lineWidth = 2.4;
+        pen.stroke();
+        pen.fillStyle = side === 0 ? "#fff" : "#0b2f63";
+        pen.font = `700 ${Math.round(r * 1.35)}px system-ui, sans-serif`;
+        pen.textAlign = "center";
+        pen.textBaseline = "middle";
+        pen.fillText(letter, 0, r * 0.08 + (kind === "wolf" ? r * 0.15 : 0));
+        if (state === STUCK) drawStuck(pen, r);
+        else if (state > 0) drawBadge(pen, state, r);
+      }
+
+      function drawBadge(pen, state, r) {
+        pen.save();
+        pen.translate(r * 1.05, -r * 1.05);
+        pen.beginPath();
+        pen.arc(0, 0, 4.8, 0, Math.PI * 2);
+        pen.fillStyle = "#111";
+        pen.fill();
+        pen.strokeStyle = "#fff";
+        pen.fillStyle = "#fff";
+        pen.lineWidth = 1.6;
+        pen.lineCap = "butt";
+        pen.beginPath();
+        if (state === 1) {
+          pen.moveTo(-1.5, -2.5);
+          pen.lineTo(-1.5, 2.5);
+          pen.moveTo(1.5, -2.5);
+          pen.lineTo(1.5, 2.5);
+        } else if (state === 2) {
+          pen.moveTo(-2.4, -2.4);
+          pen.lineTo(2.4, 2.4);
+          pen.moveTo(2.4, -2.4);
+          pen.lineTo(-2.4, 2.4);
+        } else {
+          pen.rect(-1.7, -1.7, 3.4, 3.4);
+        }
+        pen.stroke();
+        pen.restore();
+      }
+
+      function drawStuck(pen, r) {
+        pen.beginPath();
+        pen.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+        pen.strokeStyle = "#fff";
+        pen.lineWidth = 6.5;
+        pen.stroke();
+        pen.strokeStyle = "#c4007f";
+        pen.lineWidth = 3.5;
+        pen.stroke();
+        pen.save();
+        pen.translate(r * 1.5, -r * 1.5);
+        pen.beginPath();
+        pen.arc(0, 0, 8, 0, Math.PI * 2);
+        pen.fillStyle = "#c4007f";
+        pen.fill();
+        pen.strokeStyle = "#fff";
+        pen.lineWidth = 1.5;
+        pen.stroke();
+        pen.fillStyle = "#fff";
+        pen.font = "800 12px system-ui, sans-serif";
+        pen.fillText("!", 0, 0.5);
+        pen.restore();
+      }
+
+      function drawActor(a) {
+        const pose = replay.poses[a];
+        const actor = replay.actors[a];
+        const r = markerRadius() * (actor.kind === "wolf" ? 0.9 : 1);
+        ctx.save();
+        ctx.translate(toX(pose.x), toY(pose.z));
+        if (a === selected) {
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 2.8, 0, Math.PI * 2);
+          ctx.strokeStyle = "#111";
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+        drawMarker(ctx, {
+          side: actor.side,
+          kind: actor.kind,
+          letter: replay.letters.get(actor.role),
+          yaw: pose.yaw,
+          state: pose.state,
+          r,
+        });
+        if (pose.health < 20) {
+          const width = r * 2.4;
+          ctx.fillStyle = "#111";
+          ctx.fillRect(-width / 2 - 1, r * 1.45, width + 2, 5);
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(-width / 2, r * 1.45 + 1, (width * pose.health) / 20, 3);
+        }
+        if (a === selected || camera.scale >= 14) {
+          label(actor.name, 0, r * 2.4 + 12);
+        }
+        ctx.restore();
+      }
+
+      function label(text, x, y) {
+        ctx.font = "600 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const width = ctx.measureText(text).width + 12;
+        ctx.fillStyle = "rgb(17 17 17 / 0.88)";
+        ctx.beginPath();
+        ctx.roundRect(x - width / 2, y - 10, width, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillText(text, x, y + 0.5);
+      }
+
+      // The last place a fighter was seen at or before t.
+      function lastSeen(actor, t) {
+        const { track, actors } = replay;
+        for (let f = frameAt(t); f >= 0; f--) {
+          const i = f * actors.length + actor;
+          if (!Number.isNaN(track.x[i]))
+            return { x: track.x[i], z: track.z[i] };
+        }
+        return null;
+      }
+
+      function drawDeath(event) {
+        const place = lastSeen(event.actor, event.t);
+        if (place === null) return;
+        const x = toX(place.x);
+        const y = toY(place.z);
+        ctx.globalAlpha = 1 - ((tick - event.t) / DEATH_TICKS) * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(x - 6, y - 6);
+        ctx.lineTo(x + 6, y + 6);
+        ctx.moveTo(x + 6, y - 6);
+        ctx.lineTo(x - 6, y + 6);
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+        ctx.strokeStyle = theme.map[replay.actors[event.actor].side];
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      function drawBlast(event) {
+        const age = (tick - event.t) / BLAST_TICKS;
+        const reach = Math.max(event.r * camera.scale, 8);
+        const grow = 0.5 + 0.5 * Math.min(1, age * 4);
+        ctx.globalAlpha = 1 - age;
+        ctx.beginPath();
+        ctx.arc(toX(event.x), toY(event.z), reach * grow, 0, Math.PI * 2);
+        ctx.fillStyle = "rgb(255 226 92 / 0.55)";
+        ctx.fill();
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.strokeStyle = "#ffe25c";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      function drawRecent(type, ticks, draw) {
+        const from = eventAt(tick - ticks) + 1;
+        for (let e = from; e < replay.applied; e++) {
+          if (replay.events[e].type === type) draw(replay.events[e]);
+        }
+      }
+
+      function drawBattle() {
+        ctx.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
+        ctx.fillStyle = theme.page;
+        ctx.fillRect(0, 0, size.width, size.height);
+        placeActors();
+        const pose = replay.poses[selected];
+        if (tracking && pose?.shown) {
+          camera.x = pose.x;
+          camera.z = pose.z;
+        }
+        const { originX, originZ, width, depth } = replay.map;
+        ctx.imageSmoothingEnabled = camera.scale * size.ratio < TEXELS * 1.5;
+        ctx.drawImage(
+          replay.texture,
+          toX(originX),
+          toY(originZ),
+          width * camera.scale,
+          depth * camera.scale,
+        );
+        if ($("show-owners").checked) drawOwners();
+        if ($("show-trails").checked) drawTrails();
+        drawRecent("blast", BLAST_TICKS, drawBlast);
+        drawRecent("death", DEATH_TICKS, drawDeath);
+        if (pose?.shown) drawFollowedTrail();
+        const shown = replay.poses.flatMap((p, a) => (p.shown ? [a] : []));
+        // Stuck fighters, then the followed one, go on top of the crowd.
+        const rank = (a) =>
+          a === selected ? 2 : Number(replay.poses[a].state === STUCK);
+        for (const a of shown.toSorted((p, q) => rank(p) - rank(q)))
+          drawActor(a);
+        drawRecent("say", SAY_TICKS, (event) => {
+          const speaker = replay.poses[event.actor];
+          if (!speaker.shown) return;
+          const up = markerRadius() * 2.2 + 12;
+          label(`“${event.text}”`, toX(speaker.x), toY(speaker.z) - up);
+        });
+      }
+
+      // ---- Timeline and charts ----
+
+      function prepareCanvas(canvas) {
+        const box = canvas.getBoundingClientRect();
+        const ratio = Math.min(2, devicePixelRatio);
+        canvas.width = Math.max(1, Math.round(box.width * ratio));
+        canvas.height = Math.max(1, Math.round(box.height * ratio));
+        const pen = canvas.getContext("2d");
+        pen.scale(ratio, ratio);
+        return { pen, width: box.width, height: box.height };
+      }
+
+      function drawTicks() {
+        const { pen, width } = prepareCanvas($("ticks"));
+        // The slider's thumb is 16px wide, so its centre travels 8px short of
+        // each end.
+        const at = (t) => 8 + (t / Math.max(1, replay.end)) * (width - 16);
+        pen.fillStyle = theme.line;
+        for (const y of [13.5, 27.5, 41]) pen.fillRect(8, y, width - 16, 1);
+        for (const event of replay.events) {
+          const x = at(event.t);
+          if (event.type === "owner" && event.side >= 0) {
+            pen.beginPath();
+            pen.arc(x, 7, 3.2, 0, Math.PI * 2);
+            pen.fillStyle = event.side === 0 ? theme.sides[0] : theme.surface;
+            pen.fill();
+            pen.strokeStyle = theme.sides[event.side];
+            pen.lineWidth = 1.5;
+            pen.stroke();
+          } else if (event.type === "blast") {
+            pen.fillStyle = theme.blast;
+            pen.fillRect(x - 0.75, 17, 1.5, 10);
+          } else if (event.type === "stuck") {
+            pen.fillStyle = theme.stuck;
+            pen.fillRect(x - 1, 31, 2, 10);
+          }
+        }
+      }
+
+      const CHARTS = [
+        { key: "chunks", title: "Chunks held" },
+        { key: "alive", title: "Automatons alive" },
+        { key: "stuck", title: "Automatons stuck" },
+      ];
+
+      function buildCharts() {
+        for (const chart of CHARTS) {
+          const figure = document.createElement("figure");
+          const caption = document.createElement("figcaption");
+          chart.name = document.createElement("span");
+          chart.reading = document.createElement("span");
+          chart.reading.className = "soft";
+          caption.append(chart.name, chart.reading);
+          chart.canvas = document.createElement("canvas");
+          chart.canvas.setAttribute("role", "img");
+          figure.append(caption, chart.canvas);
+          $("charts").append(figure);
+          const timeAt = (event) => {
+            const box = chart.canvas.getBoundingClientRect();
+            const part = (event.clientX - box.left) / (box.width - 18);
+            return clamp(part, 0, 1) * replay.end;
+          };
+          chart.canvas.addEventListener("pointermove", (event) => {
+            chart.hover = timeAt(event);
+            if (event.buttons > 0) seek(chart.hover);
+            drawChart(chart);
+          });
+          chart.canvas.addEventListener("pointerleave", () => {
+            chart.hover = null;
+            drawChart(chart);
+          });
+          chart.canvas.addEventListener("pointerdown", (event) =>
+            seek(timeAt(event)),
+          );
+        }
+      }
+
+      function drawChart(chart) {
+        const { pen, width, height } = prepareCanvas(chart.canvas);
+        const lines = replay.series[chart.key];
+        const { times } = replay.track;
+        const plot = width - 18;
+        let peak = 1;
+        for (const line of lines) {
+          for (const value of line) peak = Math.max(peak, value);
+        }
+        const at = (t) => (t / Math.max(1, replay.end)) * plot;
+        const up = (value) => height - 3 - (value / peak) * (height - 10);
+        pen.fillStyle = theme.line;
+        pen.fillRect(0, height - 2, plot, 1);
+        const ends = lines.map((line) => up(line.at(-1)));
+        if (Math.abs(ends[0] - ends[1]) < 12) {
+          const middle = clamp((ends[0] + ends[1]) / 2, 12, height - 10);
+          const first = ends[0] <= ends[1] ? 0 : 1;
+          ends[first] = middle - 6;
+          ends[1 - first] = middle + 6;
+        }
+        for (const [side, line] of lines.entries()) {
+          pen.beginPath();
+          for (const [f, t] of times.entries()) pen.lineTo(at(t), up(line[f]));
+          pen.setLineDash(side === 0 ? [] : [5, 3]);
+          pen.strokeStyle = theme.sides[side];
+          pen.lineWidth = 2;
+          pen.stroke();
+          pen.setLineDash([]);
+          pen.fillStyle = theme.ink;
+          pen.font = "600 11px system-ui, sans-serif";
+          pen.textBaseline = "middle";
+          pen.fillText(
+            sideLetter(side),
+            plot + 6,
+            clamp(ends[side], 7, height - 7),
+          );
+        }
+        const t = chart.hover ?? tick;
+        pen.fillStyle = theme.ink;
+        pen.fillRect(at(t) - 0.75, 0, 1.5, height);
+        const frame = Math.max(0, frameAt(t));
+        const values = lines.map(
+          (l, side) => `${sideLetter(side)} ${l[frame]}`,
+        );
+        chart.name.textContent = `${chart.title} (peak ${peak})`;
+        chart.reading.textContent = `${clockText(t)}  ${values.join(", ")}`;
+        chart.canvas.setAttribute(
+          "aria-label",
+          `${chart.title}, peak ${peak}. At ${chart.reading.textContent}`,
+        );
+      }
+
+      // ---- Side panel ----
+
+      const clockText = (t) => {
+        const seconds = Math.floor(t / TICKS_PER_SECOND);
+        const rest = String(seconds % 60).padStart(2, "0");
+        return `${Math.floor(seconds / 60)}:${rest}`;
+      };
+
+      function sideLetter(side) {
+        const [first, second] = replay.sides;
+        return first[0] === second[0]
+          ? String(side + 1)
+          : replay.sides[side][0];
+      }
+
+      const element = (name, text) => {
+        const node = document.createElement(name);
+        node.textContent = text;
+        return node;
+      };
+
+      function swatch(options) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 72;
+        canvas.height = 72;
+        canvas.style.width = "36px";
+        canvas.style.height = "36px";
+        const pen = canvas.getContext("2d");
+        pen.scale(2, 2);
+        pen.translate(18, 18);
+        if (options.draw) options.draw(pen);
+        else
+          drawMarker(pen, {
+            letter: "",
+            yaw: null,
+            state: 0,
+            r: 8,
+            ...options,
+          });
+        return canvas;
+      }
+
+      function fillStatic() {
+        document.title = `${replay.title} - war replay`;
+        $("title").textContent = replay.title;
+        $("subtitle").textContent =
+          `Course ${replay.course}, seed ${replay.seed}, ${clockText(replay.end)}`;
+        $("slider").max = String(replay.end);
+        $("next-stuck").disabled = replay.stuckEvents.length === 0;
+        const nobody = element("option", "Nobody");
+        nobody.value = "-1";
+        const groups = replay.sides.map((side, index) => {
+          const group = document.createElement("optgroup");
+          group.label = side;
+          for (const [a, actor] of replay.actors.entries()) {
+            if (actor.side !== index) continue;
+            const option = element(
+              "option",
+              `${actor.name}, ${describe(actor)}`,
+            );
+            option.value = String(a);
+            group.append(option);
+          }
+          return group;
+        });
+        $("actor").replaceChildren(nobody, ...groups);
+        const scores = Object.entries(replay.scores);
+        $("score-section").hidden = scores.length === 0;
+        $("scores").replaceChildren(
+          ...scores.flatMap(([name, value]) => [
+            element("dt", name),
+            element("dd", String(value)),
+          ]),
+        );
+      }
+
+      const describe = (actor) =>
+        actor.role === actor.kind ? actor.kind : `${actor.role} ${actor.kind}`;
+
+      // The parts that hold drawn swatches, which change with the theme.
+      function fillSwatches() {
+        $("standing").replaceChildren(
+          ...replay.sides.map((side, index) => {
+            const row = document.createElement("tr");
+            const name = element("th", "");
+            name.scope = "row";
+            name.append(swatch({ side: index, kind: "automaton" }), side);
+            row.append(
+              name,
+              element("td", ""),
+              element("td", ""),
+              element("td", ""),
+            );
+            return row;
+          }),
+        );
+        const line = (colors) => (pen) => {
+          for (const [color, width] of colors) {
+            pen.beginPath();
+            pen.moveTo(-14, 0);
+            pen.lineTo(14, 0);
+            pen.strokeStyle = color;
+            pen.lineWidth = width;
+            pen.stroke();
+          }
+        };
+        const land = (side) => (pen) => {
+          pen.fillStyle = "#7d9468";
+          pen.fillRect(-14, -12, 28, 24);
+          pen.globalAlpha = 0.25;
+          pen.fillStyle = theme.map[side];
+          pen.fillRect(-14, -12, 28, 24);
+          pen.globalAlpha = 0.7;
+          pen.fillStyle = theme.patterns[side];
+          pen.fillRect(-14, -12, 28, 24);
+        };
+        const used = new Set(replay.actors.map((actor) => actor.kind));
+        const entries = [
+          ...KINDS.filter((kind) => used.has(kind)).map((kind) => [
+            kind,
+            { side: 0, kind, yaw: kind === "turret" ? 180 : null },
+          ]),
+          ...[...replay.letters]
+            .filter(([role]) => !used.has(role))
+            .map(([role, letter]) => [
+              role,
+              { side: 1, kind: "automaton", letter },
+            ]),
+          ...[1, 2, 4, STUCK].map((state) => [
+            STATES[state],
+            { side: 0, kind: "automaton", state, r: state === STUCK ? 6.5 : 8 },
+          ]),
+          ...replay.sides.map((side, index) => [
+            `${side} land`,
+            { draw: land(index) },
+          ]),
+          [
+            "followed path, every 0.5 s",
+            {
+              draw: (pen) =>
+                drawDots(pen, new Path2D("M-12 0h0M-4 0h0M4 0h0M12 0h0")),
+            },
+          ],
+          [
+            "front line",
+            {
+              draw: line([
+                ["#111", 7],
+                ["#fff", 3.5],
+              ]),
+            },
+          ],
+        ];
+        $("key").replaceChildren(
+          ...entries.map(([text, options]) => {
+            const item = document.createElement("li");
+            item.append(swatch(options), text);
+            return item;
+          }),
+        );
+      }
+
+      function eventText(event) {
+        const name =
+          event.actor === undefined ? "" : replay.actors[event.actor].name;
+        switch (event.type) {
+          case "owner": {
+            const { x, z } = replay.chunks[event.chunk];
+            return event.side < 0
+              ? `Chunk ${x}, ${z} is now neutral`
+              : `${replay.sides[event.side]} took chunk ${x}, ${z}`;
+          }
+          case "death":
+            return `${name} died`;
+          case "spawn":
+            return `${name} spawned`;
+          case "stuck":
+            return `${name} is stuck`;
+          case "rescue":
+            return `${name} was rescued`;
+          case "say":
+            return `${name}: “${event.text}”`;
+          default:
+            return resultText(event);
+        }
+      }
+
+      const resultText = ({ winner, reason }) =>
+        `${replay.sides[winner] ?? "Nobody"} won: ${reason}`;
+
+      let feedEnd = -2;
+      function updateFeed() {
+        const end = lastAt(replay.feed.length, (i) => replay.feed[i].t, tick);
+        // Rebuilding while the reader is on a row would drop their focus.
+        if (end === feedEnd || $("feed").contains(document.activeElement))
+          return;
+        feedEnd = end;
+        const recent = replay.feed.slice(Math.max(0, end - 6), end + 1);
+        $("feed").replaceChildren(
+          ...recent.toReversed().map((event) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.append(
+              element("time", clockText(event.t)),
+              eventText(event),
+            );
+            button.addEventListener("click", () => {
+              if (event.actor !== undefined) select(event.actor);
+              seek(event.t);
+              button.blur();
+            });
+            const item = document.createElement("li");
+            item.append(button);
+            return item;
+          }),
+        );
+      }
+
+      // How long the followed fighter has been in its state, and how far it got
+      // in the last ten seconds: together these show a fighter going nowhere.
+      function recentHistory(a) {
+        const { track, actors } = replay;
+        const count = actors.length;
+        const now = frameAt(tick);
+        let since = now;
+        while (
+          since > 0 &&
+          !Number.isNaN(track.x[(since - 1) * count + a]) &&
+          track.state[(since - 1) * count + a] === track.state[now * count + a]
+        ) {
+          since--;
+        }
+        const from = Math.max(0, frameAt(tick - 200));
+        let walked = 0;
+        for (let f = from; f < now; f++) {
+          const i = f * count + a;
+          const hop = Math.hypot(
+            track.x[i + count] - track.x[i],
+            track.z[i + count] - track.z[i],
+          );
+          if (hop < TELEPORT_BLOCKS) walked += hop;
+        }
+        let stuck = 0;
+        for (let f = 0; f < now; f++) {
+          const i = f * count + a;
+          if (!Number.isNaN(track.x[i]) && track.state[i] === STUCK) {
+            stuck += track.times[f + 1] - track.times[f];
+          }
+        }
+        return {
+          held: (tick - track.times[since]) / TICKS_PER_SECOND,
+          walked,
+          stuck: stuck / TICKS_PER_SECOND,
+        };
+      }
+
+      function updateDetails() {
+        const following = selected >= 0;
+        $("details").hidden = !following;
+        $("hint").hidden = following;
+        $("track").hidden = !following || tracking;
+        if (!following) return;
+        const actor = replay.actors[selected];
+        const pose = replay.poses[selected];
+        const rows = [
+          ["Side", replay.sides[actor.side]],
+          ["Type", describe(actor)],
+        ];
+        if (pose.shown) {
+          const past = recentHistory(selected);
+          const ground = groundAt(pose.x, pose.z);
+          rows.push(
+            ["State", `${STATES[pose.state]} for ${past.held.toFixed(1)} s`],
+            ["Health", `${pose.health.toFixed(1)} of 20`],
+            [
+              "Position",
+              [pose.x, pose.y, pose.z].map((v) => v.toFixed(1)).join(", "),
+            ],
+            ["Ground height", ground === null ? "off the map" : String(ground)],
+            ["Walked in last 10 s", `${past.walked.toFixed(1)} blocks`],
+            ["Stuck so far", `${past.stuck.toFixed(1)} s`],
+          );
+        } else {
+          rows.push(["State", "dead or not in play"]);
+        }
+        $("details").replaceChildren(
+          ...rows.flatMap(([k, v]) => [element("dt", k), element("dd", v)]),
+        );
+      }
+
+      function groundAt(x, z) {
+        const { originX, originZ, width, depth, minY } = replay.map;
+        const column = Math.floor(x - originX);
+        const row = Math.floor(z - originZ);
+        if (column < 0 || row < 0 || column >= width || row >= depth)
+          return null;
+        return minY + replay.heights[row * width + column];
+      }
+
+      function updatePanel() {
+        const frame = Math.max(0, frameAt(tick));
+        const { chunks, alive, stuck } = replay.series;
+        for (const [side, row] of [...$("standing").rows].entries()) {
+          row.cells[1].textContent = chunks[side][frame];
+          row.cells[2].textContent = alive[side][frame];
+          row.cells[3].textContent = stuck[side][frame];
+        }
+        for (const chart of CHARTS) drawChart(chart);
+        updateDetails();
+        updateFeed();
+        $("clock").textContent =
+          `${clockText(tick)} of ${clockText(replay.end)}, tick ${Math.round(tick)}`;
+        $("slider").setAttribute("aria-valuetext", clockText(tick));
+        const over = replay.events
+          .slice(0, replay.applied)
+          .findLast((event) => event.type === "over");
+        $("banner").hidden = over === undefined;
+        if (over) $("banner").textContent = resultText(over);
+      }
+
+      // ---- Loop ----
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+        const elapsed = Math.min(100, now - lastTime) / 1000;
+        lastTime = now;
+        if (replay === null) return;
+        if (playing) {
+          setTick(tick + elapsed * TICKS_PER_SECOND * Number($("speed").value));
+          if (tick >= replay.end) setPlaying(false);
+        }
+        if (!dirty) return;
+        dirty = false;
+        drawBattle();
+        $("slider").value = String(tick);
+        // Text that changes 60 times a second cannot be read.
+        if (!playing || now - lastPanel > 200) {
+          lastPanel = now;
+          updatePanel();
+        }
+      }
+
+      // ---- Camera ----
+
+      function fit() {
+        const { originX, originZ, width, depth } = replay.map;
+        camera.scale = Math.min(size.width / width, size.height / depth) * 0.98;
+        camera.x = originX + width / 2;
+        camera.z = originZ + depth / 2;
+        camera.fitted = true;
+        tracking = false;
+        dirty = true;
+      }
+
+      function zoom(factor, x = size.width / 2, y = size.height / 2) {
+        const scale = clamp(camera.scale * factor, 1, 48);
+        const shift = 1 / camera.scale - 1 / scale;
+        if (!tracking) {
+          camera.x += (x - size.width / 2) * shift;
+          camera.z += (y - size.height / 2) * shift;
+        }
+        camera.scale = scale;
+        camera.fitted = false;
+        dirty = true;
+      }
+
+      function select(a) {
+        selected = a;
+        tracking = a >= 0;
+        if (tracking && camera.scale < 8) zoom(8 / camera.scale);
+        $("actor").value = String(a);
+        dirty = true;
+      }
+
+      function nextStuck() {
+        const { stuckEvents } = replay;
+        const event = stuckEvents.find((e) => e.t > tick) ?? stuckEvents[0];
+        if (event === undefined) return;
+        setPlaying(false);
+        select(event.actor);
+        seek(event.t);
+      }
+
+      function resize() {
+        if (replay === null) return;
+        const box = view.getBoundingClientRect();
+        size.width = box.width;
+        size.height = box.height;
+        size.ratio = Math.min(2, devicePixelRatio);
+        view.width = Math.round(box.width * size.ratio);
+        view.height = Math.round(box.height * size.ratio);
+        if (camera.fitted) fit();
+        drawTicks();
+        dirty = true;
+      }
+
+      function retheme() {
+        readTheme();
+        if (replay === null) return;
+        paintAllTerrain();
+        fillSwatches();
+        drawTicks();
+        dirty = true;
+      }
+
+      // ---- Input ----
+
+      const pointers = new Map();
+      let travelled = 0;
+      const spot = (event) => {
+        const box = view.getBoundingClientRect();
+        return { x: event.clientX - box.left, y: event.clientY - box.top };
+      };
+
+      view.addEventListener("pointerdown", (event) => {
+        view.setPointerCapture(event.pointerId);
+        pointers.set(event.pointerId, spot(event));
+        if (pointers.size === 1) travelled = 0;
+      });
+
+      view.addEventListener("pointermove", (event) => {
+        const now = spot(event);
+        probe(now, event.pointerType);
+        const before = pointers.get(event.pointerId);
+        if (before === undefined) return;
+        const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
+        pointers.set(event.pointerId, now);
+        travelled += Math.hypot(now.x - before.x, now.y - before.y);
+        if (other) {
+          const spread = (p) => Math.hypot(p.x - other.x, p.y - other.y);
+          const middle = [(now.x + other.x) / 2, (now.y + other.y) / 2];
+          zoom(spread(now) / Math.max(1, spread(before)), ...middle);
+        }
+        if (travelled < 5) return;
+        tracking = false;
+        camera.fitted = false;
+        const share = other ? 0.5 : 1;
+        camera.x -= ((now.x - before.x) / camera.scale) * share;
+        camera.z -= ((now.y - before.y) / camera.scale) * share;
+        dirty = true;
+      });
+
+      function probe(place, pointerType) {
+        const x = (place.x - size.width / 2) / camera.scale + camera.x;
+        const z = (place.y - size.height / 2) / camera.scale + camera.z;
+        const ground = groundAt(x, z);
+        $("probe").hidden = ground === null || pointerType === "touch";
+        $("probe").textContent =
+          `x ${Math.floor(x)}, z ${Math.floor(z)}, height ${ground}`;
+      }
+
+      function release(event) {
+        const place = pointers.get(event.pointerId);
+        pointers.delete(event.pointerId);
+        if (event.type !== "pointerup" || !place || travelled >= 5) return;
+        let best = -1;
+        let nearest = Math.max(18, markerRadius() * 1.8);
+        for (const [a, pose] of replay.poses.entries()) {
+          const gap = Math.hypot(toX(pose.x) - place.x, toY(pose.z) - place.y);
+          if (!pose.shown || gap >= nearest) continue;
+          nearest = gap;
+          best = a;
+        }
+        select(best);
+      }
+
+      view.addEventListener("pointerup", release);
+      view.addEventListener("pointercancel", release);
+      view.addEventListener("pointerleave", () => {
+        $("probe").hidden = true;
+      });
+      view.addEventListener(
+        "wheel",
+        (event) => {
+          event.preventDefault();
+          const { x, y } = spot(event);
+          const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+          zoom(Math.exp(clamp(-event.deltaY * unit, -120, 120) / 400), x, y);
+        },
+        { passive: false },
+      );
+
+      const on = (id, type, handler) => $(id).addEventListener(type, handler);
+      on("play", "click", () => setPlaying(!playing));
+      on("back", "click", () => stepFrame(-1));
+      on("forward", "click", () => stepFrame(1));
+      on("next-stuck", "click", nextStuck);
+      on("slider", "input", () => seek(Number($("slider").value)));
+      on("zoom-in", "click", () => zoom(1.4));
+      on("zoom-out", "click", () => zoom(1 / 1.4));
+      on("fit", "click", fit);
+      on("actor", "change", () => select(Number($("actor").value)));
+      on("track", "click", () => select(selected));
+      for (const id of ["show-trails", "show-owners"]) {
+        on(id, "change", () => {
+          dirty = true;
+        });
+      }
+
+      function changeSpeed(step) {
+        const box = $("speed");
+        box.selectedIndex = clamp(
+          box.selectedIndex + step,
+          0,
+          box.options.length - 1,
+        );
+      }
+
+      const KEYS = {
+        " ": () => setPlaying(!playing),
+        ArrowLeft: (event) =>
+          event.shiftKey ? seek(tick - 100) : stepFrame(-1),
+        ArrowRight: (event) =>
+          event.shiftKey ? seek(tick + 100) : stepFrame(1),
+        Home: () => seek(0),
+        End: () => seek(replay.end),
+        "[": () => changeSpeed(-1),
+        "]": () => changeSpeed(1),
+        n: nextStuck,
+        t: () => $("show-trails").click(),
+        o: () => $("show-owners").click(),
+        f: fit,
+        "+": () => zoom(1.4),
+        "=": () => zoom(1.4),
+        "-": () => zoom(1 / 1.4),
+        Escape: () => select(-1),
+      };
+
+      document.addEventListener("keydown", (event) => {
+        if (replay === null || event.ctrlKey || event.metaKey || event.altKey) {
+          return;
+        }
+        // Controls that use the key themselves keep it.
+        const { target } = event;
+        if (target.matches("select")) return;
+        if (event.key === " " && target.matches("button, summary, input")) {
+          if (target !== $("slider")) return;
+        }
+        const key =
+          event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        if (!Object.hasOwn(KEYS, key)) return;
+        event.preventDefault();
+        KEYS[key](event);
+      });
+
+      // ---- Opening a replay ----
+
+      function open(data) {
+        const next = readReplay(data);
+        replay = next;
+        selected = -1;
+        tracking = false;
+        feedEnd = -2;
+        camera.fitted = true;
+        $("loader").hidden = true;
+        $("app").hidden = false;
+        $("error").textContent = "";
+        fillStatic();
+        retheme();
+        resize();
+        seek(0);
+        setPlaying(false);
+      }
+
+      // A file the page cannot read is reported on the opening screen.
+      function tryOpen(text, name) {
+        try {
+          open(JSON.parse(text));
+        } catch (error) {
+          replay = null;
+          $("app").hidden = true;
+          $("loader").hidden = false;
+          $("error").textContent = `Could not open ${name}: ${error.message}`;
+        }
+      }
+
+      const openFile = async (file) => tryOpen(await file.text(), file.name);
+
+      for (const input of document.querySelectorAll("input[type=file]")) {
+        input.addEventListener("change", () => {
+          const [file] = input.files;
+          input.value = "";
+          if (file) openFile(file);
+        });
+      }
+
+      document.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        document.body.classList.add("dropping");
+      });
+      document.addEventListener("dragleave", (event) => {
+        if (event.relatedTarget === null) {
+          document.body.classList.remove("dropping");
+        }
+      });
+      document.addEventListener("drop", (event) => {
+        event.preventDefault();
+        document.body.classList.remove("dropping");
+        const [file] = event.dataTransfer.files;
+        if (file) openFile(file);
+      });
+
+      darkScheme.addEventListener("change", retheme);
+      new ResizeObserver(resize).observe(view);
+      readTheme();
+      buildCharts();
+      const embedded = $("replay").textContent;
+      if (embedded.trim() !== "null") tryOpen(embedded, "the built-in replay");
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

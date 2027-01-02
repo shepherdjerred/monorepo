@@ -1,0 +1,343 @@
+package com.shepherdjerred.thestorm.war.lab;
+
+import com.shepherdjerred.thestorm.core.config.ConfigFiles;
+import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
+import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
+import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
+import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.sim.SimBattle;
+import com.shepherdjerred.thestorm.war.domain.Army;
+import com.shepherdjerred.thestorm.war.domain.Conquest;
+import com.shepherdjerred.thestorm.war.domain.Deployment;
+import com.shepherdjerred.thestorm.war.domain.Gear;
+import com.shepherdjerred.thestorm.war.domain.Headcount;
+import com.shepherdjerred.thestorm.war.domain.Muster;
+import com.shepherdjerred.thestorm.war.domain.Side;
+import com.shepherdjerred.thestorm.war.domain.Tile;
+import com.shepherdjerred.thestorm.war.domain.War;
+import com.shepherdjerred.thestorm.war.domain.WarConfig;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.SplittableRandom;
+import java.util.UUID;
+
+/**
+ * A whole war without a server. The rules are the plugin's own ({@link War}, {@link Muster}, {@link
+ * Deployment}); this moves them on in the order {@code DemoWar} does, four times a second.
+ */
+final class WarLab {
+
+  private static final double STEP_SECONDS = 0.25;
+  private static final int TICKS_PER_STEP = 5;
+  private static final int STEPS_PER_ORDERS = 8;
+  private static final double BODY_REST_SECONDS = 3;
+
+  /**
+   * Everything battles on one town share; none of it changes, so many may run at once.
+   *
+   * @param town the ground
+   * @param survey the bots' map of it
+   * @param brains how the bots think
+   * @param rules how a war is won
+   */
+  record Ground(Town town, Surveyed survey, SimBattle.Brains brains, WarConfig.Rules rules) {
+
+    /** {@code town} under the rules and with the bots shipped in {@code directory}. */
+    static Ground of(Town town, Path directory) {
+      return new Ground(
+          town,
+          town.survey(),
+          SimBattle.Brains.shipped(directory),
+          ConfigFiles.load(directory.resolve("war.yml"), WarConfig.class).rules());
+    }
+  }
+
+  /**
+   * What is fought.
+   *
+   * @param course the course
+   * @param gear what its automatons wear
+   * @param seconds when to stop at the latest, if that is before the rules would
+   */
+  record Fight(Course course, Gear gear, double seconds) {}
+
+  /** A finished battle. */
+  record Result(long seed, Scorecard card, long hash, Replay replay) {}
+
+  private static final class Body {
+    private final UUID id;
+    private final Side side;
+    private double rest;
+    private boolean fighting;
+    private boolean stuck;
+
+    private Body(UUID id, Side side) {
+      this.id = id;
+      this.side = side;
+    }
+  }
+
+  private final Ground ground;
+  private final Fight fight;
+  private final long seed;
+  private final Landscape land;
+  private final SimBattle battle;
+  private final Map<Tile, List<Spot>> posts = new HashMap<>();
+  private final War war;
+  private final Map<Side, Deployment> deployments = new EnumMap<>(Side.class);
+  private final Map<UUID, Body> bodies = new LinkedHashMap<>();
+  private final SplittableRandom random;
+  private final Replay replay;
+  private int step;
+  private int captured;
+  private int rescues;
+
+  private WarLab(Ground ground, Fight fight, long seed) {
+    this.ground = ground;
+    this.fight = fight;
+    this.seed = seed;
+    random = new SplittableRandom(seed);
+    land = ground.town().land().copy();
+    battle = new SimBattle(ground.brains(), ground.survey(), land.blocks(), seed);
+    ground
+        .survey()
+        .posts()
+        .forEach((cell, spots) -> posts.put(new Tile(cell.x(), cell.z()), spots));
+    war = war();
+    replay = new Replay(fight.course(), seed, land, war.conquest());
+    for (var side : Side.values()) deployments.put(side, new Deployment(side, this::walk));
+    for (var n = 0; n < Army.liveCap(fight.course().size()); n++) {
+      enlist(Side.ATTACKERS, n);
+      if (fight.course().defended()) enlist(Side.DEFENDERS, n);
+    }
+  }
+
+  /** Fights {@code fight} once. The same seed always gives the same battle. */
+  static Result run(Ground ground, Fight fight, long seed) {
+    return new WarLab(ground, fight, seed).run();
+  }
+
+  private War war() {
+    var rules = ground.rules();
+    var size = fight.course().size();
+    var area = ground.town().area();
+    var tiles = posts.keySet().stream().filter(area::contains).toList();
+    var edge = tiles.stream().filter(tile -> tile.x() == area.from().x()).toList();
+    var cap = Army.liveCap(size);
+    return new War(
+        new Conquest(tiles, edge, rules.capture().seconds(), rules.capture().winShare()),
+        new Army(size, cap),
+        new Army(fight.course().defended() ? size : 0, cap),
+        Math.min(rules.length().seconds(size), fight.seconds()));
+  }
+
+  private double walk(Tile from, Tile to) {
+    return posts.containsKey(from) && posts.containsKey(to)
+        ? ground.survey().walk(new Cell(from.x(), from.z()), new Cell(to.x(), to.z()))
+        : Double.POSITIVE_INFINITY;
+  }
+
+  private void enlist(Side side, int number) {
+    var every = ground.rules().automatons().archerEvery();
+    var archer = number % every == every - 1;
+    var soldier =
+        battle.enlist(
+            new BattleBots.Recruit(side.key(), archer, ground.rules().automatons().skill()));
+    bodies.put(soldier.id(), new Body(soldier.id(), side));
+    replay.cast(soldier.id(), side, archer);
+  }
+
+  private Result run() {
+    var started = System.nanoTime();
+    var ending = Optional.<War.Ending>empty();
+    while (ending.isEmpty()) {
+      replay.frame(now(), battle.sightings());
+      for (var n = 0; n < TICKS_PER_STEP; n++) battle.tick();
+      watch();
+      ending = step();
+    }
+    replay.frame(now(), battle.sightings());
+    replay.over(now(), ending.orElseThrow());
+    battle.close();
+    var tally = battle.tally();
+    var card =
+        new Scorecard(
+            new Scorecard.Outcome(ending.orElseThrow(), step * STEP_SECONDS, captured),
+            new Scorecard.Losses(lost(Side.ATTACKERS), lost(Side.DEFENDERS)),
+            tally,
+            new Scorecard.Pace(
+                Duration.ofNanos(System.nanoTime() - started),
+                Duration.ofNanos(tally.thinkNanos())));
+    return new Result(seed, card, battle.hash(), replay);
+  }
+
+  private long now() {
+    return (long) step * TICKS_PER_STEP;
+  }
+
+  private int lost(Side side) {
+    return war.army(side).size() - war.army(side).left();
+  }
+
+  /** Notes in the replay who has just got stuck, and who the server would have moved. */
+  private void watch() {
+    for (var seen : battle.sightings()) {
+      var body = body(seen.id());
+      var stuck = seen.stuck();
+      if (stuck && !body.stuck) replay.event(now(), "stuck", body.id);
+      body.stuck = stuck;
+    }
+    var rescued = battle.tally().trouble().rescued();
+    for (; rescues < rescued.size(); rescues++) {
+      replay.event(now(), "rescue", rescued.get(rescues));
+    }
+  }
+
+  private Body body(UUID id) {
+    var body = bodies.get(id);
+    if (body == null) throw new IllegalArgumentException("no automaton " + id);
+    return body;
+  }
+
+  /** Moves the war on by {@link #STEP_SECONDS}; says how it ended, if it has. */
+  private Optional<War.Ending> step() {
+    step++;
+    bury();
+    var standing = standing();
+    for (var capture : war.advance(standing, STEP_SECONDS)) {
+      if (capture.by() == Side.ATTACKERS) captured++;
+      replay.taken(now(), capture);
+    }
+    var ending = war.ending();
+    if (ending.isPresent()) return ending;
+    reinforce(standing);
+    if (fight.course().shelling().due(step * STEP_SECONDS, STEP_SECONDS)) shell();
+    if (step % STEPS_PER_ORDERS == 1) {
+      for (var side : Side.values()) order(side, standing);
+    }
+    return Optional.empty();
+  }
+
+  private void bury() {
+    for (var body : bodies.values()) {
+      if (body.fighting && !battle.alive(body.id)) {
+        body.fighting = false;
+        body.rest = BODY_REST_SECONDS;
+        war.army(body.side).lose();
+        replay.event(now(), "death", body.id);
+      }
+      body.rest = Math.max(0, body.rest - STEP_SECONDS);
+    }
+  }
+
+  private Map<Tile, Headcount> standing() {
+    var standing = new HashMap<Tile, Headcount>();
+    for (var seen : battle.sightings()) {
+      var body = body(seen.id());
+      if (!body.fighting) continue;
+      var feet = BlockPos.of(seen.stance().pos());
+      standing.compute(
+          Tile.at(feet.x(), feet.z()),
+          (ignored, count) -> (count == null ? Headcount.NOBODY : count).plus(body.side));
+    }
+    return standing;
+  }
+
+  private void reinforce(Map<Tile, Headcount> standing) {
+    for (var body : bodies.values()) {
+      var army = war.army(body.side);
+      if (body.fighting || body.rest > 0 || !army.canSend()) continue;
+      var at = muster(body.side, standing);
+      var number = army.send();
+      battle.spawn(body.id, at);
+      battle.arm(body.id, Armory.arms(fight.gear().of(number)), Armory.ARROWS);
+      body.fighting = true;
+      replay.event(now(), "spawn", body.id);
+    }
+  }
+
+  /** Where the next of {@code side} joins: a post behind its front, or its base. */
+  private Spot muster(Side side, Map<Tile, Headcount> standing) {
+    var depth = ground.rules().joining().depth(side);
+    var choices =
+        Muster.ground(war.conquest(), side, standing, new Muster.Way(depth, this::walk))
+            .map(tile -> posts(tile).stream().filter(this::stands).toList())
+            .filter(spots -> !spots.isEmpty())
+            .orElseGet(() -> base(side));
+    return choices.get(random.nextInt(choices.size()));
+  }
+
+  /** The posts in the base's own chunk, or the base itself when that has none. */
+  private List<Spot> base(Side side) {
+    var base = spot(side);
+    var spots = posts(Tile.at((int) Math.floor(base.x()), (int) Math.floor(base.z())));
+    return spots.isEmpty() ? List.of(base) : spots;
+  }
+
+  private Spot spot(Side side) {
+    return Optional.ofNullable(ground.town().field().bases().get(side.key())).orElseThrow();
+  }
+
+  private List<Spot> posts(Tile tile) {
+    return posts.getOrDefault(tile, List.of());
+  }
+
+  /** Whether {@code spot} still has ground under it and room to stand in. */
+  private boolean stands(Spot spot) {
+    var feet = BlockPos.of(new Vec3(spot.x(), spot.y() + 0.5, spot.z()));
+    var blocks = land.blocks();
+    return !blocks.shape(feet).blocksMovement()
+        && !blocks.shape(feet.up()).blocksMovement()
+        && blocks.shape(feet.down()).standable();
+  }
+
+  /** Drops a blast on one of the posts attackers are being sent to. */
+  private void shell() {
+    var front = war.conquest().front(Side.ATTACKERS);
+    var spots = posts(front.get(random.nextInt(front.size())));
+    var spot = spots.get(random.nextInt(spots.size()));
+    var middle = BlockPos.of(new Vec3(spot.x(), spot.y(), spot.z()));
+    var radius = fight.course().shelling().radius();
+    replay.blast(now(), middle.center(), radius);
+    replay.changed(now(), land.crater(middle, radius));
+  }
+
+  private void order(Side side, Map<Tile, Headcount> standing) {
+    var live = war.army(side).live();
+    if (live == 0) return;
+    var orders =
+        Optional.ofNullable(deployments.get(side))
+            .orElseThrow()
+            .plan(war.conquest(), standing, live, List.of())
+            .stream()
+            .map(post -> order(side, post))
+            .toList();
+    battle.orders(side.key(), orders);
+  }
+
+  private Order order(Side side, Deployment.Post post) {
+    return new Order(
+        new Order.Ground(new Cell(post.tile().x(), post.tile().z()), watch(side, post.tile())),
+        post.bots(),
+        post.assault(),
+        Optional.empty());
+  }
+
+  /** What to look out for from {@code tile}: the nearest enemy ground, or their base. */
+  private Spot watch(Side side, Tile tile) {
+    return tile.neighbours().stream()
+        .filter(next -> war.conquest().holds(side.other(), next))
+        .map(next -> posts(next).getFirst())
+        .findFirst()
+        .orElseGet(() -> spot(side.other()));
+  }
+}

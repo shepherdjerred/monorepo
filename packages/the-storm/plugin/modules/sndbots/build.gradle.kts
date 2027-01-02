@@ -1,6 +1,10 @@
 import java.nio.file.Path
 
-plugins { id("storm.jooq-conventions") }
+plugins {
+  id("storm.jooq-conventions")
+  // The headless simulator, which the war module's lab runs battles in as well.
+  `java-test-fixtures`
+}
 
 dependencies {
   // Bots fill rwf matches through its app ports (BotBodies, BotActions, MatchView, MatchEvents).
@@ -12,6 +16,11 @@ dependencies {
   // may use it here (architecture tests). Non-transitive: the plugin jar is the API.
   compileOnly(libs.citizens) { isTransitive = false }
   testCompileOnly(libs.citizens) { isTransitive = false }
+  // The simulator plays by the same rule code as the plugin.
+  testFixturesCompileOnly(libs.jspecify)
+  testFixturesCompileOnly(libs.paper.api)
+  testFixturesImplementation(project(":core"))
+  testFixturesImplementation(project(":snd"))
 }
 
 // Bundle the single neutral contracts consumed by Python/TypeScript and Java promotion.

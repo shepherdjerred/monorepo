@@ -14,13 +14,17 @@ final class SimPhysics {
   private static final double HEIGHT = 1.8;
   private static final double EPSILON = 1e-6;
   // Vanilla walks a grounded body up a ledge this high without a jump.
-  private static final double STEP_HEIGHT = 0.6;
+  static final double STEP_HEIGHT = 0.6;
   // A stair's full block, climbed as its two half steps; the sim's grid has no stair shapes.
   private static final double STAIR_RISE = 1.0;
-  private final NavArtifact nav;
+  private final SimGround ground;
 
   SimPhysics(NavArtifact nav) {
-    this.nav = nav;
+    this(new NavGround(nav));
+  }
+
+  SimPhysics(SimGround ground) {
+    this.ground = ground;
   }
 
   void steer(SimBody body, Vec3 heading) {
@@ -104,7 +108,7 @@ final class SimPhysics {
     var gravity = submerged ? 0.02 : slowFalling(body, tick) ? 0.01 : 0.08;
     var vertical = body.onGround ? 0 : (body.velocity.y() - gravity) * 0.98;
     body.velocity = new Vec3(body.velocity.x() * friction, vertical, body.velocity.z() * friction);
-    if (body.pos.y() < nav.graph().bounds().origin().y() - 64) {
+    if (body.pos.y() < ground.bottom() - 64) {
       body.hurt(1000, tick, SimBody.Cause.VOID);
     }
   }
@@ -166,22 +170,11 @@ final class SimPhysics {
     return true;
   }
 
-  /** Whether the graph walks the body's node up a full block into the cell it is moving into. */
+  /** Whether the ground walks the body up a full block into the cell it is moving into. */
   private boolean stairAhead(Vec3 feet, Vec3 delta) {
-    var graph = nav.graph();
-    var node = graph.nodeAt(BlockPos.of(feet));
-    if (node.isEmpty() || delta.isZero()) return false;
+    if (delta.isZero()) return false;
     var ahead = BlockPos.of(feet.plus(delta.normalized().scale(RADIUS + delta.length())));
-    var from = node.getAsInt();
-    for (var edge = graph.edgeStart(from); edge < graph.edgeEnd(from); edge++) {
-      var target = graph.edgeTarget(edge);
-      var cell = graph.cell(target);
-      if (graph.edgeHop(edge) == Hop.WALK
-          && cell.x() == ahead.x()
-          && cell.z() == ahead.z()
-          && graph.feet(target).y() - feet.y() > STEP_HEIGHT) return true;
-    }
-    return false;
+    return ground.stairAhead(feet, ahead);
   }
 
   private double floor(Vec3 feet, double lower) {
@@ -209,29 +202,20 @@ final class SimPhysics {
     return true;
   }
 
-  /** The graph retains actual bottom-slab support heights despite the coarse movement bitset. */
   private double top(BlockPos block) {
-    if (!nav.grid().bounds().contains(block) || !nav.grid().blocksMovement(block))
-      return Double.NEGATIVE_INFINITY;
-    var above = block.up();
-    var node = nav.graph().nodeAt(above);
-    return node.isPresent()
-        ? Math.min(above.y(), nav.graph().feet(node.getAsInt()).y())
-        : above.y();
+    return ground.top(block);
   }
 
   private boolean outside(BlockPos block) {
-    var bounds = nav.grid().bounds();
-    return block.y() >= bounds.origin().y() && !bounds.contains(block);
+    return ground.outside(block);
   }
 
   private boolean water(Vec3 pos) {
-    return nav.graph().water().contains(BlockPos.of(pos));
+    return ground.water(BlockPos.of(pos));
   }
 
   private boolean climbable(Vec3 pos) {
-    var node = nav.graph().nodeAt(BlockPos.of(pos));
-    return node.isPresent() && nav.graph().climbable(node.getAsInt());
+    return ground.climbable(BlockPos.of(pos));
   }
 
   private static boolean slowFalling(SimBody body, long tick) {

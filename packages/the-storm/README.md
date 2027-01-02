@@ -167,18 +167,35 @@ test tiers of the repository-wide rule (root `AGENTS.md`): they need a real
 Paper server or native client, which neither tier starts.
 
 The headless whole-match bot simulations carry the JUnit tag `simulation`.
-Gradle's PR `test` task excludes the tag, while `:sndbots:simulationTest` runs
-in the `extended` tier (`test:extended:jvm`, nightly
+Gradle's PR `test` task excludes the tag, while `:sndbots:simulationTest` and
+`:war:simulationTest` run in the `extended` tier (`test:extended:jvm`, nightly
 `ci-extended-verify` on `main`). Run them locally only when a change to bot
 behavior, rwf match rules, kits or shipped maps needs a whole match to prove it:
 
 ```bash
 cd packages/the-storm/plugin
 mise exec -- gradle :sndbots:simulationTest
+mise exec -- gradle :war:simulationTest
 ```
 
 Tag a new test `simulation` when it plays whole matches or long scenarios
 rather than checking one unit of behavior.
+
+The war lab fights automaton wars on a synthetic town without a Minecraft
+server, and prints a scorecard for each seed. The same seed always gives the
+same battle:
+
+```bash
+cd packages/the-storm/plugin
+mise exec -- gradle :war:lab --args="drill --seeds 8 --replay /tmp/replays"
+```
+
+The courses are `drill` (attackers alone), `craters` (the same under
+shellfire), `battle` (two sides) and `shelled` (two sides under shellfire).
+`--size`, `--gear`, `--every` and `--radius` change a course, `--from` picks the
+first seed, and `--threads` goes up to 4. `--replay` writes each battle as JSON
+and as an HTML page to open in a browser. The bodies, blows and blocks are simulated, so compare lab
+runs with each other and confirm a result on a real server.
 
 The plugin and client each run build, typecheck and lint in order under
 separate Turbo cache keys. Changes to shared build logic or the client wire
