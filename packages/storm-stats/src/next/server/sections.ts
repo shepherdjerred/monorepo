@@ -8,3 +8,5 @@ export const serverSections = [
   { id: "community", label: "Community" },
   { id: "health", label: "Health" },
 ] as const satisfies readonly PageSection[];
+
+export type ServerSectionId = (typeof serverSections)[number]["id"];

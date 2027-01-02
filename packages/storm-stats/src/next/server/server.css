@@ -1,1 +1,97 @@
 /* The server pages only. Shared styles are in next/styles/. */
+
+.serverFilters,
+.serverActions,
+.serverDates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: end;
+  margin-block: 0 12px;
+}
+
+.serverActions {
+  align-items: center;
+  margin-block: 12px 0;
+}
+
+.serverDates label {
+  display: grid;
+  gap: 4px;
+}
+
+.serverMessage {
+  margin-block: 0 12px;
+}
+
+.serverHeadline {
+  font-size: 1.25rem;
+}
+
+.serverDate {
+  white-space: nowrap;
+}
+
+/* The current period and the one before it, side by side. */
+.serverColumn[data-series="current"],
+.serverSwatch[data-series="current"] {
+  fill: var(--stats-chart-gold);
+  background: var(--stats-chart-gold);
+}
+
+.serverColumn[data-series="previous"],
+.serverSwatch[data-series="previous"] {
+  fill: var(--stats-chart-slate);
+  background: var(--stats-chart-slate);
+}
+
+.serverSwatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.serverColumnValue {
+  font-size: 11px;
+}
+
+.serverDetails summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--storm-link-color);
+  cursor: pointer;
+}
+
+/* Six return windows: three across, two on a phone. */
+.serverRates .stormStatTiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Tiles stand clear of the table above them and the lines below. */
+.stormTable + .stormStatTiles {
+  margin-block-start: 16px;
+}
+
+.serverAfterTiles {
+  margin-block-start: 16px;
+}
+
+.serverDates input {
+  min-height: 36px;
+}
+
+@media (max-width: 600px) {
+  .serverRates .stormStatTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Five columns of short figures fit a phone once they may wrap. */
+@media (max-width: 600px) {
+  .serverCohorts :is(th, td) {
+    padding-inline: 4px;
+    white-space: normal;
+  }
+}
