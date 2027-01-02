@@ -54,7 +54,9 @@ export async function downloadAbilityIcons(version: string): Promise<void> {
         if (image === undefined)
           throw new Error(`Missing ${champion} ${slot} image`);
         const url = `https://ddragon.leagueoflegends.com/cdn/${version}/img/${index === 0 ? "passive" : "spell"}/${image}`;
-        const response = await fetch(url);
+        const response = await fetch(url, {
+          signal: AbortSignal.timeout(30_000),
+        });
         if (response.status !== 200)
           throw new Error(
             `Ability icon ${champion} ${slot}: HTTP ${response.status.toString()}`,

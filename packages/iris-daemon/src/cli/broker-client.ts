@@ -24,6 +24,7 @@ export async function sendBrokerRequest(
     body: JSON.stringify(requestBody),
     // The reply can wait on a person for 10 minutes; Bun gives up after 5.
     timeout: false,
+    signal: AbortSignal.timeout(15 * 60_000),
   });
 
   return BrokerResponseSchema.parse(await res.json());

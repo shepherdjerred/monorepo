@@ -47,7 +47,7 @@ export async function branchSha(
 ): Promise<string> {
   const response = await fetch(
     `https://api.github.com/repos/${repository.owner}/${repository.repo}/git/ref/heads/${encodeURIComponent(branch)}`,
-    { headers: githubHeaders(token) },
+    { headers: githubHeaders(token), signal: AbortSignal.timeout(30_000) },
   );
   if (!response.ok) {
     throw new Error(
@@ -107,7 +107,7 @@ async function fetchClosedPullRequestPage(
   const { fetcher, repository, token, targetBranch } = query;
   const response = await fetcher(
     `https://api.github.com/repos/${repository.owner}/${repository.repo}/pulls?state=closed&base=${encodeURIComponent(targetBranch)}&sort=updated&direction=desc&per_page=${String(CLOSED_PR_PAGE_SIZE)}&page=${String(page)}`,
-    { headers: githubHeaders(token) },
+    { headers: githubHeaders(token), signal: AbortSignal.timeout(30_000) },
   );
   if (!response.ok) {
     throw new Error(

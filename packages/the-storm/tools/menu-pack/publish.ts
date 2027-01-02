@@ -70,7 +70,11 @@ if (import.meta.main) {
   const url = await verifyPack(
     manifest,
     bytes,
-    (address) => fetch(address, { redirect: "manual" }),
+    (address) =>
+      fetch(address, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(30_000),
+      }),
     mode === "publish" ? awsStore("public-sjer-red").write : undefined,
   );
   console.warn(

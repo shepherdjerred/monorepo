@@ -256,6 +256,7 @@ async function postSyncOperation(params: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(60_000),
       body: JSON.stringify({
         prune: options.prune,
         infos: operationInspector.buildSyncInfos({

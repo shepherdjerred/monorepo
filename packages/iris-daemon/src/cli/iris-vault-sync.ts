@@ -317,6 +317,7 @@ async function runSync(args: string[]): Promise<void> {
       items: included,
       forcePrune: opts.forcePrune,
     }),
+    signal: AbortSignal.timeout(60_000),
   });
   const text = await res.text();
   if (!res.ok) {

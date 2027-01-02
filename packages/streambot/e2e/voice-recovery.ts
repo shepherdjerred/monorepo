@@ -102,6 +102,7 @@ async function disconnectGuildVoiceMember(params: {
         "X-Audit-Log-Reason": encodeURIComponent(params.reason),
       },
       body: JSON.stringify({ channel_id: null }),
+      signal: AbortSignal.timeout(15_000),
     },
   );
   if (!response.ok) {

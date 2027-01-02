@@ -73,8 +73,10 @@ export async function runErrorsSmoke(
     const ingestOrigin = `http://127.0.0.1:${String(ingestServer.port)}`;
 
     const [ingestHealth, adminOnIngest] = await Promise.all([
-      fetch(`${ingestOrigin}/healthz`),
-      fetch(`${ingestOrigin}/api/v1/projects`),
+      fetch(`${ingestOrigin}/healthz`, { signal: AbortSignal.timeout(5000) }),
+      fetch(`${ingestOrigin}/api/v1/projects`, {
+        signal: AbortSignal.timeout(5000),
+      }),
     ]);
     if (!ingestHealth.ok) {
       throw new Error(

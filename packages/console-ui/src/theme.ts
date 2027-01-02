@@ -155,6 +155,7 @@ async function postThemeKeepAlive(preference: ThemePreference): Promise<void> {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ theme: preference }),
       keepalive: true,
+      signal: AbortSignal.timeout(10_000),
     });
   } catch {
     // Optional keep-alive endpoint; swallows offline or unsupported-route errors.

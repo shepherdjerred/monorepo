@@ -59,6 +59,7 @@ async function fetchSchematicId(schematic: string): Promise<string> {
   const response = await fetch("https://factory.talos.dev/schematics", {
     method: "POST",
     body: schematic,
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     throw new Error(`Image Factory returned ${String(response.status)}`);
@@ -81,6 +82,7 @@ async function fetchImageDigest(
       Accept:
         "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json",
     },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     throw new Error(

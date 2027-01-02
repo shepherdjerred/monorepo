@@ -94,6 +94,7 @@ export async function publishFixture(
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(manifest),
+      signal: AbortSignal.timeout(30_000),
     }),
     "create upload",
   );
@@ -107,6 +108,7 @@ export async function publishFixture(
         method: "PUT",
         headers: { ...headers, "Content-Type": "application/octet-stream" },
         body: source.bytes,
+        signal: AbortSignal.timeout(60_000),
       }),
       `upload blob ${digest}`,
     );
@@ -115,6 +117,7 @@ export async function publishFixture(
     await fetch(`${appUrl}/api/uploads/${created.uploadId}/commit`, {
       method: "POST",
       headers,
+      signal: AbortSignal.timeout(30_000),
     }),
     "commit upload",
   );

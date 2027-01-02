@@ -125,6 +125,7 @@ async function connectGet(
 ): Promise<unknown> {
   const response = await fetch(`${baseUrl}/v1${path}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     throw new Error(

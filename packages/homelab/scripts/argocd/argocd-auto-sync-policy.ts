@@ -228,6 +228,7 @@ async function logUnreadyApplications(
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
       redirect: "follow",
+      signal: AbortSignal.timeout(30_000),
     });
     if (res.status === 200) {
       for (const line of unreadyApplicationSummaries(

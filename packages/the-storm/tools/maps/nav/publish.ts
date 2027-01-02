@@ -35,7 +35,10 @@ function objectName(object: NavObject): string {
 /** Whether the public URL serves exactly the object's bytes. A 404 is "not yet". */
 async function served(object: NavObject): Promise<boolean> {
   const url = `${publicBase}/${objectName(object)}`;
-  const response = await fetch(url, { redirect: "manual" });
+  const response = await fetch(url, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(60_000),
+  });
   if (response.status === 404) {
     await response.body?.cancel();
     return false;

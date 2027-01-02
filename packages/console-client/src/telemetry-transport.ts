@@ -57,6 +57,7 @@ async function sendKeepaliveFetch(
       keepalive: true,
       mode: "cors",
       credentials: "omit",
+      signal: AbortSignal.timeout(10_000),
     });
   } catch {
     // Telemetry must never throw or block the UI.

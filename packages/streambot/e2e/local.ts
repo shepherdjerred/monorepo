@@ -213,14 +213,18 @@ async function main(): Promise<void> {
   check("metrics server started", port === 19_467);
   try {
     const metricsBase = `http://localhost:${String(port)}`;
-    const res = await fetch(`${metricsBase}/metrics`);
+    const res = await fetch(`${metricsBase}/metrics`, {
+      signal: AbortSignal.timeout(5000),
+    });
     check("GET /metrics returns 200", res.status === 200);
     const body = await res.text();
     check(
       "/metrics exposes streambot_ series",
       body.includes("streambot_ffmpeg_speed_ratio"),
     );
-    const health = await fetch(`${metricsBase}/healthz`);
+    const health = await fetch(`${metricsBase}/healthz`, {
+      signal: AbortSignal.timeout(5000),
+    });
     check("GET /healthz returns 200", health.status === 200);
   } finally {
     await stopMetricsServer();

@@ -21,15 +21,17 @@ async function verifySurfaces(
   metricsOrigin: string,
 ): Promise<void> {
   const [publicHealth, internalHealth, metricsHealth] = await Promise.all([
-    fetch(`${publicOrigin}/healthz`),
-    fetch(`${internalOrigin}/healthz`),
-    fetch(`${metricsOrigin}/healthz`),
+    fetch(`${publicOrigin}/healthz`, { signal: AbortSignal.timeout(5000) }),
+    fetch(`${internalOrigin}/healthz`, { signal: AbortSignal.timeout(5000) }),
+    fetch(`${metricsOrigin}/healthz`, { signal: AbortSignal.timeout(5000) }),
   ]);
   if (!publicHealth.ok || !internalHealth.ok || !metricsHealth.ok) {
     throw new Error("orange /healthz check failed on one or more listeners");
   }
 
-  const page = await fetch(`${publicOrigin}/`);
+  const page = await fetch(`${publicOrigin}/`, {
+    signal: AbortSignal.timeout(5000),
+  });
   const html = await page.text();
   if (!page.ok || !html.includes('<div id="root">')) {
     throw new Error("orange public listener did not serve built HTML shell");
@@ -38,11 +40,15 @@ async function verifySurfaces(
   if (asset === undefined) {
     throw new Error("orange HTML shell missing JS bundle script");
   }
-  const assetRes = await fetch(new URL(asset, page.url));
+  const assetRes = await fetch(new URL(asset, page.url), {
+    signal: AbortSignal.timeout(5000),
+  });
   if (!assetRes.ok) {
     throw new Error("orange JS bundle returned non-200");
   }
-  const publicMetrics = await fetch(`${publicOrigin}/metrics`);
+  const publicMetrics = await fetch(`${publicOrigin}/metrics`, {
+    signal: AbortSignal.timeout(5000),
+  });
   if (publicMetrics.status !== 404) {
     throw new Error(
       `Expected /metrics on public listener to return 404, got ${String(publicMetrics.status)}`,
@@ -50,14 +56,16 @@ async function verifySurfaces(
   }
   const unauthInternal = await fetch(
     `${internalOrigin}/internal/trpc/snapshot.run`,
-    { method: "POST" },
+    { method: "POST", signal: AbortSignal.timeout(5000) },
   );
   if (unauthInternal.status !== 401) {
     throw new Error(
       `Expected unauthenticated internal RPC to return 401, got ${String(unauthInternal.status)}`,
     );
   }
-  const metrics = await fetch(`${metricsOrigin}/metrics`);
+  const metrics = await fetch(`${metricsOrigin}/metrics`, {
+    signal: AbortSignal.timeout(5000),
+  });
   const metricsText = await metrics.text();
   if (!metrics.ok || !metricsText.includes("orange_http_requests_total")) {
     throw new Error(

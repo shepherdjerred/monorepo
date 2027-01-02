@@ -48,7 +48,9 @@ export function resolveHubMergeMigrationsDir(): string {
 }
 
 async function verifyFontAsset(origin: string): Promise<void> {
-  const response = await fetch(`${origin}/`);
+  const response = await fetch(`${origin}/`, {
+    signal: AbortSignal.timeout(5000),
+  });
   const body = await response.text();
   const sheetPaths = [
     ...body.matchAll(/href="(\/assets\/[^"]+\.css)"/gu),
@@ -58,7 +60,9 @@ async function verifyFontAsset(origin: string): Promise<void> {
   }
   const sheets = await Promise.all(
     sheetPaths.map(async (sheetPath) => {
-      const sheet = await fetch(`${origin}${sheetPath}`);
+      const sheet = await fetch(`${origin}${sheetPath}`, {
+        signal: AbortSignal.timeout(5000),
+      });
       if (!sheet.ok) {
         throw new Error(`alert-dashboard stylesheet failed: ${sheetPath}`);
       }
@@ -75,7 +79,9 @@ async function verifyFontAsset(origin: string): Promise<void> {
       "alert-dashboard stylesheet does not reference Berkeley Mono",
     );
   }
-  const font = await fetch(`${origin}${fontPath}`);
+  const font = await fetch(`${origin}${fontPath}`, {
+    signal: AbortSignal.timeout(5000),
+  });
   const bytes = new Uint8Array(await font.arrayBuffer());
   const contentType = font.headers.get("content-type") ?? "";
   if (

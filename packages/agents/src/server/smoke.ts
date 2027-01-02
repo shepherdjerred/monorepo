@@ -48,6 +48,7 @@ export async function runAgentsSmoke(migrationsDir: string): Promise<void> {
   try {
     const health = await fetch(
       `http://127.0.0.1:${String(listening.port)}/healthz`,
+      { signal: AbortSignal.timeout(5000) },
     );
     if (!health.ok) {
       throw new Error(

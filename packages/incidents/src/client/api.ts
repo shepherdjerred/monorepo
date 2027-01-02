@@ -175,6 +175,7 @@ function post<I extends z.ZodType, O extends z.ZodType>(
         "content-type": "application/json",
       },
       body: JSON.stringify(spec.input.parse(input)),
+      signal: AbortSignal.timeout(30_000),
     });
     return settle(response, spec.output);
   };

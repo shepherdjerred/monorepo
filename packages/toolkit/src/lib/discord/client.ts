@@ -66,12 +66,38 @@ async function ensureReadyDiscordDaemon(
   }
 }
 
+const DEFAULT_DAEMON_REQUEST_TIMEOUT_MS = 60_000;
+const DAEMON_RESPONSE_OVERHEAD_MS = 15_000;
+
+export function daemonRequestTimeoutMs(
+  operationTimeoutSeconds: number,
+): number {
+  return Math.max(
+    DEFAULT_DAEMON_REQUEST_TIMEOUT_MS,
+    operationTimeoutSeconds * 1000 + DAEMON_RESPONSE_OVERHEAD_MS,
+  );
+}
+
+export type DaemonRequestOptions = {
+  identity?: NamedIdentity | undefined;
+  timeoutMs?: number | undefined;
+};
+
 export async function daemonRequest<Schema extends z.ZodType>(
   schema: Schema,
   path: string,
   body?: unknown,
-  identity?: NamedIdentity,
+  identityOrOptions?: NamedIdentity | DaemonRequestOptions,
 ): Promise<z.infer<Schema>> {
+  const identity =
+    typeof identityOrOptions === "string"
+      ? identityOrOptions
+      : identityOrOptions?.identity;
+  const timeoutMs =
+    typeof identityOrOptions === "string" ||
+    identityOrOptions?.timeoutMs === undefined
+      ? DEFAULT_DAEMON_REQUEST_TIMEOUT_MS
+      : identityOrOptions.timeoutMs;
   await ensureReadyDiscordDaemon(identity);
 
   let response: Response;
@@ -80,6 +106,7 @@ export async function daemonRequest<Schema extends z.ZodType>(
       unix: discordDaemonPaths(identity).socket,
       method: body === undefined ? "GET" : "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

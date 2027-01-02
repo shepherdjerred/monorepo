@@ -42,14 +42,18 @@ export async function runGolinkSmoke(
   const listener = server.start({ handleSignals: false });
   try {
     const origin = `http://127.0.0.1:${String(listener.port)}`;
-    const health = await fetch(`${origin}/healthz`);
+    const health = await fetch(`${origin}/healthz`, {
+      signal: AbortSignal.timeout(5000),
+    });
     if (!health.ok) {
       throw new Error(
         `Smoke /healthz failed with status ${String(health.status)}`,
       );
     }
 
-    const page = await fetch(`${origin}/`);
+    const page = await fetch(`${origin}/`, {
+      signal: AbortSignal.timeout(5000),
+    });
     const html = await page.text();
     if (!page.ok || !html.includes('<div id="root"></div>')) {
       throw new Error(
@@ -61,7 +65,9 @@ export async function runGolinkSmoke(
     if (assetPath === undefined) {
       throw new Error("Smoke / HTML did not reference a built JS asset");
     }
-    const asset = await fetch(new URL(assetPath, page.url));
+    const asset = await fetch(new URL(assetPath, page.url), {
+      signal: AbortSignal.timeout(5000),
+    });
     if (!asset.ok) {
       throw new Error(
         `Smoke JS asset ${assetPath} failed with status ${String(asset.status)}`,

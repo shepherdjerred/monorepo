@@ -66,7 +66,9 @@ export async function directS3ObjectMatchesSource(
       ]),
     },
   );
-  const response = await fetch(request);
+  const response = await fetch(request, {
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
+  });
   if (response.status === 404) {
     await response.body?.cancel();
     return false;

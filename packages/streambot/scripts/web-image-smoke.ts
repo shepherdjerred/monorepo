@@ -15,13 +15,17 @@ const server = Bun.serve({
   fetch: (request) => serveWebAsset(new URL(request.url), assets),
 });
 try {
-  const page = await fetch(server.url);
+  const page = await fetch(server.url, {
+    signal: AbortSignal.timeout(5000),
+  });
   if (page.status !== 200) throw new Error("Web HTML must return HTTP 200");
   const html = await page.text();
   const scriptPath = /src="([^"]+)"/u.exec(html)?.[1];
   if (scriptPath === undefined)
     throw new Error("Web entrypoint must reference its JavaScript bundle");
-  const script = await fetch(new URL(scriptPath, server.url));
+  const script = await fetch(new URL(scriptPath, server.url), {
+    signal: AbortSignal.timeout(5000),
+  });
   const scriptBody = await script.text();
   if (script.status !== 200 || scriptBody.length < 100)
     throw new Error(

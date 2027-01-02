@@ -245,22 +245,18 @@ export async function fetchPublishedArchive(
   release: ChartMuseumRelease,
   temporaryDirectory: string,
 ): Promise<ChartPlanningBase> {
-  const response = await fetch(new URL(release.url, CHARTMUSEUM_ORIGIN));
-  if (!response.ok)
+  const signal = AbortSignal.timeout(60_000);
+  const res = await fetch(new URL(release.url, CHARTMUSEUM_ORIGIN), { signal });
+  if (!res.ok)
     throw new Error(
-      `ChartMuseum download failed for ${chartName}@${release.version}: HTTP ${response.status.toString()}`,
+      `ChartMuseum download failed for ${chartName}@${release.version}: HTTP ${res.status.toString()}`,
     );
-  const bytes = await response.arrayBuffer();
+  const bytes = await res.arrayBuffer();
   verifyArchiveDigest(chartName, release.version, release.digest, bytes);
-  const archive = path.join(
-    temporaryDirectory,
-    `${chartName}-${release.version}.tgz`,
-  );
+  const name = `${chartName}-${release.version}`;
+  const archive = path.join(temporaryDirectory, `${name}.tgz`);
   await Bun.write(archive, bytes);
-  const extracted = path.join(
-    temporaryDirectory,
-    `${chartName}-${release.version}`,
-  );
+  const extracted = path.join(temporaryDirectory, name);
   await extractArchive(archive, extracted);
   const chartDirectory = path.join(extracted, chartName);
   return {

@@ -52,24 +52,28 @@ export async function publicationPreflight(version: string) {
     accessKeyId: requireEnv("SEAWEEDFS_SITES_ACCESS_KEY_ID"),
     secretAccessKey: requireEnv("SEAWEEDFS_SITES_SECRET_ACCESS_KEY"),
   };
+  const headSignal = AbortSignal.timeout(30_000);
   const response = await fetch(
     createSignedS3Request(config, {
       method: "HEAD",
       key: "",
-      signal: AbortSignal.timeout(30_000),
+      signal: headSignal,
     }),
+    { signal: headSignal },
   );
   if (response.status !== 200)
     throw new Error(
       `Could not access publication bucket: HTTP ${String(response.status)}`,
     );
   await verifyHelpGuides();
+  const currentSignal = AbortSignal.timeout(30_000);
   const currentResponse = await fetch(
     createSignedS3Request(config, {
       method: "GET",
       key: `launcher/${profile.channel}.json`,
-      signal: AbortSignal.timeout(30_000),
+      signal: currentSignal,
     }),
+    { signal: currentSignal },
   );
   if (currentResponse.ok) {
     const current = verifyPublication(
@@ -90,12 +94,14 @@ export async function publicationPreflight(version: string) {
     "launcher.zip",
     `glitter-boys_${version}_x64-setup.exe`,
   ]) {
+    const existingSignal = AbortSignal.timeout(30_000);
     const existing = await fetch(
       createSignedS3Request(config, {
         method: "HEAD",
         key: `launcher/releases/${version}/${name}`,
-        signal: AbortSignal.timeout(30_000),
+        signal: existingSignal,
       }),
+      { signal: existingSignal },
     );
     if (existing.ok)
       throw new Error(
@@ -121,12 +127,14 @@ async function upload(
   },
 ) {
   const { key, body, immutable, contentType, expectedETag } = object;
+  const readSignal = AbortSignal.timeout(30_000);
   const read = await fetch(
     createSignedS3Request(config, {
       method: "GET",
       key,
-      signal: AbortSignal.timeout(30_000),
+      signal: readSignal,
     }),
+    { signal: readSignal },
   );
   if (immutable && read.ok) {
     if (hash(new Uint8Array(await read.arrayBuffer())) !== hash(body))
@@ -156,17 +164,19 @@ async function upload(
     immutable ? "public, max-age=31536000, immutable" : "no-cache",
   );
   setConcurrencyHeader(request, immutable, expectedETag);
-  const response = await fetch(request);
+  const response = await fetch(request, { signal: request.signal });
   if (!response.ok)
     throw new Error(
       `Could not publish ${key}: HTTP ${String(response.status)}`,
     );
+  const checkSignal = AbortSignal.timeout(60_000);
   const check = await fetch(
     createSignedS3Request(config, {
       method: "GET",
       key,
-      signal: AbortSignal.timeout(60_000),
+      signal: checkSignal,
     }),
+    { signal: checkSignal },
   );
   if (
     !check.ok ||
@@ -277,12 +287,14 @@ export async function publishLauncher(dryRun: boolean) {
     secretAccessKey: requireEnv("SEAWEEDFS_SITES_SECRET_ACCESS_KEY"),
   };
   // Never downgrade the channel, even if an old release directory is selected.
+  const currentSignal = AbortSignal.timeout(30_000);
   const currentResponse = await fetch(
     createSignedS3Request(config, {
       method: "GET",
       key: `launcher/${profile.channel}.json`,
-      signal: AbortSignal.timeout(30_000),
+      signal: currentSignal,
     }),
+    { signal: currentSignal },
   );
   if (currentResponse.ok) {
     if (currentResponse.headers.get("etag") === null)

@@ -158,19 +158,25 @@ try {
   }
   if (!ready) throw new Error("Media API did not become ready");
   for (const route of ["/", "/requests", "/removals"]) {
-    const page = await fetch(new URL(route, origin));
+    const page = await fetch(new URL(route, origin), {
+      signal: AbortSignal.timeout(5000),
+    });
     const html = await page.text();
     if (!page.ok || !html.includes('id="root"'))
       throw new Error(`Media client route ${route} was not served`);
     const asset = /src="([^"]+\.js)"/u.exec(html)?.[1];
     if (asset === undefined)
       throw new Error("Media client asset was not declared");
-    const assetResponse = await fetch(new URL(asset, origin));
+    const assetResponse = await fetch(new URL(asset, origin), {
+      signal: AbortSignal.timeout(5000),
+    });
     if (!assetResponse.ok) throw new Error("Media client asset was not served");
   }
   // The installable web app: the manifest and every icon it names, which the
   // image holds only if the build copied `public/` into `dist/`.
-  const manifest = await fetch(new URL("/manifest.webmanifest", origin));
+  const manifest = await fetch(new URL("/manifest.webmanifest", origin), {
+    signal: AbortSignal.timeout(5000),
+  });
   if (
     !manifest.ok ||
     manifest.headers.get("Content-Type") !== "application/manifest+json"
@@ -178,11 +184,15 @@ try {
     throw new Error("Media web app manifest was not served");
   const { icons } = WebAppManifestSchema.parse(await manifest.json());
   for (const { src } of icons) {
-    const icon = await fetch(new URL(src, origin));
+    const icon = await fetch(new URL(src, origin), {
+      signal: AbortSignal.timeout(5000),
+    });
     if (!icon.ok || icon.headers.get("Content-Type") !== "image/png")
       throw new Error(`Media web app icon ${src} was not served`);
   }
-  const anonymous = await fetch(`${origin}/api/v1/me`);
+  const anonymous = await fetch(`${origin}/api/v1/me`, {
+    signal: AbortSignal.timeout(5000),
+  });
   if (anonymous.status !== 401)
     throw new Error("Media API did not require authentication");
   process.stdout.write(

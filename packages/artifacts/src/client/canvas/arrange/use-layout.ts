@@ -120,6 +120,7 @@ export function useBoardLayout(slug: string, base: BoardIndex): BoardLayout {
           keepalive: true,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ slug, ops }),
+          signal: AbortSignal.timeout(10_000),
         });
       } catch {
         // The page is going away; the ops stay queued if it comes back.

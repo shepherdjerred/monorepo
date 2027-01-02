@@ -247,6 +247,25 @@ function isInstallAttributionState(state: string | null): boolean {
   return state !== null && /^[0-9a-f]{64}$/u.test(state);
 }
 
+function exchangeCode(
+  code: string,
+  secret: string,
+  redirect: string,
+): Promise<Response> {
+  return fetch(`${DISCORD_API_BASE}/oauth2/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: configuration.applicationId,
+      client_secret: secret,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirect,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+}
+
 /**
  * Finish Discord's advanced bot-install code grant. The access token is only
  * needed to complete Discord's redirecting flow; Scout already has the web
@@ -281,25 +300,14 @@ async function handleDiscordInstallCallback(
     return Response.redirect(landing.toString(), 302);
   }
 
-  const discordClientSecret = configuration.discordClientSecret;
-  if (discordClientSecret === undefined) {
+  const secret = configuration.discordClientSecret;
+  if (secret === undefined) {
     logger.error("DISCORD_CLIENT_SECRET not configured");
     return new Response("Server misconfigured: OAuth disabled", {
       status: 500,
     });
   }
-
-  const tokenResponse = await fetch(`${DISCORD_API_BASE}/oauth2/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: configuration.applicationId,
-      client_secret: discordClientSecret,
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: getCallbackUrl(),
-    }),
-  });
+  const tokenResponse = await exchangeCode(code, secret, getCallbackUrl());
 
   if (!tokenResponse.ok) {
     const text = await tokenResponse.text();
@@ -382,7 +390,8 @@ export async function handleDiscordCallback(
     return new Response(null, { status: 302, headers });
   }
 
-  if (configuration.discordClientSecret === undefined) {
+  const secret = configuration.discordClientSecret;
+  if (secret === undefined) {
     logger.error("DISCORD_CLIENT_SECRET not configured");
     webSigninTotal.inc({ result: "callback_error" });
     return new Response("Server misconfigured: OAuth disabled", {
@@ -391,17 +400,7 @@ export async function handleDiscordCallback(
   }
 
   // Exchange code for tokens
-  const tokenResponse = await fetch(`${DISCORD_API_BASE}/oauth2/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: configuration.applicationId,
-      client_secret: configuration.discordClientSecret,
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: callbackUrl,
-    }),
-  });
+  const tokenResponse = await exchangeCode(code, secret, callbackUrl);
 
   if (!tokenResponse.ok) {
     const text = await tokenResponse.text();
@@ -415,20 +414,19 @@ export async function handleDiscordCallback(
     });
   }
 
-  const tokenJson: unknown = await tokenResponse.json();
-  const tokens = DiscordTokenResponseSchema.parse(tokenJson);
+  const tokens = DiscordTokenResponseSchema.parse(await tokenResponse.json());
 
   // Fetch user
   const userResponse = await fetch(`${DISCORD_API_BASE}/users/@me`, {
     headers: { Authorization: `Bearer ${tokens.access_token}` },
+    signal: AbortSignal.timeout(15_000),
   });
   if (!userResponse.ok) {
     logger.error("Failed to fetch Discord user");
     webSigninTotal.inc({ result: "failed" });
     return new Response("Failed to fetch user info", { status: 502 });
   }
-  const userJson: unknown = await userResponse.json();
-  const discordUser = DiscordUserSchema.parse(userJson);
+  const discordUser = DiscordUserSchema.parse(await userResponse.json());
 
   const discordId = DiscordAccountIdSchema.parse(discordUser.id);
   const profile = {

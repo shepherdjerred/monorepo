@@ -22,6 +22,7 @@ type ChampionIconData = {
 async function fetchChampionIconData(): Promise<ChampionIconData> {
   const versionsResponse = await fetch(
     "https://ddragon.leagueoflegends.com/api/versions.json",
+    { signal: AbortSignal.timeout(15_000) },
   );
   if (!versionsResponse.ok) {
     throw new Error(
@@ -36,6 +37,7 @@ async function fetchChampionIconData(): Promise<ChampionIconData> {
 
   const championsResponse = await fetch(
     `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion.json`,
+    { signal: AbortSignal.timeout(15_000) },
   );
   if (!championsResponse.ok) {
     throw new Error(

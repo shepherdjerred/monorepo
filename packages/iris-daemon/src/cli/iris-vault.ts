@@ -26,6 +26,7 @@ async function runHealth(): Promise<void> {
   const paths = defaultVaultPaths();
   const res = await fetch("http://vault.local/healthz", {
     unix: paths.webSocketPath,
+    signal: AbortSignal.timeout(5000),
   });
   const text = await res.text();
   if (!res.ok) {

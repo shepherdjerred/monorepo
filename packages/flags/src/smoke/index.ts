@@ -61,7 +61,9 @@ export async function runFlagsSmoke(
     const origin = `http://127.0.0.1:${String(listener.port)}`;
     const evalOrigin = `http://127.0.0.1:${String(evaluationServer.port)}`;
 
-    const evalReady = await fetch(`${evalOrigin}/readyz`);
+    const evalReady = await fetch(`${evalOrigin}/readyz`, {
+      signal: AbortSignal.timeout(5000),
+    });
     if (!evalReady.ok) {
       throw new Error(
         `Smoke evaluation /readyz failed with status ${String(evalReady.status)}`,

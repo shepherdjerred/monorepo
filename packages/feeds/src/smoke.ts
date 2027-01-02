@@ -64,9 +64,9 @@ export async function runFeedsSmoke(
     const readerOrigin = `http://127.0.0.1:${String(readerServer.port)}`;
 
     const [readerHealth, unauth, readerRoot] = await Promise.all([
-      fetch(`${readerOrigin}/healthz`),
-      fetch(`${consoleOrigin}/`),
-      fetch(`${readerOrigin}/`),
+      fetch(`${readerOrigin}/healthz`, { signal: AbortSignal.timeout(5000) }),
+      fetch(`${consoleOrigin}/`, { signal: AbortSignal.timeout(5000) }),
+      fetch(`${readerOrigin}/`, { signal: AbortSignal.timeout(5000) }),
     ]);
     if (!readerHealth.ok) {
       throw new Error(

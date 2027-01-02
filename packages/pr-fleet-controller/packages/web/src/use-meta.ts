@@ -20,7 +20,9 @@ export type Meta = {
 };
 
 async function fetchMeta(): Promise<Meta> {
-  const response = await fetch("/api/meta");
+  const response = await fetch("/api/meta", {
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!response.ok) {
     throw new Error(`meta request failed: ${String(response.status)}`);
   }

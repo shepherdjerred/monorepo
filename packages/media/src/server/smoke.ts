@@ -34,10 +34,9 @@ export async function runMediaSmoke(
 
   try {
     const origin = `http://127.0.0.1:${String(server.port)}`;
-    const [health, page] = await Promise.all([
-      fetch(`${origin}/health`),
-      fetch(`${origin}/`),
-    ]);
+    const probe = (pathname: string) =>
+      fetch(new URL(pathname, origin), { signal: AbortSignal.timeout(5000) });
+    const [health, page] = await Promise.all([probe("/health"), probe("/")]);
     const html = await page.text();
     if (!health.ok || !page.ok || !html.includes('<div id="root">')) {
       throw new Error(
@@ -48,7 +47,7 @@ export async function runMediaSmoke(
     if (asset === undefined) {
       throw new Error("media HTML shell missing JS bundle script");
     }
-    const assetRes = await fetch(new URL(asset, origin));
+    const assetRes = await probe(asset);
     if (!assetRes.ok) {
       throw new Error(
         `media JS bundle ${asset} returned ${String(assetRes.status)}`,

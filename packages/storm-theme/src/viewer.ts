@@ -45,6 +45,7 @@ export function startViewer(root: HTMLElement, api: URL): void {
       const response = await fetch(new URL("viewer", api), {
         credentials: "include",
         cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) throw new Error("Account request failed");
       const parsed = ViewerResponse.parse(await response.json());

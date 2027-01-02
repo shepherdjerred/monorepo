@@ -79,7 +79,7 @@ function defaultAudioContext(): AudioContextLike | null {
 
 function defaultFetch(): FetchLike | null {
   return typeof globalThis.fetch === "function"
-    ? (url) => globalThis.fetch(url)
+    ? (url) => globalThis.fetch(url, { signal: AbortSignal.timeout(15_000) })
     : null;
 }
 

@@ -137,7 +137,10 @@ const results = await Promise.all(
     } else {
       console.warn(`Fetching ${link}`);
       try {
-        const response = await fetch(link, { redirect: "follow" });
+        const response = await fetch(link, {
+          redirect: "follow",
+          signal: AbortSignal.timeout(15_000),
+        });
         const text = await response.text();
         const htmlDoc = new jsdom.JSDOM(text).window.document;
         // TODO: hand this to some AI model to get a summary

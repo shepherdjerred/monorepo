@@ -42,6 +42,7 @@ export class DaemonClient {
     try {
       const response = await fetch("http://daemon/status", {
         unix: this.socketPath,
+        signal: AbortSignal.timeout(5000),
       });
       return response.ok;
     } catch {

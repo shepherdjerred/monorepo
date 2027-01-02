@@ -8,7 +8,9 @@ export async function verifyConsoleSpaSmoke(options: {
   readonly headers?: Readonly<Record<string, string>>;
 }): Promise<void> {
   const { origin, pagePath = "/", headers } = options;
-  const health = await fetch(`${origin}/healthz`);
+  const health = await fetch(`${origin}/healthz`, {
+    signal: AbortSignal.timeout(5000),
+  });
   if (!health.ok) {
     throw new Error(
       `Smoke /healthz failed with status ${String(health.status)}`,

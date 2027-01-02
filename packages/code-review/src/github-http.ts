@@ -121,6 +121,7 @@ export async function graphqlRequest(
     method: "POST",
     headers: { ...githubHeaders(token), "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     const body = await response.text();
@@ -157,6 +158,7 @@ export async function postJson(
     method: "POST",
     headers: { ...githubHeaders(token), "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     const text = await response.text();

@@ -1,4 +1,4 @@
-import { daemonRequest } from "#lib/discord/client.ts";
+import { daemonRequest, daemonRequestTimeoutMs } from "#lib/discord/client.ts";
 import {
   ReadResponseSchema,
   SendResponseSchema,
@@ -80,7 +80,10 @@ export async function waitCommand(
       contains: options.contains,
       timeoutSeconds: options.timeoutSeconds,
     },
-    options.identity,
+    {
+      identity: options.identity,
+      timeoutMs: daemonRequestTimeoutMs(options.timeoutSeconds),
+    },
   );
   if (options.json) {
     console.log(JSON.stringify(result, null, 2));

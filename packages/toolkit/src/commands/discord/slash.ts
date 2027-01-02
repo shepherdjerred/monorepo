@@ -1,4 +1,4 @@
-import { daemonRequest } from "#lib/discord/client.ts";
+import { daemonRequest, daemonRequestTimeoutMs } from "#lib/discord/client.ts";
 import { invokeSlashDirect } from "#lib/discord/direct-slash.ts";
 import {
   DirectSlashResponseSchema,
@@ -43,7 +43,10 @@ export async function slashCommand(params: {
       args: params.args,
       timeoutSeconds: params.timeoutSeconds,
     },
-    params.identity,
+    {
+      identity: params.identity,
+      timeoutMs: daemonRequestTimeoutMs(params.timeoutSeconds),
+    },
   );
   renderResult(result, params);
 }

@@ -112,7 +112,9 @@ set SCOUT_DEV_BACKEND_URL and SCOUT_DEV_WEB_ORIGIN before running this command.`
 async function assertBackendReady(origin: string): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`${origin}/ping`);
+    response = await fetch(`${origin}/ping`, {
+      signal: AbortSignal.timeout(5000),
+    });
   } catch (error) {
     throw new Error(
       `Scout backend is not reachable at ${origin}. Start dev:web first.`,

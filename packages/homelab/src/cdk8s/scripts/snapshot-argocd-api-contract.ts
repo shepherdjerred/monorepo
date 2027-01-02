@@ -191,6 +191,7 @@ async function runProbe(
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "follow",
+    signal: AbortSignal.timeout(30_000),
   });
   const text = await response.text();
   let body: unknown;
@@ -234,6 +235,7 @@ async function serverVersion(token: string): Promise<string> {
   const response = await fetch(new URL("/api/version", serverUrl()), {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "follow",
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     die(

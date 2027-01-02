@@ -178,6 +178,7 @@ async function fetchApplication(
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "follow",
+    signal: AbortSignal.timeout(30_000),
   }).catch((error: unknown) => {
     throw new ArgoReadError(
       `ERROR: ${url.toString()} got no answer: ${String(error)}`,
@@ -244,6 +245,7 @@ async function fetchApplicationManifests(
   const response = await fetch(manifestsUrl, {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "follow",
+    signal: AbortSignal.timeout(60_000),
   }).catch((error: unknown) => {
     throw new ArgoReadError(
       `Could not render ${appName} from ${manifestsUrl.toString()}: no answer: ${String(error)}`,
@@ -269,6 +271,7 @@ async function getApplications(token: string): Promise<unknown> {
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "follow",
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     const text = await response.text();
@@ -281,6 +284,11 @@ async function getApplications(token: string): Promise<unknown> {
 }
 
 const LIFECYCLE_POLL_INTERVAL_MS = 10_000;
+
+const jsonAuthHeaders = (token: string): Record<string, string> => ({
+  Authorization: `Bearer ${token}`,
+  "Content-Type": "application/json",
+});
 
 async function deleteApplication(
   appName: string,
@@ -307,10 +315,8 @@ async function deleteApplication(
   url.searchParams.set("project", project);
   const res = await fetch(url, {
     method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
+    headers: jsonAuthHeaders(token),
+    signal: AbortSignal.timeout(30_000),
   });
   if (res.status !== 404 && !res.ok) {
     const text = await res.text();
@@ -333,6 +339,7 @@ async function deleteApplication(
     const getRes = await fetch(getUrl, {
       headers: { Authorization: `Bearer ${token}` },
       redirect: "follow",
+      signal: AbortSignal.timeout(30_000),
     });
     if (getRes.status === 404) {
       console.log(`deleted: ${appName}`);
@@ -426,10 +433,8 @@ async function requestOperationTermination(
   );
   const response = await fetch(url, {
     method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
+    headers: jsonAuthHeaders(token),
+    signal: AbortSignal.timeout(30_000),
   });
   if (response.ok) return { ok: true };
   const text = await response.text();

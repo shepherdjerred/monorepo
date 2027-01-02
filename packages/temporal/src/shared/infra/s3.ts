@@ -89,7 +89,9 @@ export async function putS3Object(
     body,
     contentType: config.contentType,
   });
-  const response = await fetch(request);
+  const response = await fetch(request, {
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
+  });
 
   if (!response.ok) {
     const responseBody = await response.text();

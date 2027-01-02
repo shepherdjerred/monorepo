@@ -227,10 +227,11 @@ export function RemoteMentionedInSection({
 }): React.JSX.Element {
   const query = useQuery({
     queryKey: ["mentioned-in", endpoint],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await fetch(endpoint, {
         credentials: "same-origin",
         headers: { accept: "application/json" },
+        signal,
       });
       if (!response.ok) {
         throw new Error(`HTTP ${String(response.status)}`);

@@ -104,7 +104,11 @@ export function createSignedStore(
   defaultRegion: string,
 ): S3ObjectStore {
   const httpFetch: GlitterContextFetch =
-    config.fetch ?? ((request) => fetch(request));
+    config.fetch ??
+    ((request) =>
+      fetch(request, {
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
+      }));
   const signedConfig = {
     accessKeyId: config.accessKeyId,
     secretAccessKey: config.secretAccessKey,

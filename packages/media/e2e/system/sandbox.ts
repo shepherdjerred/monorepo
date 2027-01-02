@@ -116,11 +116,10 @@ export async function createMediaSystemSandbox(
     tasks.push(() => http.close());
     if (ports.ui === true) {
       await mountSystemUi(http.app);
-      const page = await fetch(http.origin);
-      if (
-        page.status !== 200 ||
-        page.headers.get("content-type")?.startsWith("text/html") !== true
-      )
+      const signal = AbortSignal.timeout(10_000);
+      const page = await fetch(http.origin, { signal });
+      const contentType = page.headers.get("content-type") ?? "";
+      if (page.status !== 200 || !contentType.startsWith("text/html"))
         throw new Error("Mounted system UI did not serve its built HTML");
     }
     await db.mediaProvider.create({

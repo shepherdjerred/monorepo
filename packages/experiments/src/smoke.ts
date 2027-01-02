@@ -48,7 +48,9 @@ export async function runExperimentsSmoke(
     const publicOrigin = `http://127.0.0.1:${String(publicListener.port)}`;
     const internalOrigin = `http://127.0.0.1:${String(internalListener.port)}`;
 
-    const internalHealth = await fetch(`${internalOrigin}/healthz`);
+    const internalHealth = await fetch(`${internalOrigin}/healthz`, {
+      signal: AbortSignal.timeout(5000),
+    });
     if (!internalHealth.ok) {
       throw new Error(
         `Smoke internal /healthz failed with status ${String(internalHealth.status)}`,
