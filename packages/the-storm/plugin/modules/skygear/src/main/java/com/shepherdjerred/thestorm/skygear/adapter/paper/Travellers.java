@@ -59,7 +59,7 @@ final class Travellers {
     var _ = store.save(traveller).whenComplete((_, failure) -> runtime.report(failure));
   }
 
-  /** Forgets {@code player} here and in the store. */
+  /** Forgets {@code player} here; the store forgets them with their bridges and vents. */
   CompletableFuture<Void> reset(UUID player) {
     known.remove(player);
     return store.reset(player);
