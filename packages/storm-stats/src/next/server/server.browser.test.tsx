@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
+import { quietDesktop } from "@shepherdjerred/storm-stats/next/staff/test-setup.ts";
 import { page, userEvent } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
@@ -21,15 +22,7 @@ const heading = (level: number, name: string) =>
 
 const firstSlot = () => document.querySelector(".serverSlot");
 
-// React reports invalid markup and missing keys on the console.
-beforeEach(async () => {
-  const errors = vi.spyOn(console, "error");
-  await page.viewport(...DESKTOP);
-  return () => {
-    expect(errors).not.toHaveBeenCalled();
-    errors.mockRestore();
-  };
-});
+quietDesktop();
 
 describe("server and trends", () => {
   test.each(SECTIONS)("%s shows its panels", async (address, name, panel) => {

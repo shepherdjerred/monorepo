@@ -40,11 +40,14 @@ export function resolvePage(options: {
   if (redesign && !keepsCurrentClient(pathname)) {
     const location = serverRedirect({ pathname, search });
     if (location !== null) return { kind: "redirect", location };
+    const page = matchNextPage(pathname);
+    // A staff page doesn't exist on the public listener, its name included.
+    const found = page !== null && (!page.staff || viewer === "staff");
     return {
       kind: "page",
       file: NEXT_SHELL,
-      found: matchNextPage(pathname) !== null,
-      title: nextPageTitle(pathname),
+      found,
+      title: found ? nextPageTitle(pathname) : staticPageTitle("not-found"),
       standsIn: false,
     };
   }

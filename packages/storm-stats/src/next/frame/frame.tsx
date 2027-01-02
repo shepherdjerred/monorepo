@@ -9,6 +9,10 @@ import {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { matchNextPage } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import {
+  formatDocumentTitle,
+  staticPageTitle,
+} from "@shepherdjerred/storm-stats/shared/routes.ts";
+import {
   useApiQuery,
   ViewerRoleContext,
 } from "@shepherdjerred/storm-stats/web/api.ts";
@@ -56,6 +60,22 @@ export function NotFoundPage() {
       >
         There is no Stats page at this address.
       </EmptyState>
+    </>
+  );
+}
+
+/** Replaces the title the address gave the page. */
+function titleAsNotFound(node: HTMLSpanElement | null): void {
+  if (node !== null)
+    document.title = formatDocumentTitle(staticPageTitle("not-found"));
+}
+
+/** A staff page on the public listener, which must not be named. */
+function HiddenPage() {
+  return (
+    <>
+      <span hidden ref={titleAsNotFound} />
+      <NotFoundPage />
     </>
   );
 }
@@ -122,7 +142,11 @@ export function Frame() {
           sections={onEvents ? EVENTS_SECTIONS : STATS_SECTIONS}
           staff={staff}
           current={
-            onEvents ? (currentEvent?.id ?? null) : (section?.id ?? null)
+            onEvents
+              ? (currentEvent?.id ?? null)
+              : (section?.id ??
+                staff.find(({ href }) => href === pathname)?.id ??
+                null)
           }
         />,
         bar,
@@ -142,6 +166,8 @@ export function Frame() {
               <PausedPage />
             ) : page === null ? (
               <NotFoundPage />
+            ) : page.staff && info.role !== "staff" ? (
+              <HiddenPage />
             ) : (
               <Outlet />
             )}
