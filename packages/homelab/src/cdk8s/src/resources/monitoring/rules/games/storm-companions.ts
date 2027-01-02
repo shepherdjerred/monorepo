@@ -18,6 +18,8 @@ const THROTTLED_EXPR = `${throttlingPeriods("throttled_periods")} / (${throttlin
 const WRONG_CODES_PER_TEN_MINUTES = 250;
 const CODE_GUESSING_EXPR = `sum(increase(storm_account_codes_total{outcome="wrong"}[10m])) > ${WRONG_CODES_PER_TEN_MINUTES.toString()}`;
 
+const REFUSED_SECTION_EXPR = `sum by (section) (increase(storm_stats_ingest_refused_sections_total[15m])) > 0`;
+
 /** The services beside the game server: stats, account, forum and brain. */
 export function getStormCompanionRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
@@ -48,6 +50,21 @@ export function getStormCompanionRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
             description: escapePrometheusTemplate(
               "The {{ $labels.container }} container in {{ $labels.namespace }} was throttled in {{ $value | humanizePercentage }} of its CPU periods, so requests are slow and its liveness probe may fail next. Find the slow request or query before raising the CPU limit.",
+            ),
+          },
+        },
+        {
+          alert: "StormStatsSectionRefused",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            REFUSED_SECTION_EXPR,
+          ),
+          labels: { severity: "warning" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "Storm Stats is refusing {{ $labels.section }}",
+            ),
+            description: escapePrometheusTemplate(
+              'The game server sent an invalid {{ $labels.section }} section {{ $value | humanize }} times in 15 minutes. Storm Stats stored the rest, so the pages showing it are out of date until this is fixed. The storm-stats log line "storm-stats ingest section refused" names the field and the limit it broke.',
             ),
           },
         },

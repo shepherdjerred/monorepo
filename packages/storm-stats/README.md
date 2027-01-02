@@ -217,9 +217,15 @@ Both are stored one row per event (`world_changes`) or per event row (`protectio
 
 The game sends these only after `GET /api/v1/ingest/capabilities` answers `gameCounters: true`. Until then it keeps the counts in its own database, so either side can deploy first.
 
+## Refused Snapshot Sections
+
+Each snapshot section in a batch is checked on its own (`src/server/ingest/sections.ts`): `playerSnapshots` (one player at a time), `onlinePlayers`, `towns`, `health`, `economy`, and the domain sections such as `shopMarket` and `rwfMaps`. An invalid one is left out, what was stored for it stays, and the events and other sections are stored. If a snapshot's own fields are wrong, all of that snapshot is left out. A health sample needs the online count, so it is skipped when `onlinePlayers` is refused.
+
+Each refusal is logged as `storm-stats ingest section refused`, counted in `storm_stats_ingest_refused_sections_total{section}`, named in the reply's `refusedSections`, and raises `StormStatsSectionRefused`. The reply is still 200, because sending the same section again can't help. An invalid event or batch envelope still gets a 400.
+
 ## Economy Flows
 
-A server snapshot's `dailyFlows` are the crystals paid by and to the server on each of the last 30 UTC days. The game groups them by the 15 labels in `economyFlowReasons`, because ledger reasons carry ids and names and could pass the 500-row limit. A new label needs a higher `maxEconomyFlows`; a test in the plugin fails otherwise.
+A server snapshot's `dailyFlows` are the crystals paid by and to the server on each of the last 30 UTC days. The game groups them by the 15 labels in `economyFlowReasons`, because ledger reasons carry ids and names and could pass any limit. That is at most 450 rows, and `maxEconomyFlows` is 2,000; a test in the plugin fails if the labels outgrow it.
 
 A newer snapshot replaces its whole 30-day window in `economy_daily_flows`, including days that no longer have a payment. An older one that arrives late only fills days with no rows. Days from before the grouping keep their original reasons.
 

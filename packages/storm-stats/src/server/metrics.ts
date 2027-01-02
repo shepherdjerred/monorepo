@@ -11,6 +11,7 @@ import {
   createFlagMetricsRecorder,
 } from "@shepherdjerred/feature-flags/observability.ts";
 import { MAP_PICTURES_API_PATH } from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
+import { SNAPSHOT_SECTIONS } from "./ingest/sections.ts";
 import { nextReadRoute } from "./next/reads.ts";
 import {
   PROTECTION_DENIALS_API_PATH,
@@ -132,6 +133,17 @@ export function createStormStatsMetrics(options?: {
     registers: [register],
   });
 
+  const ingestRefusedSectionsTotal = new Counter({
+    name: "storm_stats_ingest_refused_sections_total",
+    help: "Invalid snapshot sections left out of stored ingest batches",
+    labelNames: ["section"] as const,
+    registers: [register],
+  });
+  // Start at 0, so the alert sees the first refusal as an increase.
+  for (const section of SNAPSHOT_SECTIONS) {
+    ingestRefusedSectionsTotal.inc({ section }, 0);
+  }
+
   const playersTotal = new Gauge({
     name: "storm_stats_players_total",
     help: "Total unique players in storm-stats audience counts (shared analytics exclusion applied)",
@@ -159,6 +171,7 @@ export function createStormStatsMetrics(options?: {
     httpRequestDurationSeconds,
     ingestBatchesTotal,
     ingestEventsTotal,
+    ingestRefusedSectionsTotal,
     playersTotal,
     onlinePlayersGauge,
     featureFlags,

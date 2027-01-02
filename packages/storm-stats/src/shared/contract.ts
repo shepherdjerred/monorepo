@@ -188,13 +188,6 @@ export const OnlinePlayerViewSchema = z.strictObject({
 });
 export type OnlinePlayerView = z.infer<typeof OnlinePlayerViewSchema>;
 
-export const IngestBatchAckSchema = z.strictObject({
-  acceptedEvents: NonNegIntSchema,
-  duplicateEvents: NonNegIntSchema,
-  updatedPlayers: NonNegIntSchema,
-});
-export type IngestBatchAck = z.infer<typeof IngestBatchAckSchema>;
-
 export const ViewerInfoSchema = z.strictObject({
   role: ViewerRoleSchema,
   serverName: z.string(),
