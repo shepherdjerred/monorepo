@@ -1,1 +1,133 @@
 /* The adventure pages only. Shared styles are in next/styles/. */
+:root {
+  --adventure-deadly: light-dark(#b3403a, #d0675e);
+}
+
+/* A part with nothing to show must not leave a gap. */
+.statsSideContent > .statsRegion:empty {
+  display: none;
+}
+
+.adventureTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    padding: 14px 16px;
+    /* Lines between tiles, whatever the number of columns. */
+    outline: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
+  }
+
+  li > div {
+    display: grid;
+    gap: 2px;
+    justify-items: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  li[data-open="true"] .stormSlot {
+    filter: grayscale(1);
+    opacity: 0.4;
+  }
+}
+
+.adventureColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+
+  > .stormPanel {
+    min-width: 0;
+    margin-block: 0;
+  }
+}
+
+.adventureUnlocks,
+.adventureRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding-block: 7px;
+  }
+
+  li + li {
+    border-block-start: 1px solid
+      color-mix(in srgb, currentcolor 15%, transparent);
+  }
+}
+
+.adventureRows b {
+  margin-inline-start: auto;
+}
+
+/* A fight is a sentence, which wraps on a narrow screen. */
+.adventureFight {
+  flex-wrap: wrap;
+}
+
+.adventureFightHow {
+  margin-inline-start: auto;
+}
+
+.adventureUnlockName {
+  display: grid;
+  min-width: 0;
+}
+
+.adventureUnlockWho {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+/* Names sit level with their row's numbers. */
+.statsSideContent .stormTable {
+  & :is(th, td) {
+    vertical-align: middle;
+  }
+
+  & :is(th, td) > .statsEntity {
+    display: flex;
+  }
+
+  & time {
+    white-space: nowrap;
+  }
+}
+
+@media (width <= 650px) {
+  .adventureUnlockWho {
+    display: grid;
+    gap: 0;
+    justify-items: end;
+  }
+
+  /* Player, quests and the sorted points; the player's page has the rest. */
+  .adventureQuests :is(th, td):nth-child(n + 4) {
+    display: none;
+  }
+
+  /* All four bosses fit, with their names on two lines. */
+  .adventureBosses .stormTable :is(th, td) {
+    padding-inline: 3px;
+    white-space: normal;
+    font-size: 0.85em;
+  }
+}

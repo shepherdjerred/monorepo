@@ -73,17 +73,30 @@ function towns(db: Database): ReadonlyMap<string, string> {
   );
 }
 
-/** A board's top places. Someone with nothing to count is not on it. */
+/**
+ * Everyone on a board, best first, before the data rules. Someone with nothing
+ * to count is not on it.
+ */
+export function rankedBoard(
+  db: Database,
+  now: Date,
+  id: BoardId,
+  skill: StormSkill,
+) {
+  const load = id === "skills" ? skillBoard(skill) : BOARDS[id];
+  return load(db, now)
+    .filter((entry) => entry.value > 0)
+    .toSorted(compareEntries);
+}
+
+/** A board's top places. */
 export function queryLeaderboard(
   db: Database,
   now: Date,
   id: BoardId,
   skill: StormSkill,
 ): Leaderboard {
-  const load = id === "skills" ? skillBoard(skill) : BOARDS[id];
-  const ranked = load(db, now)
-    .filter((entry) => entry.value > 0)
-    .toSorted(compareEntries);
+  const ranked = rankedBoard(db, now, id, skill);
   const skinHashOf = loadSkinHashLookup(db);
   const townOf = WITH_TOWNS.has(id) ? towns(db) : new Map<string, string>();
   return {

@@ -78,7 +78,7 @@ describe("pages", () => {
     async (mode, size) => {
       await page.viewport(...size);
       await openSite("/adventure#shards", { mode, answers: { ...STAFF } });
-      await expect.element(heading("Adventure")).toBeVisible();
+      await expect.element(heading("Storm Shards")).toBeVisible();
       await expectAccessible();
       expect(document.documentElement.scrollWidth).toBe(size[0]);
     },
@@ -143,7 +143,7 @@ describe("navigation", () => {
     async (size, height) => {
       await page.viewport(...size);
       await openSite("/adventure#shards");
-      await expect.element(heading("Adventure")).toBeVisible();
+      await expect.element(heading("Storm Shards")).toBeVisible();
       const look = (selector: string) => {
         const row = requireElement(`.statsSideNav a${selector}`);
         const { backgroundColor, fontWeight } = getComputedStyle(row);

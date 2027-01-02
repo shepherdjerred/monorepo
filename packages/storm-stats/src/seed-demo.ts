@@ -33,17 +33,18 @@ import {
 import type { StormStatsStore } from "./server/store.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "./server/time.ts";
 
+// Bukkit's names, as the plugin sends them.
 const MOBS = [
-  "Zombie",
-  "Skeleton",
-  "Creeper",
-  "Wither Skeleton",
-  "Blaze",
-  "Breeze",
-  "Bogged",
-  "Warden",
-  "Enderman",
-  "Piglin Brute",
+  "ZOMBIE",
+  "SKELETON",
+  "CREEPER",
+  "WITHER_SKELETON",
+  "BLAZE",
+  "BREEZE",
+  "BOGGED",
+  "WARDEN",
+  "ENDERMAN",
+  "PIGLIN_BRUTE",
 ] as const;
 
 function shouldPlayOnDay(
@@ -114,7 +115,7 @@ function generateSliceMobCombat(
   const out: IngestEvent[] = [];
   const playerUuid = playerUuidFor(player.index);
   if (ctx.rand() < 0.48) {
-    const mob = MOBS[Math.floor(ctx.rand() * MOBS.length)] ?? "Zombie";
+    const mob = MOBS[Math.floor(ctx.rand() * MOBS.length)] ?? "ZOMBIE";
     out.push({
       type: "combat_event",
       eventId: ctx.nextEventId(),
@@ -134,7 +135,7 @@ function generateSliceMobCombat(
     });
   }
   if (ctx.rand() < 0.08) {
-    const mob = MOBS[Math.floor(ctx.rand() * MOBS.length)] ?? "Creeper";
+    const mob = MOBS[Math.floor(ctx.rand() * MOBS.length)] ?? "CREEPER";
     const isEnv = ctx.rand() >= 0.7;
     out.push({
       type: "combat_event",
@@ -149,7 +150,7 @@ function generateSliceMobCombat(
       victimUuid: playerUuid,
       victimName: player.name,
       mobType: mob,
-      weapon: mob === "Warden" ? "Sonic Boom" : "Melee",
+      weapon: mob === "WARDEN" ? "SONIC_BOOM" : "ENTITY_ATTACK",
       world: timing.world,
       mobLevel: isEnv
         ? null
