@@ -11,6 +11,7 @@ import {
   loadUpdatesCatalog,
   parseUpdatesJson,
   releasesSinceDate,
+  type UpdatesCatalog,
 } from "./schema.ts";
 
 const okFetch: FetchLike = async (url) => ({
@@ -29,17 +30,25 @@ const badMediaFetch: FetchLike = async () => ({
   }),
 });
 
+/** The shipped catalog as it was when the release of 29 December was the latest. */
+async function catalogOfDecember29(): Promise<UpdatesCatalog> {
+  const catalog = await loadUpdatesCatalog();
+  const index = catalog.releases.findIndex(
+    (release) => release.meta.id === "2026-12-29",
+  );
+  return { ...catalog, releases: catalog.releases.slice(index) };
+}
+
 describe("the-storm changelogs", () => {
   it("loads and validates the shipped updates.yml against all offline gates", async () => {
     const catalog = await loadUpdatesCatalog();
     expect(catalog.releases.length).toBeGreaterThanOrEqual(3);
-    expect(catalog.releases[0]?.meta.id).toBe("2026-12-29");
     const issues = await checkCatalog(catalog, { checkUrls: false });
     expect(issues).toEqual([]);
   });
 
   it("rejects releases missing media without an explicit mediaWaiver", async () => {
-    const catalog = await loadUpdatesCatalog();
+    const catalog = await catalogOfDecember29();
     const broken = structuredClone(catalog);
     const first = broken.releases[0];
     expect(first).toBeDefined();
@@ -52,7 +61,7 @@ describe("the-storm changelogs", () => {
   });
 
   it("renders Discord, Forum BBCode with media embeds, and Reddit snippets", async () => {
-    const catalog = await loadUpdatesCatalog();
+    const catalog = await catalogOfDecember29();
     const latest = catalog.releases[0];
     expect(latest).toBeDefined();
     if (latest === undefined) return;
@@ -76,7 +85,7 @@ describe("the-storm changelogs", () => {
   });
 
   it("enforces freshness window for Reddit repost updates", async () => {
-    const catalog = await loadUpdatesCatalog();
+    const catalog = await catalogOfDecember29();
     expect(latestFreshReleaseForReddit(catalog, "2026-12-30")?.meta.id).toBe(
       "2026-12-29",
     );
@@ -90,7 +99,7 @@ describe("the-storm changelogs", () => {
   });
 
   it("verifies media HTTP 200 and Content-Type when checkUrls is enabled", async () => {
-    const catalog = await loadUpdatesCatalog();
+    const catalog = await catalogOfDecember29();
     const latest = catalog.releases[0];
     expect(latest).toBeDefined();
     if (latest === undefined) return;

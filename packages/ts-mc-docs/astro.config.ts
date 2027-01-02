@@ -185,6 +185,7 @@ export default defineConfig({
             { label: "The shared world", link: "/survival/shared-world/" },
             { label: "Spawn", link: "/survival/spawn/" },
             { label: "Worlds", link: "/survival/worlds/" },
+            { label: "Skylands", link: "/survival/skylands/" },
             { label: "Travel", link: "/survival/travel/" },
             { label: "PvP and safety", link: "/survival/pvp/" },
             { label: "Graves", link: "/survival/graves/" },
@@ -199,6 +200,10 @@ export default defineConfig({
                 nav("PvP and combat tags", "/survival/advanced/combat/"),
                 nav("Recover a grave", "/survival/advanced/grave-recovery/"),
                 nav("Levelled monsters", "/survival/advanced/monsters/"),
+                nav(
+                  "Skylands travel items",
+                  "/survival/advanced/skylands-items/",
+                ),
                 nav("Travel commands in detail", "/survival/advanced/travel/"),
                 nav(
                   "Beginner's luck rules",
@@ -288,15 +293,9 @@ export default defineConfig({
               label: "Progression reference",
               collapsed: true,
               items: [
-                {
-                  label: "Spell catalogue",
-                  link: "/progression/spell-catalogue/",
-                },
+                nav("Spell catalogue", "/progression/spell-catalogue/"),
                 { label: "Repair equipment", link: "/progression/repair/" },
-                {
-                  label: "Special pistons",
-                  link: "/progression/special-pistons/",
-                },
+                nav("Special pistons", "/progression/special-pistons/"),
                 {
                   label: "Switches and cooking pots",
                   link: "/progression/switches-and-cooking/",
@@ -305,14 +304,8 @@ export default defineConfig({
                   label: "Elevators and moving structures",
                   link: "/progression/moving-structures/",
                 },
-                {
-                  label: "Build Stargates",
-                  link: "/progression/build-stargates/",
-                },
-                {
-                  label: "Stargate networks",
-                  link: "/progression/stargate-networks/",
-                },
+                nav("Build Stargates", "/progression/build-stargates/"),
+                nav("Stargate networks", "/progression/stargate-networks/"),
                 {
                   label: "Finding Storm Shards",
                   link: "/progression/finding-shards/",
@@ -332,6 +325,7 @@ export default defineConfig({
           collapsed: true,
           items: [
             { label: "Quests and NPCs", link: "/adventures/quests-and-npcs/" },
+            nav("Skylands landmarks", "/adventures/skylands-landmarks/"),
             { label: "Advancements", link: "/adventures/advancements/" },
             { label: "Event calendar", link: "/calendar/" },
             { label: "Seasonal events", link: "/adventures/seasonal-events/" },

@@ -8,8 +8,7 @@
     "description": "Reach 10 different places in Skylands.",
     "frame": "task",
     "show_toast": true,
-    "announce_to_chat": true,
-    "hidden": true
+    "announce_to_chat": true
   },
   "criteria": {
     "done": {

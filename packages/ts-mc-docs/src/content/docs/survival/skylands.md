@@ -1,7 +1,6 @@
 ---
 title: Skylands
 description: Earn your way into the floating islands, cross the sky, and find your way around.
-draft: true
 ---
 
 Skylands is where The Storm goes after the End: islands over an open void, strong monsters, and the best place on the server to look for [Storm Shards](/progression/shards/) and spellbooks.

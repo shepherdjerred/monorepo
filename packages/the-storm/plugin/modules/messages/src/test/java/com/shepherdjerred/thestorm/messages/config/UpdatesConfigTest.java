@@ -24,9 +24,19 @@ final class UpdatesConfigTest {
     return ((Result.Ok<UpdatesConfig, List<Problem>>) parsed).value();
   }
 
+  /** The shipped releases as they were when the one of 29 December was the latest. */
+  private static UpdatesConfig asOfDecember29() throws IOException {
+    var shipped = parseShipped();
+    var releases =
+        shipped.releases().stream()
+            .dropWhile(release -> !release.meta().id().equals("2026-12-29"))
+            .toList();
+    return new UpdatesConfig(shipped.schemaVersion(), shipped.defaults(), releases);
+  }
+
   @Test
   void parsesShippedUpdatesYamlAndComputesFreshnessWindows() throws IOException {
-    var feed = parseShipped().toFeed();
+    var feed = asOfDecember29().toFeed();
 
     assertThat(feed.latest()).isPresent();
     assertThat(feed.latest().orElseThrow().id()).isEqualTo("2026-12-29");
@@ -53,7 +63,7 @@ final class UpdatesConfigTest {
 
   @Test
   void producesStableDeterministicLetterIdPerRelease() throws IOException {
-    var feed = parseShipped().toFeed();
+    var feed = asOfDecember29().toFeed();
     var first = feed.latestFreshMail(LocalDate.of(2026, 12, 30)).orElseThrow();
     var second = feed.latestFreshMail(LocalDate.of(2026, 12, 31)).orElseThrow();
     assertThat(first.letterId()).isEqualTo(second.letterId());

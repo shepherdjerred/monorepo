@@ -9,10 +9,11 @@ Spells can help with travel, gathering and combat. Each Spellcaster level grants
 
 Hold right-click with a spellbook to learn its spell permanently. A book for a spell you already know is kept, so you can give it to another player. Look for them in these rewards:
 
-- Hostile monsters occasionally drop a random spellbook when killed by a player.
+- Monsters and vaults in [Skylands](/survival/skylands/) are the best source of spellbooks of every tier. Stronger monsters carry higher tiers.
+- Hostile monsters in other worlds rarely drop a random spellbook when killed by a player.
 - Walter's library quests reward Whirlpool for **Researching Infinite Water** and Blink for **Unshelved**.
 - Skill gifts include a random spellbook at each skill's level 250 and at power level 1,000. Lower tiers are more common.
-- Excavation and Fishing treasure can rarely yield a spellbook at skill level 500 and above. Lower tiers are more common.
+- Excavation and Fishing treasure can very rarely yield a spellbook at skill level 500 and above. Lower tiers are more common.
 - Seasonal events reward exclusive spellbooks: **Fear** after finding six lost jack-o'-lanterns during Stormnight, **Frostbolt** after finding ten winter presents during Winter Vigil, **Snowglobe** from the Winter Vigil Market (`/shop winter-vigil`), and **Hearthglow** from the Winter Vigil quest line.
 
 The Spellcaster track grants these spells directly:

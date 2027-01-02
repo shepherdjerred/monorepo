@@ -85,6 +85,7 @@ announcements:
       - "Lost in the rain? <#4DCCC4>/spawn</#4DCCC4> brings you back to the windmill to start fresh."
       - "The Travel Compass works on Java and Bedrock: use it, pick a biome, and it takes you there. A trip that finds no safe spot is free. Put it away? <#4DCCC4>/travelcompass</#4DCCC4> brings it back."
       - "Every survival world is permanent. Visit other maps with <#4DCCC4>/worlds</#4DCCC4>, or jump into the wild with <#4DCCC4>/rtp</#4DCCC4>."
+      - "Help defeat a Wither and an Ender Dragon, then choose Skylands at the World Gate or in <#4DCCC4>/worlds</#4DCCC4>. Take the Skywright's free Wind Charm with you."
       - "The World Gate is east of Welcome Plaza. Use the sign to choose a world, press the button, and walk through."
       - "Save up to three named spots with <#4DCCC4>/sethome</#4DCCC4> (like <#4DCCC4>/sethome base</#4DCCC4>), return with <#4DCCC4>/home</#4DCCC4> or <#4DCCC4>/back</#4DCCC4>, and check prices and cooldowns with <#4DCCC4>/tpinfo</#4DCCC4>."
       - "Meet up with a friend using <#4DCCC4>/tpa</#4DCCC4> or <#4DCCC4>/tpahere</#4DCCC4>, check your coordinates with <#4DCCC4>/coords</#4DCCC4>, or check latency with <#4DCCC4>/ping</#4DCCC4>."
@@ -124,7 +125,7 @@ announcements:
       - "Spend crystals on permanent unlocks with <#4DCCC4>/perks</#4DCCC4> — Shopkeeper, Mechanic, Spellcaster, and Governor. Pick your first track carefully; it sets your cap."
       - "Unlock magic through the Spellcaster track: check <#4DCCC4>/spells</#4DCCC4>, bind a focus, and carry reagents to cast travel, gathering, and combat spells."
       - "The Mechanic track unlocks cooking pots, hidden switches, elevators, moving bridges, and custom <#4DCCC4>/stargate</#4DCCC4> teleport networks."
-      - "Storm Shards drop from mobs and natural ores — bosses and rarer ores drop more. Run <#4DCCC4>/shards</#4DCCC4> to learn how they work."
+      - "Storm Shards drop from mobs and natural ores, most of all in Skylands. Run <#4DCCC4>/shards</#4DCCC4> to learn how they work."
       - "Upgrade gear up to Storm V by holding it and right-clicking the emerald block inside the spawn windmill while it's raining."
 
       # Quests, world life & seasonal events

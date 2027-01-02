@@ -29,9 +29,7 @@ Round border, radius 12,000 blocks: the edge of the restored map.
 
 ## Skylands
 
-Skylands is closed while it is being rebuilt. The World Gate and `/worlds` still list it, and it will open again soon.
-
-![A grassy Skylands island beside smaller islands floating over the void.](/media/skylands/original.webp)
+Floating islands over an open void, with the strongest monsters and the best finds on the server. You need to help defeat a Wither and an Ender Dragon first. Then the World Gate or `/worlds` takes you to the village at its heart. See [Skylands](/survival/skylands/) for how to get in and what to do there.
 
 Round border, radius 3,000 blocks.
 
