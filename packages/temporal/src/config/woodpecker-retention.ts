@@ -6,7 +6,9 @@ import {
 } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { z } from "zod/v4";
 
-export async function woodpeckerRetentionConfig() {
+export async function woodpeckerRetentionConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const availability = { value: true };
   const resolver = defineConfig({
     definition: {
@@ -24,7 +26,7 @@ export async function woodpeckerRetentionConfig() {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "woodpecker-log-retention-prod",
         attributes: { environment: "prod" },
         kinds: {

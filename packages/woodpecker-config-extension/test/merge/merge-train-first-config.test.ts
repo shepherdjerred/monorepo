@@ -1,12 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
 import type { FlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
-
-const readFlag = vi.hoisted(() => vi.fn<FlagConfigSource["get"]>());
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: () => ({ name: "flag" as const, get: readFlag }),
-}));
-
 import {
   mergeTrainBrowserGateConfig,
   mergeTrainBrowserGateEnabled,
@@ -15,6 +8,9 @@ import {
   mergeTrainImageSmokeConfig,
   mergeTrainImageSmokeEnabled,
 } from "#src/performance-config.ts";
+
+const readFlag = vi.fn<FlagConfigSource["get"]>();
+const createSource = () => ({ name: "flag" as const, get: readFlag });
 
 describe("merge-train kill-switch flag fail-safe behavior", () => {
   test.each([
@@ -42,17 +38,17 @@ describe("merge-train kill-switch flag fail-safe behavior", () => {
         [undefined, { value: false }],
       ] as const) {
         readFlag.mockResolvedValue(mockResult);
-        expect(await readConfig()).toMatchObject(expected);
-        expect(await readEnabled()).toBe(expected.value);
+        expect(await readConfig(createSource)).toMatchObject(expected);
+        expect(await readEnabled(createSource)).toBe(expected.value);
       }
 
       readFlag.mockRejectedValue(new Error("Flags 503"));
-      expect(await readConfig()).toMatchObject({ value: false });
-      expect(await readEnabled()).toBe(false);
+      expect(await readConfig(createSource)).toMatchObject({ value: false });
+      expect(await readEnabled(createSource)).toBe(false);
 
       readFlag.mockResolvedValue({ value: "invalid" });
-      await expect(readConfig()).rejects.toThrow();
-      expect(await readEnabled()).toBe(false);
+      await expect(readConfig(createSource)).rejects.toThrow();
+      expect(await readEnabled(createSource)).toBe(false);
     },
   );
 });

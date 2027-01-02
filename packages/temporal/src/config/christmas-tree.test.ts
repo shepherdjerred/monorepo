@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-
-const flag = vi.hoisted(() => vi.fn());
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: () => ({ name: "flag", get: flag }),
-}));
-
+import type { FlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { christmasTreeConfig } from "./christmas-tree.ts";
+
+const flag = vi.fn<FlagConfigSource["get"]>();
+const createSource = () => ({ name: "flag" as const, get: flag });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -14,7 +12,7 @@ beforeEach(() => {
 
 describe("Christmas tree configuration", () => {
   test("defaults on when flag is absent and reports default provenance", async () => {
-    expect(await christmasTreeConfig()).toEqual({
+    expect(await christmasTreeConfig(createSource)).toEqual({
       enabled: true,
       source: "default",
       sourceAvailable: true,
@@ -23,7 +21,7 @@ describe("Christmas tree configuration", () => {
 
   test("honors explicit false from Flags", async () => {
     flag.mockResolvedValue({ value: false });
-    expect(await christmasTreeConfig()).toEqual({
+    expect(await christmasTreeConfig(createSource)).toEqual({
       enabled: false,
       source: "flag",
       sourceAvailable: true,
@@ -32,7 +30,7 @@ describe("Christmas tree configuration", () => {
 
   test("honors explicit true from Flags", async () => {
     flag.mockResolvedValue({ value: true });
-    expect(await christmasTreeConfig()).toEqual({
+    expect(await christmasTreeConfig(createSource)).toEqual({
       enabled: true,
       source: "flag",
       sourceAvailable: true,
@@ -41,7 +39,7 @@ describe("Christmas tree configuration", () => {
 
   test("rejects invalid present flag values", async () => {
     flag.mockResolvedValue({ value: "not-a-boolean" });
-    await expect(christmasTreeConfig()).rejects.toThrow();
+    await expect(christmasTreeConfig(createSource)).rejects.toThrow();
   });
 
   test("falls back to default and marks source unavailable on source failure", async () => {
@@ -50,7 +48,7 @@ describe("Christmas tree configuration", () => {
     });
     try {
       flag.mockRejectedValue(new Error("flags outage"));
-      expect(await christmasTreeConfig()).toEqual({
+      expect(await christmasTreeConfig(createSource)).toEqual({
         enabled: true,
         source: "default",
         sourceAvailable: false,

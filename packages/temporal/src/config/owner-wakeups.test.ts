@@ -1,23 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 import {
   temporalOwnerWakeupConfig,
   temporalOwnerWakeupEnabled,
 } from "./owner-wakeups.ts";
 
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
-
-const flagSource = useMockedFlagSource("prod");
+const flagSource = useFakeFlagSource("prod");
 
 describe("temporal owner wakeup flag configuration", () => {
   it("defaults enabled from managed prod inventory on absence", async () => {
-    expect(await temporalOwnerWakeupConfig()).toMatchObject({
+    expect(await temporalOwnerWakeupConfig(flagSource.create)).toMatchObject({
       value: true,
       source: "default",
     });
-    expect(await temporalOwnerWakeupEnabled()).toBe(true);
+    expect(await temporalOwnerWakeupEnabled(flagSource.create)).toBe(true);
     expect(flagSource.create).toHaveBeenCalledWith({
       targetingKey: "temporal-owner-wakeups",
       attributes: { stage: "prod" },
@@ -29,11 +25,11 @@ describe("temporal owner wakeup flag configuration", () => {
     "resolves explicit %s from Flags without falling through",
     async (value) => {
       flagSource.get.mockResolvedValue({ value });
-      expect(await temporalOwnerWakeupConfig()).toMatchObject({
+      expect(await temporalOwnerWakeupConfig(flagSource.create)).toMatchObject({
         value,
         source: "flag",
       });
-      expect(await temporalOwnerWakeupEnabled()).toBe(value);
+      expect(await temporalOwnerWakeupEnabled(flagSource.create)).toBe(value);
     },
   );
 
@@ -41,7 +37,9 @@ describe("temporal owner wakeup flag configuration", () => {
     "rejects invalid present flag value %s",
     async (value) => {
       flagSource.get.mockResolvedValue({ value });
-      await expect(temporalOwnerWakeupConfig()).rejects.toThrow();
+      await expect(
+        temporalOwnerWakeupConfig(flagSource.create),
+      ).rejects.toThrow();
     },
   );
 
@@ -51,7 +49,7 @@ describe("temporal owner wakeup flag configuration", () => {
     });
     flagSource.get.mockRejectedValue(new Error("provider unavailable"));
     try {
-      expect(await temporalOwnerWakeupConfig()).toMatchObject({
+      expect(await temporalOwnerWakeupConfig(flagSource.create)).toMatchObject({
         value: true,
         source: "default",
       });

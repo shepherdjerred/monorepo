@@ -1,14 +1,31 @@
 import { JSDOM } from "jsdom";
-import { expect, test, vi } from "vitest";
+import { isValidElement } from "react";
+import { expect, test } from "vitest";
 import { customProperty } from "./custom-property.tsx";
 
-vi.mock("./simple-blog.tsx", () => ({
-  simpleBlog: ({ description }: { description?: string }) => description,
-}));
+function extractDescription(node: unknown): string | undefined {
+  if (typeof node === "string") {
+    return node;
+  }
+  if (Array.isArray(node)) {
+    let last: string | undefined;
+    for (const child of node) {
+      const text = extractDescription(child);
+      if (text !== undefined) {
+        last = text;
+      }
+    }
+    return last;
+  }
+  if (isValidElement<{ children?: unknown }>(node)) {
+    return extractDescription(node.props.children);
+  }
+  return undefined;
+}
 
 function descriptionFor(body: string): unknown {
   const { document } = new JSDOM(`<body>${body}</body>`).window;
-  return customProperty({
+  const rendered = customProperty({
     pathname: "/",
     dir: new URL("file:///dist/"),
     document,
@@ -17,6 +34,7 @@ function descriptionFor(body: string): unknown {
     type: "website",
     image: "https://example.com/og.png",
   });
+  return extractDescription(rendered);
 }
 
 test.each([

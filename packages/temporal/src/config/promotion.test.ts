@@ -1,16 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
+import { describe, expect, it } from "vitest";
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 import { promotionConfig } from "./promotion.ts";
 
-const source = useMockedFlagSource();
+const source = useFakeFlagSource();
 
 describe("promotion configuration", () => {
   it("defaults publishing off with an empty target allowlist", async () => {
-    expect(await promotionConfig()).toMatchObject({
+    expect(await promotionConfig(source.create)).toMatchObject({
       enabled: false,
       enabledTargets: [],
       monthlySolverUsd: 10,
@@ -34,7 +30,7 @@ describe("promotion configuration", () => {
               }),
       }),
     );
-    expect(await promotionConfig()).toMatchObject({
+    expect(await promotionConfig(source.create)).toMatchObject({
       enabled: false,
       monthlySolverUsd: 0,
       dailySpendUsd: 0,
@@ -49,12 +45,12 @@ describe("promotion configuration", () => {
           names.flag === "the-storm-promotion-enabled" ? undefined : { value },
         ),
       );
-      await expect(promotionConfig()).rejects.toThrow();
+      await expect(promotionConfig(source.create)).rejects.toThrow();
     },
   );
   it("disables publishing on provider errors", async () => {
     source.get.mockRejectedValue(new Error("provider unavailable"));
-    expect(await promotionConfig()).toMatchObject({
+    expect(await promotionConfig(source.create)).toMatchObject({
       enabled: false,
       available: false,
     });
@@ -68,6 +64,8 @@ describe("promotion configuration", () => {
           : undefined,
       );
     });
-    expect(await promotionConfig()).toMatchObject({ enabled: false });
+    expect(await promotionConfig(source.create)).toMatchObject({
+      enabled: false,
+    });
   });
 });

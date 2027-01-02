@@ -26,7 +26,9 @@ export function parseBucketAllowlist(raw: string): readonly string[] | "*" {
  * `report`, and an unavailable or failing Flags source resolves to `report`
  * rather than to whatever stale value a cache still holds.
  */
-export async function seaweedfsLifecycleEnforcerConfig(): Promise<SeaweedfsLifecyclePolicy> {
+export async function seaweedfsLifecycleEnforcerConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<SeaweedfsLifecyclePolicy> {
   const availability = { value: true };
   const resolver = defineConfig({
     definition: {
@@ -50,7 +52,7 @@ export async function seaweedfsLifecycleEnforcerConfig(): Promise<SeaweedfsLifec
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "seaweedfs-lifecycle-enforcer-prod",
         attributes: { environment: "prod" },
         kinds: {

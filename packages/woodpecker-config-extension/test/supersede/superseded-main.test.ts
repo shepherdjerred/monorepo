@@ -1,33 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { FlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
+import type {
+  FlagConfigSource,
+  FlagSourceOptions,
+} from "@shepherdjerred/feature-flags/config-source.ts";
 import type { FetchLike } from "#src/http.ts";
-
-const { flagGetter, flagFactory } = vi.hoisted(() => {
-  const getter = vi.fn<FlagConfigSource["get"]>();
-  return {
-    flagGetter: getter,
-    flagFactory: vi.fn(
-      (options?: { onUnavailable?: (flag: string) => void }) => ({
-        name: "flag" as const,
-        get: async (
-          names: { key: string; flag: string },
-          context?: { targetingKey?: string },
-        ) => {
-          const result = await getter(names, context);
-          if (result === undefined) {
-            options?.onUnavailable?.(names.flag);
-          }
-          return result;
-        },
-      }),
-    ),
-  };
-});
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: flagFactory,
-}));
-
 import {
   supersedeMainConfig,
   supersedeMainEnabled,
@@ -43,6 +19,21 @@ import {
   publicationWorkflowKeys,
 } from "#src/supersede/publication.ts";
 import { isMainPushSuperseded } from "#src/supersede/clients.ts";
+
+const flagGetter = vi.fn<FlagConfigSource["get"]>();
+const flagFactory = vi.fn((options: FlagSourceOptions) => ({
+  name: "flag" as const,
+  get: async (
+    names: { key: string; flag: string },
+    context?: { targetingKey?: string },
+  ) => {
+    const result = await flagGetter(names, context);
+    if (result === undefined) {
+      options.onUnavailable?.(names.flag);
+    }
+    return result;
+  },
+}));
 
 function sha(num: number): string {
   return num.toString(16).padStart(40, "0");
@@ -665,33 +656,37 @@ describe("rapid merge-train burst supersession", () => {
 describe("supersedeMainConfig fail-safe behavior", () => {
   test("flag false and unavailable flag snapshots fail safe without canceling", async () => {
     flagGetter.mockResolvedValue({ value: true });
-    expect(await supersedeMainConfig()).toMatchObject({
+    expect(await supersedeMainConfig(flagFactory)).toMatchObject({
       value: true,
       source: "flag",
     });
-    expect(await supersedeMainEnabled()).toBe(true);
+    expect(await supersedeMainEnabled(flagFactory)).toBe(true);
 
     flagGetter.mockResolvedValue({ value: false });
-    expect(await supersedeMainConfig()).toMatchObject({
+    expect(await supersedeMainConfig(flagFactory)).toMatchObject({
       value: false,
       source: "flag",
     });
-    expect(await supersedeMainEnabled()).toBe(false);
+    expect(await supersedeMainEnabled(flagFactory)).toBe(false);
 
     // Stale/absent snapshot triggers onUnavailable -> fail safe to false.
     flagGetter.mockResolvedValue(undefined);
-    expect(await supersedeMainConfig()).toMatchObject({ value: false });
-    expect(await supersedeMainEnabled()).toBe(false);
+    expect(await supersedeMainConfig(flagFactory)).toMatchObject({
+      value: false,
+    });
+    expect(await supersedeMainEnabled(flagFactory)).toBe(false);
 
     // Flag transport error triggers onSourceError -> fail safe to false.
     flagGetter.mockRejectedValue(new Error("Flags 503"));
-    expect(await supersedeMainConfig()).toMatchObject({ value: false });
-    expect(await supersedeMainEnabled()).toBe(false);
+    expect(await supersedeMainConfig(flagFactory)).toMatchObject({
+      value: false,
+    });
+    expect(await supersedeMainEnabled(flagFactory)).toBe(false);
 
     // Invalid non-boolean flag value is caught by supersedeMainEnabled -> false.
     flagGetter.mockResolvedValue({ value: "not-a-boolean" });
-    await expect(supersedeMainConfig()).rejects.toThrow();
-    expect(await supersedeMainEnabled()).toBe(false);
+    await expect(supersedeMainConfig(flagFactory)).rejects.toThrow();
+    expect(await supersedeMainEnabled(flagFactory)).toBe(false);
 
     const cancelSpy = vi.fn(() => Promise.resolve());
     await cleanupSupersededMain({

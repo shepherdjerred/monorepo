@@ -3,23 +3,16 @@ import type {
   FlagSourceOptions,
 } from "@shepherdjerred/feature-flags/config-source.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-
-const flagMocks = vi.hoisted(() => {
-  const getFlagValue = vi.fn<FlagConfigSource["get"]>();
-  const buildFlagSource = vi.fn<
-    (options: FlagSourceOptions) => FlagConfigSource
-  >(() => ({ name: "flag", get: getFlagValue }));
-  return { getFlagValue, buildFlagSource };
-});
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: flagMocks.buildFlagSource,
-}));
-
 import {
   isReportRemediationEnabled,
   reportRemediationConfig,
 } from "./report-remediation.ts";
+
+const getFlagValue = vi.fn<FlagConfigSource["get"]>();
+const buildFlagSource = vi.fn<(options: FlagSourceOptions) => FlagConfigSource>(
+  () => ({ name: "flag", get: getFlagValue }),
+);
+const flagMocks = { getFlagValue, buildFlagSource };
 
 describe("reportRemediationConfig", () => {
   beforeEach(() => {
@@ -28,7 +21,9 @@ describe("reportRemediationConfig", () => {
   });
 
   test("defaults auto-remediation on when flag is absent and targets temporal-remediation-<stage>", async () => {
-    expect(await reportRemediationConfig("prod")).toMatchObject({
+    expect(
+      await reportRemediationConfig("prod", flagMocks.buildFlagSource),
+    ).toMatchObject({
       value: true,
       source: "default",
     });
@@ -44,11 +39,15 @@ describe("reportRemediationConfig", () => {
     "resolves explicit %s without falling through to default",
     async (value) => {
       flagMocks.getFlagValue.mockResolvedValue({ value });
-      expect(await reportRemediationConfig("beta")).toMatchObject({
+      expect(
+        await reportRemediationConfig("beta", flagMocks.buildFlagSource),
+      ).toMatchObject({
         value,
         source: "flag",
       });
-      expect(await isReportRemediationEnabled("beta")).toBe(value);
+      expect(
+        await isReportRemediationEnabled("beta", flagMocks.buildFlagSource),
+      ).toBe(value);
     },
   );
 
@@ -56,7 +55,9 @@ describe("reportRemediationConfig", () => {
     "rejects invalid present flag value %s",
     async (value) => {
       flagMocks.getFlagValue.mockResolvedValue({ value });
-      await expect(reportRemediationConfig("prod")).rejects.toThrow();
+      await expect(
+        reportRemediationConfig("prod", flagMocks.buildFlagSource),
+      ).rejects.toThrow();
     },
   );
 
@@ -64,7 +65,9 @@ describe("reportRemediationConfig", () => {
     flagMocks.getFlagValue.mockRejectedValue(
       new Error("flags snapshot unavailable"),
     );
-    expect(await reportRemediationConfig("prod")).toMatchObject({
+    expect(
+      await reportRemediationConfig("prod", flagMocks.buildFlagSource),
+    ).toMatchObject({
       value: true,
       source: "default",
     });

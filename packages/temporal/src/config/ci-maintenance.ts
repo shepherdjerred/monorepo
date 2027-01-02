@@ -9,24 +9,37 @@ import { z } from "zod";
  */
 export type MaintenanceFlagState = "on" | "off" | "unknown";
 
-export async function ciMaintenanceEnabled() {
-  return maintenanceFlag("ci-maintenance-dispatch-enabled");
+export async function ciMaintenanceEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
+  return maintenanceFlag("ci-maintenance-dispatch-enabled", createSource);
 }
 
-export async function ciMaintenanceDispatchState() {
-  return maintenanceFlagState("ci-maintenance-dispatch-enabled");
+export async function ciMaintenanceDispatchState(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
+  return maintenanceFlagState("ci-maintenance-dispatch-enabled", createSource);
 }
 
-export async function ciWorkspaceSeedRefreshEnabled() {
-  return maintenanceFlag("ci-workspace-seed-refresh-enabled");
+export async function ciWorkspaceSeedRefreshEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
+  return maintenanceFlag("ci-workspace-seed-refresh-enabled", createSource);
 }
 
-export async function ciWorkspaceGoldenRefreshEnabled() {
-  return maintenanceFlag("ci-workspace-golden-refresh-enabled");
+export async function ciWorkspaceGoldenRefreshEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
+  return maintenanceFlag("ci-workspace-golden-refresh-enabled", createSource);
 }
 
-export async function ciWorkspaceGoldenRefreshState() {
-  return maintenanceFlagState("ci-workspace-golden-refresh-enabled");
+export async function ciWorkspaceGoldenRefreshState(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
+  return maintenanceFlagState(
+    "ci-workspace-golden-refresh-enabled",
+    createSource,
+  );
 }
 
 /**
@@ -34,17 +47,23 @@ export async function ciWorkspaceGoldenRefreshState() {
  * The production inventory keeps this switch on while Woodpecker's separate
  * routing switch is on.
  */
-export async function ciWorkspaceGoldenRamEnabled() {
-  return maintenanceFlag("ci-workspace-golden-ram-enabled");
+export async function ciWorkspaceGoldenRamEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
+  return maintenanceFlag("ci-workspace-golden-ram-enabled", createSource);
 }
 
 /** Dispatch fails closed: an unavailable Flags source disables maintenance. */
-async function maintenanceFlag(flag: string) {
-  return (await maintenanceFlagState(flag)) === "on";
+async function maintenanceFlag(
+  flag: string,
+  createSource: typeof createFlagConfigSource,
+) {
+  return (await maintenanceFlagState(flag, createSource)) === "on";
 }
 
 async function maintenanceFlagState(
   flag: string,
+  createSource: typeof createFlagConfigSource,
 ): Promise<MaintenanceFlagState> {
   const source = { failed: false };
   const resolver = defineConfig({
@@ -57,7 +76,7 @@ async function maintenanceFlagState(
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "ci-maintenance-prod",
         attributes: { environment: "prod", stage: "prod" },
         kinds: { enabled: "boolean" },

@@ -8,7 +8,9 @@ import { z } from "zod";
  * the same change, and dispatching before both run would only record
  * failures.
  */
-export async function ciExtendedVerifyEnabled() {
+export async function ciExtendedVerifyEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -19,7 +21,7 @@ export async function ciExtendedVerifyEnabled() {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "ci-extended-verify-prod",
         attributes: { environment: "prod", stage: "prod" },
         kinds: { enabled: "boolean" },

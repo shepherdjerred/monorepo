@@ -1,3 +1,4 @@
+import type { run } from "../lib/run.ts";
 import { readFirstLine, trackedExistingFiles } from "../lib/tracked-files.ts";
 import { fileTypeOfShebang, needsShebang } from "./quality-ratchet-files.ts";
 
@@ -17,8 +18,10 @@ export function isPythonScript(
 }
 
 /** Every tracked extensionless Python script, sorted. */
-export async function trackedPythonScripts(): Promise<string[]> {
-  const tracked = await trackedExistingFiles();
+export async function trackedPythonScripts(deps?: {
+  readonly run?: typeof run;
+}): Promise<string[]> {
+  const tracked = await trackedExistingFiles([], deps?.run);
   const candidates = tracked.filter((path) => needsShebang(path));
   const matches = await Promise.all(
     candidates.map(async (path) =>

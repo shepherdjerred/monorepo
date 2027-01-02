@@ -1,16 +1,14 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
-import { fakeRun, resetFakeRun } from "../lib/fake-run.ts";
+import { fakeRun, resetFakeRun, run as runFake } from "../lib/fake-run.ts";
 import {
   isPythonScript,
   trackedPythonScripts,
   unhashedPythonScripts,
 } from "./python-scripts.ts";
-
-vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
 
 beforeEach(resetFakeRun);
 
@@ -41,7 +39,7 @@ test("trackedPythonScripts reads the shebang of extensionless files, sorted", as
     path.join(scratch, name),
   );
 
-  const found = await trackedPythonScripts();
+  const found = await trackedPythonScripts({ run: runFake });
   await rm(scratch, { recursive: true });
   expect(found.map((file) => path.basename(file))).toEqual(["alpha", "zeta"]);
 });

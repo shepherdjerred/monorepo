@@ -7,12 +7,9 @@ import {
   retireStalePromotion,
 } from "./update-ci-image-pin-github.ts";
 
-const { execute, submitProducer } = vi.hoisted(() => ({
-  execute: vi.fn<typeof run>(),
-  submitProducer: vi.fn<() => Promise<boolean>>(),
-}));
-vi.mock("../../../scripts/lib/run.ts", () => ({ run: execute }));
-vi.mock("../../../scripts/lib/merge/producer.ts", () => ({ submitProducer }));
+const execute = vi.fn<typeof run>();
+const submitProducer = vi.fn<() => Promise<boolean>>();
+const deps = { run: execute, submitProducer };
 const sha = "a".repeat(40);
 const readyPr = { number: 12, isDraft: false, headRefOid: sha };
 const options = {
@@ -20,6 +17,7 @@ const options = {
   definition: ciImageDefinition("ci-base"),
   env: {},
   expectedRemoteSha: sha,
+  deps,
   state: {
     schema: "ci-image-pin-state/v1" as const,
     image: "ci-base" as const,
@@ -59,7 +57,7 @@ test("ready promotion PRs with auto-merge are neither pushed nor retired", async
 });
 test("a ready promotion missing auto-merge submits to Merge before deferring", async () => {
   readyPromotion(false);
-  expect(await deferReadyPromotion(readyPr, {})).toBe(true);
+  expect(await deferReadyPromotion(readyPr, {}, deps)).toBe(true);
   expect(submitProducer).toHaveBeenCalledWith({
     producer: "ci-image-pin",
     pr: "12",
@@ -71,10 +69,10 @@ test("a ready promotion missing auto-merge submits to Merge before deferring", a
   expect(commands.some((command) => command.includes("push"))).toBe(false);
 });
 test("draft promotions are not deferred", async () => {
-  expect(await deferReadyPromotion({ ...readyPr, isDraft: true }, {})).toBe(
-    false,
-  );
-  expect(await deferReadyPromotion(undefined, {})).toBe(false);
+  expect(
+    await deferReadyPromotion({ ...readyPr, isDraft: true }, {}, deps),
+  ).toBe(false);
+  expect(await deferReadyPromotion(undefined, {}, deps)).toBe(false);
   expect(execute).not.toHaveBeenCalled();
 });
 test("a moved draft head rejects a stale update before push", async () => {

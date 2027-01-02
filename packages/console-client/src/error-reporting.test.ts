@@ -10,10 +10,7 @@ import {
   reportCaughtConsoleError,
 } from "./error-reporting.ts";
 
-const recoverFromStalePage = vi.hoisted(() => vi.fn());
-vi.mock("@shepherdjerred/errors-config/browser-failures", () => ({
-  recoverFromStalePage,
-}));
+const recoverFromStalePage = vi.fn();
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -27,6 +24,7 @@ test("uses the serving release for both recovery and reporting", () => {
       production: true,
       hostname: "flags.tailnet-1a49.ts.net",
       release: consolePageRelease(true),
+      recoverFromStalePage,
     });
     expect(querySelector).toHaveBeenCalledWith('meta[name="console-release"]');
     expect(recoverFromStalePage).toHaveBeenCalledExactlyOnceWith("1033072");
@@ -51,6 +49,7 @@ test("recovers a stale page in production, even where nothing is reported", () =
     service: "errors",
     hostname: "errors.tailnet-1a49.ts.net",
     release: "r1",
+    recoverFromStalePage,
   } as const;
   initConsoleBrowserErrors({ ...options, production: false });
   expect(recoverFromStalePage).not.toHaveBeenCalled();
@@ -65,6 +64,7 @@ test("enables only the intended production host and removes only credentials", (
     production: true,
     hostname: "localhost",
     release: "r1",
+    recoverFromStalePage,
   } as const;
   initConsoleBrowserErrors(options);
   expect(sentry.init).not.toHaveBeenCalled();
@@ -163,6 +163,7 @@ test("derives all operator console error projects from PLATFORM_SURFACES", () =>
     production: true,
     hostname: "delivery.tailnet-1a49.ts.net",
     release: "r2",
+    recoverFromStalePage,
   });
   expect(sentry.init).toHaveBeenCalledOnce();
   const deliveryConfig: BrowserOptions = sentry.init.mock.calls[0]?.[0];
@@ -176,6 +177,7 @@ test("derives all operator console error projects from PLATFORM_SURFACES", () =>
     production: true,
     hostname: "feeds.tailnet-1a49.ts.net",
     release: "r2",
+    recoverFromStalePage,
   });
   const feedsConfig: BrowserOptions = sentry.init.mock.calls[0]?.[0];
   expect(feedsConfig.dsn).toBe(
@@ -188,6 +190,7 @@ test("derives all operator console error projects from PLATFORM_SURFACES", () =>
     production: true,
     hostname: "tests.tailnet-1a49.ts.net",
     release: "r2",
+    recoverFromStalePage,
   });
   const testEngineConfig: BrowserOptions = sentry.init.mock.calls[0]?.[0];
   expect(testEngineConfig.dsn).toBe(
@@ -201,6 +204,7 @@ test("derives all operator console error projects from PLATFORM_SURFACES", () =>
     production: true,
     hostname: "errors.tailnet-1a49.ts.net",
     release: "r2",
+    recoverFromStalePage,
   });
   expect(sentry.init).not.toHaveBeenCalled();
 });

@@ -10,7 +10,9 @@ export const DEFAULT_MAIL_RECIPIENT = "dependencies@sjer.red";
 export const DEFAULT_MAIL_SENDER = "deps@sjer.red";
 
 /** Email routing is resolved per delivery activity; credentials remain in env. */
-export async function mailAddressesConfig() {
+export async function mailAddressesConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const resolver = defineConfig({
     definition: {
       recipient: {
@@ -27,7 +29,7 @@ export async function mailAddressesConfig() {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "temporal-reports-worker",
         kinds: {
           recipient: flagValueKind("temporal-email-recipient"),
@@ -54,8 +56,9 @@ export async function mailAddressesConfig() {
  */
 export async function resolveMailAddressesForReport(
   reportType: string,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
 ): Promise<{ recipient: string; sender: string }> {
-  const configured = await mailAddressesConfig();
+  const configured = await mailAddressesConfig(createSource);
   const mailbox = reportMailboxForType(reportType);
   return {
     recipient:

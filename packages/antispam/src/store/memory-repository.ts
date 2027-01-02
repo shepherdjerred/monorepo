@@ -225,9 +225,10 @@ export class InMemoryAntispamRepository implements AntispamRepository {
   }
 
   markRescued(entry: RescuedMessageEntry): Promise<RescuedMessageEntry> {
+    const existing = this.rescuedByMessageId.get(entry.mailboxMessageId);
     const stored: RescuedMessageEntry = {
       ...entry,
-      rescuedAt: entry.rescuedAt ?? this.now(),
+      rescuedAt: existing?.rescuedAt ?? entry.rescuedAt ?? this.now(),
     };
     this.rescuedByMessageId.set(entry.mailboxMessageId, stored);
     return Promise.resolve(stored);

@@ -1,12 +1,8 @@
-import { expect, test, vi } from "vitest";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
+import { expect, test } from "vitest";
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 import { deliveryArtifactRetentionConfig } from "./delivery-artifact-retention.ts";
 
-const source = useMockedFlagSource();
+const source = useFakeFlagSource();
 
 function deleteFlags() {
   source.get.mockImplementation((names) =>
@@ -15,7 +11,7 @@ function deleteFlags() {
 }
 
 test("absent flags report only, with bounded caps", async () => {
-  expect(await deliveryArtifactRetentionConfig()).toEqual({
+  expect(await deliveryArtifactRetentionConfig(source.create)).toEqual({
     mode: "report",
     maxDeletes: 500,
     maxDeleteBytes: 50_000_000_000,
@@ -35,7 +31,7 @@ test("absent flags report only, with bounded caps", async () => {
 
 test("the flags decide the mode and both caps", async () => {
   deleteFlags();
-  expect(await deliveryArtifactRetentionConfig()).toMatchObject({
+  expect(await deliveryArtifactRetentionConfig(source.create)).toMatchObject({
     mode: "delete",
     maxDeletes: 7,
     maxDeleteBytes: 7,
@@ -50,7 +46,7 @@ test("an unavailable Flags snapshot reports whatever a cache says", async () => 
       return Promise.resolve({ value: names.key === "mode" ? "delete" : 7 });
     },
   }));
-  const policy = await deliveryArtifactRetentionConfig();
+  const policy = await deliveryArtifactRetentionConfig(source.create);
   expect(policy.mode).toBe("report");
 });
 
@@ -60,6 +56,6 @@ test("a failing Flags read reports", async () => {
       ? Promise.reject(new Error("flags are down"))
       : Promise.resolve({ value: names.key === "mode" ? "delete" : 7 }),
   );
-  const policy = await deliveryArtifactRetentionConfig();
+  const policy = await deliveryArtifactRetentionConfig(source.create);
   expect(policy.mode).toBe("report");
 });

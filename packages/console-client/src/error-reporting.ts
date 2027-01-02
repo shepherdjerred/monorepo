@@ -34,10 +34,11 @@ export function initConsoleBrowserErrors(options: {
   readonly production: boolean;
   readonly release: unknown;
   readonly hostname: string;
+  readonly recoverFromStalePage?: (release: unknown) => void;
 }): void {
   const project = CONSOLE_ERROR_PROJECTS[options.service];
   if (!options.production) return;
-  recoverFromStalePage(options.release);
+  (options.recoverFromStalePage ?? recoverFromStalePage)(options.release);
   if (project?.publicKey === undefined || project.publicKey === null) return;
   if (project.projectId === null) return;
   if (options.hostname !== project.hostname) return;

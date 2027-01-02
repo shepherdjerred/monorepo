@@ -1,11 +1,11 @@
-import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
+import type {
+  FlagConfigSource,
+  FlagSourceOptions,
+} from "@shepherdjerred/feature-flags/config-source.ts";
 import { expect, test, vi } from "vitest";
 import { stormSeasonalAnnouncementsEnabled } from "./storm-seasonal-announcements.ts";
 
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
-const source = vi.mocked(createFlagConfigSource);
+const source = vi.fn<(options: FlagSourceOptions) => FlagConfigSource>();
 
 test.each([
   [undefined, true],
@@ -16,7 +16,9 @@ test.each([
     name: "flag",
     get: vi.fn().mockResolvedValue(answer),
   });
-  await expect(stormSeasonalAnnouncementsEnabled()).resolves.toBe(enabled);
+  await expect(stormSeasonalAnnouncementsEnabled(source)).resolves.toBe(
+    enabled,
+  );
   expect(source).toHaveBeenLastCalledWith(
     expect.objectContaining({
       targetingKey: "the-storm-seasonal-calendar",
@@ -33,7 +35,7 @@ test("leaves seasonal publication disabled while freshness cannot be confirmed",
       return Promise.resolve(undefined);
     },
   }));
-  await expect(stormSeasonalAnnouncementsEnabled()).resolves.toBe(false);
+  await expect(stormSeasonalAnnouncementsEnabled(source)).resolves.toBe(false);
 });
 
 test("fails validation on a present invalid flag value", async () => {
@@ -41,5 +43,5 @@ test("fails validation on a present invalid flag value", async () => {
     name: "flag",
     get: vi.fn().mockResolvedValue({ value: "true" }),
   });
-  await expect(stormSeasonalAnnouncementsEnabled()).rejects.toThrow();
+  await expect(stormSeasonalAnnouncementsEnabled(source)).rejects.toThrow();
 });

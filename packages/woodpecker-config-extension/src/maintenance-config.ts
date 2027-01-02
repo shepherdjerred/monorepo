@@ -2,7 +2,10 @@ import { defineConfig } from "@shepherdjerred/config";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { z } from "zod";
 
-export async function maintenanceConfig(manual = false) {
+export async function maintenanceConfig(
+  manual = false,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -13,7 +16,7 @@ export async function maintenanceConfig(manual = false) {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: manual
           ? "woodpecker-maintenance-manual"
           : "woodpecker-maintenance-prod",

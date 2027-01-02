@@ -12,7 +12,9 @@ const FLAG: WoodpeckerBooleanFlagKey = "woodpecker-supersede-main-enabled";
  * `resolved.source` falls back to `"default"` and we return `false` so an
  * outage leaves active `main` pipelines untouched.
  */
-export async function supersedeMainConfig() {
+export async function supersedeMainConfig(
+  createSource = createFlagConfigSource,
+) {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -23,7 +25,7 @@ export async function supersedeMainConfig() {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "woodpecker-supersede-main",
         attributes: { stage: "prod" },
         kinds: { enabled: "boolean" },
@@ -42,9 +44,11 @@ export async function supersedeMainConfig() {
   return resolved.source === "flag" ? resolved : { ...resolved, value: false };
 }
 
-export async function supersedeMainEnabled(): Promise<boolean> {
+export async function supersedeMainEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<boolean> {
   try {
-    const result = await supersedeMainConfig();
+    const result = await supersedeMainConfig(createSource);
     return result.value;
   } catch (error) {
     console.warn(

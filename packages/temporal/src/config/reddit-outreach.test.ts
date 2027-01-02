@@ -1,20 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   DEFAULT_REDDIT_OUTREACH_SETTINGS,
   redditOutreachConfig,
 } from "./reddit-outreach.ts";
 import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
-
-const source = useMockedFlagSource();
+const source = useFakeFlagSource();
 
 describe("Reddit outreach configuration", () => {
   it("defaults on with bounded discovery and twenty-five replies per day", async () => {
-    expect(await redditOutreachConfig()).toEqual({
+    expect(await redditOutreachConfig(source.create)).toEqual({
       enabled: true,
       available: true,
       ...DEFAULT_REDDIT_OUTREACH_SETTINGS,
@@ -42,7 +38,7 @@ describe("Reddit outreach configuration", () => {
               }),
       }),
     );
-    expect(await redditOutreachConfig()).toMatchObject({
+    expect(await redditOutreachConfig(source.create)).toMatchObject({
       enabled: false,
       available: true,
       maxRepliesPerSweep: 0,
@@ -106,12 +102,12 @@ describe("Reddit outreach configuration", () => {
           : undefined,
       ),
     );
-    await expect(redditOutreachConfig()).rejects.toThrow();
+    await expect(redditOutreachConfig(source.create)).rejects.toThrow();
   });
 
   it("fails closed when the provider is unavailable", async () => {
     source.get.mockRejectedValue(new Error("provider unavailable"));
-    expect(await redditOutreachConfig()).toMatchObject({
+    expect(await redditOutreachConfig(source.create)).toMatchObject({
       enabled: false,
       available: false,
     });
@@ -133,7 +129,7 @@ describe("Reddit outreach configuration", () => {
           : undefined,
       ),
     );
-    expect(await redditOutreachConfig()).toMatchObject({
+    expect(await redditOutreachConfig(source.create)).toMatchObject({
       maxListingPagesPerSweep: 12,
       maxThreadReadsPerSweep: 20,
       maxRedditNavigationsPerSweep: 60,
@@ -149,7 +145,7 @@ describe("Reddit outreach configuration", () => {
           : undefined,
       );
     });
-    expect(await redditOutreachConfig()).toMatchObject({
+    expect(await redditOutreachConfig(source.create)).toMatchObject({
       enabled: false,
       available: false,
     });
@@ -159,8 +155,8 @@ describe("Reddit outreach configuration", () => {
     source.get
       .mockResolvedValueOnce({ value: false })
       .mockResolvedValueOnce(undefined);
-    const before = await redditOutreachConfig();
-    const after = await redditOutreachConfig();
+    const before = await redditOutreachConfig(source.create);
+    const after = await redditOutreachConfig(source.create);
     expect(before.enabled).toBe(false);
     expect(after.enabled).toBe(true);
   });

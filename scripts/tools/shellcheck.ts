@@ -15,8 +15,9 @@ import { checkTrackedInlineShell } from "./shellcheck-inline.ts";
  */
 export async function trackedShellScripts(
   trackedFiles?: readonly string[],
+  deps?: { readonly run?: typeof run },
 ): Promise<string[]> {
-  const tracked = trackedFiles ?? (await trackedExistingFiles());
+  const tracked = trackedFiles ?? (await trackedExistingFiles([], deps?.run));
   const byName = tracked.filter((path) => isShellcheckNamed(path));
   const named = new Set(byName);
   const candidates = tracked.filter(
@@ -31,9 +32,12 @@ export async function trackedShellScripts(
   return [...byName, ...byShebang].toSorted();
 }
 
-export async function checkShellScripts(): Promise<void> {
-  const tracked = await trackedExistingFiles();
-  const files = await trackedShellScripts(tracked);
+export async function checkShellScripts(deps?: {
+  readonly run?: typeof run;
+}): Promise<void> {
+  const exec = deps?.run ?? run;
+  const tracked = await trackedExistingFiles([], exec);
+  const files = await trackedShellScripts(tracked, deps);
   // Non-vacuity guard: this repository ships shell, so an empty list means the
   // discovery rules broke, not that there is nothing to check.
   if (files.length === 0) {
@@ -43,7 +47,7 @@ export async function checkShellScripts(): Promise<void> {
   }
   // Every severity gates; `.shellcheckrc` at the repository root holds the
   // checks and directives.
-  await run(["shellcheck", ...files]);
+  await exec(["shellcheck", ...files]);
   const inline = await checkTrackedInlineShell(tracked);
   if (inline.failures.length > 0) {
     for (const failure of inline.failures) {

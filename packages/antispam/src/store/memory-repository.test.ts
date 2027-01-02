@@ -119,13 +119,27 @@ describe("InMemoryAntispamRepository", () => {
     expect(await repo.listRules()).toHaveLength(0);
 
     expect(await repo.isRescued("msg-1")).toBe(false);
-    await repo.markRescued({
+    const initialRescuedAt = new Date("2026-02-10T12:00:00.000Z");
+    const firstRescue = await repo.markRescued({
       mailboxMessageId: "msg-1",
       accountId: "acct-1",
       fromAddress: "a@b.com",
       reason: "Rescued by operator",
     });
+    expect(firstRescue.rescuedAt).toEqual(initialRescuedAt);
     expect(await repo.isRescued("msg-1")).toBe(true);
+
+    currentTime = new Date("2026-02-10T12:30:00.000Z");
+    const secondRescue = await repo.markRescued({
+      mailboxMessageId: "msg-1",
+      accountId: "acct-1",
+      fromAddress: "a@b.com",
+      reason: "Updated rescue reason",
+      rescuedAt: new Date("2026-02-10T12:30:00.000Z"),
+    });
+    expect(secondRescue.reason).toBe("Updated rescue reason");
+    expect(secondRescue.rescuedAt).toEqual(initialRescuedAt);
+    currentTime = initialRescuedAt;
 
     await repo.recordFeedback({
       mailboxMessageId: "msg-1",

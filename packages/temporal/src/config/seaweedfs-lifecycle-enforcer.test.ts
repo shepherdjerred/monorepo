@@ -1,18 +1,14 @@
-import { describe, expect, test, vi } from "vitest";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
+import { describe, expect, test } from "vitest";
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 import {
   parseBucketAllowlist,
   seaweedfsLifecycleEnforcerConfig,
 } from "./seaweedfs-lifecycle-enforcer.ts";
 
-const source = useMockedFlagSource();
+const source = useFakeFlagSource();
 
 async function modeOf() {
-  const policy = await seaweedfsLifecycleEnforcerConfig();
+  const policy = await seaweedfsLifecycleEnforcerConfig(source.create);
   return policy.mode;
 }
 
@@ -26,7 +22,7 @@ function flags(values: Record<string, unknown>) {
 
 describe("SeaweedFS lifecycle enforcer configuration", () => {
   test("absent flags report only, cap at 20000 deletes, and cover every bucket", async () => {
-    expect(await seaweedfsLifecycleEnforcerConfig()).toEqual({
+    expect(await seaweedfsLifecycleEnforcerConfig(source.create)).toEqual({
       mode: "report",
       maxDeletes: 20_000,
       buckets: "*",
@@ -58,7 +54,7 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
       maxDeletes: 500,
       buckets: "ci-handoff, sjer-red",
     });
-    expect(await seaweedfsLifecycleEnforcerConfig()).toEqual({
+    expect(await seaweedfsLifecycleEnforcerConfig(source.create)).toEqual({
       mode: "delete",
       maxDeletes: 500,
       buckets: ["ci-handoff", "sjer-red"],
@@ -68,7 +64,7 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
 
   test("an explicit report mode is authoritative", async () => {
     flags({ mode: "report" });
-    const policy = await seaweedfsLifecycleEnforcerConfig();
+    const policy = await seaweedfsLifecycleEnforcerConfig(source.create);
     expect(policy.mode).toBe("report");
   });
 
@@ -76,7 +72,9 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
     "rejects a present invalid mode %j without defaulting",
     async (mode) => {
       flags({ mode });
-      await expect(seaweedfsLifecycleEnforcerConfig()).rejects.toThrow();
+      await expect(
+        seaweedfsLifecycleEnforcerConfig(source.create),
+      ).rejects.toThrow();
     },
   );
 
@@ -84,7 +82,9 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
     "rejects a present invalid delete cap %j without defaulting",
     async (maxDeletes) => {
       flags({ mode: "delete", maxDeletes });
-      await expect(seaweedfsLifecycleEnforcerConfig()).rejects.toThrow();
+      await expect(
+        seaweedfsLifecycleEnforcerConfig(source.create),
+      ).rejects.toThrow();
     },
   );
 
@@ -92,7 +92,9 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
     "rejects a present invalid allowlist %j without defaulting",
     async (buckets) => {
       flags({ mode: "delete", buckets });
-      await expect(seaweedfsLifecycleEnforcerConfig()).rejects.toThrow();
+      await expect(
+        seaweedfsLifecycleEnforcerConfig(source.create),
+      ).rejects.toThrow();
     },
   );
 
@@ -102,10 +104,12 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
         ? Promise.resolve({ value: "delete" })
         : Promise.reject(new Error("source unavailable")),
     );
-    expect(await seaweedfsLifecycleEnforcerConfig()).toMatchObject({
-      mode: "report",
-      maxDeletes: 20_000,
-    });
+    expect(await seaweedfsLifecycleEnforcerConfig(source.create)).toMatchObject(
+      {
+        mode: "report",
+        maxDeletes: 20_000,
+      },
+    );
   });
 
   test("provider unavailability downgrades delete to report", async () => {
@@ -131,7 +135,9 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
     const error = new Error("managed flag contract invalid");
     error.name = "ConfigSourceFatalError";
     source.get.mockRejectedValue(error);
-    await expect(seaweedfsLifecycleEnforcerConfig()).rejects.toThrow(error);
+    await expect(
+      seaweedfsLifecycleEnforcerConfig(source.create),
+    ).rejects.toThrow(error);
   });
 });
 

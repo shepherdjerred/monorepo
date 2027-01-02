@@ -17,7 +17,9 @@ const FLAGS = {
  * failing Flags source resolves to `report` rather than to whatever stale
  * value a cache still holds.
  */
-export async function deliveryArtifactRetentionConfig(): Promise<ArtifactRetentionPolicyView> {
+export async function deliveryArtifactRetentionConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<ArtifactRetentionPolicyView> {
   const availability = { value: true };
   const resolver = defineConfig({
     definition: {
@@ -41,7 +43,7 @@ export async function deliveryArtifactRetentionConfig(): Promise<ArtifactRetenti
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "delivery-artifact-retention-prod",
         attributes: { environment: "prod" },
         kinds: {

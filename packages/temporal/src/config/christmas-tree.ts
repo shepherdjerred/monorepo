@@ -12,7 +12,9 @@ export type ChristmasTreeConfigResult = {
 };
 
 /** Resolve whether the seasonal Christmas tree automation is enabled. */
-export async function christmasTreeConfig(): Promise<ChristmasTreeConfigResult> {
+export async function christmasTreeConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<ChristmasTreeConfigResult> {
   let sourceAvailable = true;
   const unavailable = () => {
     sourceAvailable = false;
@@ -27,7 +29,7 @@ export async function christmasTreeConfig(): Promise<ChristmasTreeConfigResult> 
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "temporal-home-christmas-tree",
         kinds: { enabled: "boolean" },
         requireFreshSnapshot: true,

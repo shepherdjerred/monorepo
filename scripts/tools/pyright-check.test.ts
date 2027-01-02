@@ -1,14 +1,12 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { z } from "zod";
 
-import { fakeRun, resetFakeRun } from "../lib/fake-run.ts";
+import { fakeRun, resetFakeRun, run as runFake } from "../lib/fake-run.ts";
 import { PYRIGHT_VERSION } from "../misc/migration-core.ts";
 import { checkPythonTypes } from "./pyright-check.ts";
-
-vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
 
 beforeEach(resetFakeRun);
 
@@ -20,7 +18,7 @@ test("a second pyright run names the scripts with no extension", async () => {
     const script = path.join(scratch, "tool");
     await Bun.write(script, "#!/usr/bin/env python3\n");
     fakeRun.trackedFiles = [script, "README.md"];
-    await checkPythonTypes();
+    await checkPythonTypes({ run: runFake });
     expect(fakeRun.commands.slice(-2)).toEqual([PYRIGHT, [...PYRIGHT, script]]);
   } finally {
     await rm(scratch, { recursive: true });
@@ -29,7 +27,7 @@ test("a second pyright run names the scripts with no extension", async () => {
 
 test("pyright runs once when there are none, not over the tree again", async () => {
   fakeRun.trackedFiles = ["README.md"];
-  await checkPythonTypes();
+  await checkPythonTypes({ run: runFake });
   expect(fakeRun.commands.filter(([name]) => name === "bunx")).toEqual([
     PYRIGHT,
   ]);

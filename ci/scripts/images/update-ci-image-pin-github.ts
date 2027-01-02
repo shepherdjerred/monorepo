@@ -11,13 +11,21 @@ import {
 
 export const MONOREPO_REPO = "shepherdjerred/monorepo";
 
+export type CiImagePinGithubDeps = {
+  readonly run?: typeof run;
+  readonly submitProducer?: typeof submitProducer;
+};
+
 async function enableAutoMerge(
   prNumber: string,
   env: Record<string, string>,
   headSha: string,
+  deps?: CiImagePinGithubDeps,
 ): Promise<void> {
+  const exec = deps?.run ?? run;
+  const submit = deps?.submitProducer ?? submitProducer;
   if (
-    await submitProducer({
+    await submit({
       producer: "ci-image-pin",
       pr: prNumber,
       githubToken: env["GH_TOKEN"],
@@ -25,7 +33,7 @@ async function enableAutoMerge(
     })
   )
     return;
-  await run(
+  await exec(
     [
       "gh",
       "pr",
@@ -48,10 +56,12 @@ async function enableAutoMerge(
 export async function deferReadyPromotion(
   pr: MaintenancePr | undefined,
   env: Record<string, string>,
+  deps?: CiImagePinGithubDeps,
 ): Promise<boolean> {
   if (pr?.isDraft !== false) return false;
+  const exec = deps?.run ?? run;
   const prNumber = pr.number.toString();
-  const viewed = await run(
+  const viewed = await exec(
     [
       "gh",
       "pr",
@@ -67,7 +77,7 @@ export async function deferReadyPromotion(
     { env, capture: true },
   );
   if (viewed.stdout.trim() !== "true")
-    await enableAutoMerge(prNumber, env, pr.headRefOid);
+    await enableAutoMerge(prNumber, env, pr.headRefOid, deps);
   return deferReadyMaintenancePr(pr);
 }
 
@@ -82,12 +92,21 @@ export async function openOrUpdatePullRequest(options: {
   readonly state: CiImagePinState;
   readonly env: Record<string, string>;
   readonly expectedRemoteSha: string | undefined;
+  readonly deps?: CiImagePinGithubDeps;
 }): Promise<CiImagePinState | undefined> {
-  const { cloneDir, definition, state, env, expectedRemoteSha = "" } = options;
-  const currentPr = await readMaintenancePr(definition.branch, env);
-  if (await deferReadyPromotion(currentPr, env)) return undefined;
+  const {
+    cloneDir,
+    definition,
+    state,
+    env,
+    expectedRemoteSha = "",
+    deps,
+  } = options;
+  const exec = deps?.run ?? run;
+  const currentPr = await readMaintenancePr(definition.branch, env, exec);
+  if (await deferReadyPromotion(currentPr, env, deps)) return undefined;
   assertDraftUnchanged(currentPr, expectedRemoteSha || undefined);
-  await run(
+  await exec(
     [
       "git",
       "-C",
@@ -100,7 +119,7 @@ export async function openOrUpdatePullRequest(options: {
     ],
     { env },
   );
-  const listed = await run(
+  const listed = await exec(
     [
       "gh",
       "pr",
@@ -120,7 +139,7 @@ export async function openOrUpdatePullRequest(options: {
   );
   let prNumber = listed.stdout.trim();
   if (prNumber === "") {
-    await run(
+    await exec(
       [
         "gh",
         "pr",
@@ -142,7 +161,7 @@ export async function openOrUpdatePullRequest(options: {
       ],
       { env },
     );
-    const viewed = await run(
+    const viewed = await exec(
       [
         "gh",
         "pr",
@@ -166,11 +185,11 @@ export async function openOrUpdatePullRequest(options: {
   // runtime, onto the CI node's OS disk, until the promotion lands. Required
   // checks still gate the merge; a red promotion stays open and defers later
   // candidates until it is fixed or closed.
-  const commit = await run(["git", "-C", cloneDir, "rev-parse", "HEAD"], {
+  const commit = await exec(["git", "-C", cloneDir, "rev-parse", "HEAD"], {
     env,
     capture: true,
   });
-  await enableAutoMerge(prNumber, env, commit.stdout.trim());
+  await enableAutoMerge(prNumber, env, commit.stdout.trim(), deps);
   return state;
 }
 
@@ -187,12 +206,14 @@ export async function retireStalePromotion(options: {
   readonly cloneDir: string;
   readonly definition: CiImageDefinition;
   readonly env: Record<string, string>;
+  readonly deps?: CiImagePinGithubDeps;
 }): Promise<void> {
-  const { cloneDir, definition, env } = options;
-  const currentPr = await readMaintenancePr(definition.branch, env);
-  if (await deferReadyPromotion(currentPr, env)) return;
+  const { cloneDir, definition, env, deps } = options;
+  const exec = deps?.run ?? run;
+  const currentPr = await readMaintenancePr(definition.branch, env, exec);
+  if (await deferReadyPromotion(currentPr, env, deps)) return;
   assertDraftUnchanged(currentPr);
-  const listed = await run(
+  const listed = await exec(
     [
       "gh",
       "pr",
@@ -214,7 +235,7 @@ export async function retireStalePromotion(options: {
   if (!/^\d+$/.test(prNumber)) {
     return;
   }
-  await run(
+  await exec(
     [
       "gh",
       "pr",
@@ -227,7 +248,7 @@ export async function retireStalePromotion(options: {
     ],
     { env },
   );
-  await run(
+  await exec(
     ["git", "-C", cloneDir, "push", "origin", "--delete", definition.branch],
     { env },
   );

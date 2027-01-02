@@ -26,12 +26,27 @@ function invalidSnapshot(c: Context, reason: string) {
   return c.json({ error: "invalid_snapshot", reason: bounded }, 400);
 }
 
+export type InternalAppOptions = {
+  readonly metrics?: StormAccountMetrics;
+  readonly reportError?: (error: unknown) => void;
+};
+
 export function internalApp(
   queue: ChangeQueue,
   token: string,
   codes: Codes,
-  metrics?: StormAccountMetrics,
+  metricsOrOptions?: StormAccountMetrics | InternalAppOptions,
 ) {
+  const metrics =
+    metricsOrOptions === undefined
+      ? undefined
+      : "register" in metricsOrOptions
+        ? metricsOrOptions
+        : metricsOrOptions.metrics;
+  const reportError =
+    metricsOrOptions !== undefined && !("register" in metricsOrOptions)
+      ? (metricsOrOptions.reportError ?? reportServerError)
+      : reportServerError;
   const app = new Hono();
   if (metrics !== undefined) {
     attachRequestMetrics(app, metrics, "internal");
@@ -51,7 +66,7 @@ export function internalApp(
   app.route("/internal/v1/codes", codeRequests(codes));
   app.use("/internal/v1/*", bodyLimit({ maxSize: 64 * 1024 }));
   app.onError((error, c) => {
-    reportServerError(error);
+    reportError(error);
     console.error("Storm Account internal request failed");
     return c.json({ error: "internal_error" }, 500);
   });

@@ -1,20 +1,21 @@
 import { afterEach, beforeEach, vi } from "vitest";
-import {
-  createFlagConfigSource,
-  type FlagConfigSource,
+import type {
+  FlagConfigSource,
+  FlagSourceOptions,
 } from "@shepherdjerred/feature-flags/config-source.ts";
 
 /**
- * The mocked Flags source the config readers resolve through. Each test file
- * still declares `vi.mock("@shepherdjerred/feature-flags/config-source.ts")`
- * itself, because Vitest hoists that call per file; this installs the shared
- * lifecycle on top of it and hands back the mocks to assert against.
+ * An injectable in-memory Flags source factory for config reader tests.
+ * Replaces `vi.mock("@shepherdjerred/feature-flags/config-source.ts")` by
+ * passing `source.create` directly into the config reader under test.
  */
-export function useMockedFlagSource(namespace = "prod") {
-  const source = {
-    create: vi.mocked(createFlagConfigSource),
-    get: vi.fn<FlagConfigSource["get"]>(),
-  };
+export function useFakeFlagSource(namespace = "prod") {
+  const get = vi.fn<FlagConfigSource["get"]>();
+  const create = vi.fn((_options: FlagSourceOptions): FlagConfigSource => ({
+    name: "flag",
+    get,
+  }));
+  const source = { create, get };
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("TEMPORAL_NAMESPACE", namespace);

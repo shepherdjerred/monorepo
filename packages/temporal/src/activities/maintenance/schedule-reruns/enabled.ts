@@ -3,7 +3,9 @@ import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-sou
 import { z } from "zod";
 
 /** Off by default, and off whenever the Flags source cannot answer. */
-export async function scheduleRerunsEnabled(): Promise<boolean> {
+export async function scheduleRerunsEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<boolean> {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -14,7 +16,7 @@ export async function scheduleRerunsEnabled(): Promise<boolean> {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "temporal-schedule-reruns-prod",
         attributes: { environment: "prod", stage: "prod" },
         kinds: { enabled: "boolean" },

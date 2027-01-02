@@ -25,6 +25,7 @@ export type PerformanceOptions = typeof DISABLED_PERFORMANCE;
 
 export async function performanceConfig(
   branch: string,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
 ): Promise<PerformanceOptions> {
   const resolver = defineConfig({
     definition: {
@@ -38,7 +39,7 @@ export async function performanceConfig(
       ramWorkspace: booleanFlag("woodpecker-ram-workspace-enabled"),
     },
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: branch,
         attributes: {
           stage: branch.startsWith("ci-canary/") ? "beta" : "prod",
@@ -99,13 +100,14 @@ async function failClosedWoodpeckerFlagConfig(
   flag: WoodpeckerBooleanFlagKey,
   targetingKey: string,
   unavailableWarning: string,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
 ) {
   const resolver = defineConfig({
     definition: {
       enabled: booleanFlag(flag),
     },
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey,
         attributes: { stage: "prod" },
         kinds: { enabled: "boolean" },
@@ -142,17 +144,22 @@ async function failClosedWoodpeckerFlagEnabled(
  * stale, unreachable, or returns a non-boolean value, so PR verification still
  * runs during a Flags outage.
  */
-export async function mergeTrainFirstConfig() {
+export async function mergeTrainFirstConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   return failClosedWoodpeckerFlagConfig(
     "woodpecker-merge-train-first-enabled",
     "woodpecker-merge-train-first",
     "Merge-train-first flag unavailable; running full PR verification",
+    createSource,
   );
 }
 
-export async function mergeTrainFirstEnabled(): Promise<boolean> {
+export async function mergeTrainFirstEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<boolean> {
   return failClosedWoodpeckerFlagEnabled(
-    mergeTrainFirstConfig,
+    () => mergeTrainFirstConfig(createSource),
     "Merge-train-first flag evaluation failed; running full PR verification",
   );
 }
@@ -162,17 +169,22 @@ export async function mergeTrainFirstEnabled(): Promise<boolean> {
  * (`EXP-214`). Fails closed (`false`) if Flags is stale, unreachable, or
  * returns a non-boolean value.
  */
-export async function mergeTrainBrowserGateConfig() {
+export async function mergeTrainBrowserGateConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   return failClosedWoodpeckerFlagConfig(
     "woodpecker-merge-train-browser-gate-enabled",
     "woodpecker-merge-train-browser-gate",
     "Merge-train browser gate flag unavailable; falling back to ci-playwright-only selection",
+    createSource,
   );
 }
 
-export async function mergeTrainBrowserGateEnabled(): Promise<boolean> {
+export async function mergeTrainBrowserGateEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<boolean> {
   return failClosedWoodpeckerFlagEnabled(
-    mergeTrainBrowserGateConfig,
+    () => mergeTrainBrowserGateConfig(createSource),
     "Merge-train browser gate flag evaluation failed; falling back to ci-playwright-only selection",
   );
 }
@@ -182,17 +194,22 @@ export async function mergeTrainBrowserGateEnabled(): Promise<boolean> {
  * (`EXP-214`). Fails closed (`false`) if Flags is stale, unreachable, or
  * returns a non-boolean value.
  */
-export async function mergeTrainImageSmokeConfig() {
+export async function mergeTrainImageSmokeConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   return failClosedWoodpeckerFlagConfig(
     "woodpecker-merge-train-image-smoke-enabled",
     "woodpecker-merge-train-image-smoke",
     "Merge-train image smoke flag unavailable; skipping pre-merge image smoke",
+    createSource,
   );
 }
 
-export async function mergeTrainImageSmokeEnabled(): Promise<boolean> {
+export async function mergeTrainImageSmokeEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<boolean> {
   return failClosedWoodpeckerFlagEnabled(
-    mergeTrainImageSmokeConfig,
+    () => mergeTrainImageSmokeConfig(createSource),
     "Merge-train image smoke flag evaluation failed; skipping pre-merge image smoke",
   );
 }

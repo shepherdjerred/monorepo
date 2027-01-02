@@ -8,7 +8,9 @@ import { z } from "zod/v4";
  * provider keeps it off even with a default-on declaration, since
  * an archive run marks recordings as safe for the plugin to delete.
  */
-export async function rwfRecordingArchiveConfig() {
+export async function rwfRecordingArchiveConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const availability = { value: true };
   const resolver = defineConfig({
     definition: {
@@ -22,7 +24,7 @@ export async function rwfRecordingArchiveConfig() {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "the-storm-rwf-recording-archive-prod",
         attributes: { environment: "prod" },
         kinds: { enabled: "boolean" },

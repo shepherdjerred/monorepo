@@ -54,13 +54,14 @@ export async function publishStaticSiteArchive(input: {
   source: string;
   metadataDirectory: string;
   requires?: Record<string, string>;
+  publishArchive?: typeof publishImmutableArchive;
 }): Promise<void> {
   const scratch = await mkdtemp(path.join(tmpdir(), "static-site-publish-"));
   try {
     const archive = path.join(scratch, "site.tar.zst");
     const { digest } = await createStaticArchive(input.source, archive);
     const { compressed: uri } = staticArchiveUris(input.bucket, digest);
-    await publishImmutableArchive({
+    await (input.publishArchive ?? publishImmutableArchive)({
       uri,
       digest,
       file: archive,

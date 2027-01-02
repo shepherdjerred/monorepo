@@ -36,11 +36,12 @@ export class InMemoryMailboxStore implements MailboxStore {
 
   listFolders(accountId?: string): Promise<readonly MailboxFolderRecord[]> {
     const all = [...this.folders.values()];
-    return Promise.resolve(
+    const filtered =
       accountId === undefined
         ? all
-        : all.filter((f) => f.accountId === accountId),
-    );
+        : all.filter((f) => f.accountId === accountId);
+    filtered.sort((a, b) => a.folderPath.localeCompare(b.folderPath));
+    return Promise.resolve(filtered);
   }
 
   getOrCreateFolder(
@@ -73,7 +74,7 @@ export class InMemoryMailboxStore implements MailboxStore {
   ): Promise<MailboxFolderRecord> {
     const existing = this.folders.get(folderId);
     if (existing === undefined) {
-      throw new Error(`MailboxFolder ${folderId} not found`);
+      return Promise.reject(new Error(`MailboxFolder ${folderId} not found`));
     }
     const updated: MailboxFolderRecord = {
       ...existing,
@@ -182,7 +183,9 @@ export class InMemoryMailboxStore implements MailboxStore {
   }> {
     const existing = this.messages.get(params.messageId);
     if (existing === undefined) {
-      throw new Error(`MailboxMessage ${params.messageId} not found`);
+      return Promise.reject(
+        new Error(`MailboxMessage ${params.messageId} not found`),
+      );
     }
 
     const eventSeq = this.nextEventSeq;

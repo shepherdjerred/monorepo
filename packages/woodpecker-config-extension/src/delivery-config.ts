@@ -5,11 +5,13 @@ import type { WoodpeckerBooleanFlagKey } from "@shepherdjerred/feature-flags/man
 
 export async function deliveryPublicationEnabled(
   branch: string,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
 ): Promise<boolean> {
   return deliveryFlagConfig(
     branch,
     "woodpecker-delivery-publication-enabled",
     "prod",
+    createSource,
   ).value("enabled");
 }
 
@@ -17,6 +19,7 @@ function deliveryFlagConfig(
   branch: string,
   flag: WoodpeckerBooleanFlagKey,
   stage: string,
+  createSource: typeof createFlagConfigSource,
 ) {
   const config = defineConfig({
     definition: {
@@ -28,7 +31,7 @@ function deliveryFlagConfig(
       },
     },
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: branch,
         attributes: { stage },
         kinds: { enabled: "boolean" },
