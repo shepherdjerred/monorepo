@@ -81,7 +81,12 @@ function plots(db: Database): Pick<Places, "plots" | "plotsCapped"> {
         ? []
         : [{ uuid: first.uuid, name: first.name, plots: owned.length }];
     })
-    .toSorted((a, b) => b.plots - a.plots || a.name.localeCompare(b.name));
+    .toSorted(
+      (a, b) =>
+        b.plots - a.plots ||
+        a.name.localeCompare(b.name) ||
+        a.uuid.localeCompare(b.uuid),
+    );
   return {
     plots: {
       total: inside.length,
