@@ -72,6 +72,11 @@ public record TacticsContext(
     return current().workspace();
   }
 
+  /** Whether the ground may no longer be as it was baked. */
+  boolean overLiveGround() {
+    return current().now().isPresent();
+  }
+
   /** What stands between two bodies: the map as it was baked, or the ground as it is now. */
   CellGrid ground() {
     return current().now().<CellGrid>map(now -> now).orElseGet(nav::grid);

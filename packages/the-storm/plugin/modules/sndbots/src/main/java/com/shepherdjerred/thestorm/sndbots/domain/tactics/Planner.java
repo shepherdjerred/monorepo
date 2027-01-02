@@ -913,7 +913,7 @@ public final class Planner {
     // slid down vines it let go of, back to where it stood when it recovered.
     return arrived || plan.option() == Option.RECOVER
         ? new RouteResult.Arrived()
-        : pathTo(situation, context, pos, new Way(stance, true));
+        : Ways.to(situation, context, pos, new Way(stance, true));
   }
 
   /** The route to the bot's current patrol post, or empty when it has none it can reach. */
@@ -923,7 +923,7 @@ public final class Planner {
     if (post.isEmpty()) return Optional.empty();
     if (reached(situation.self().pos(), post.orElseThrow()))
       return Optional.of(new RouteResult.Arrived());
-    var route = pathTo(situation, context, post.orElseThrow(), new Way(Stance.CAUTIOUS, false));
+    var route = Ways.to(situation, context, post.orElseThrow(), new Way(Stance.CAUTIOUS, false));
     return route.failure().isEmpty() ? Optional.of(route) : Optional.empty();
   }
 
@@ -959,7 +959,7 @@ public final class Planner {
               new Parts(
                   plan.option(),
                   Pace.route(stance, bounding, plan.option()).target(situation, context),
-                  pathTo(situation, context, goal, new Way(stance, alongLane)),
+                  Ways.to(situation, context, goal, new Way(stance, alongLane)),
                   stance,
                   nextBomb,
                   Optional.empty(),
@@ -992,7 +992,7 @@ public final class Planner {
                   Pace.cover(inCover(self.pos(), pos)).target(situation, context),
                   inCover(self.pos(), pos)
                       ? new RouteResult.Arrived()
-                      : pathTo(situation, context, pos, new Way(Stance.AGGRESSIVE, false)),
+                      : Ways.to(situation, context, pos, new Way(Stance.AGGRESSIVE, false)),
                   inCover(self.pos(), pos) ? Stance.CAUTIOUS : Stance.AGGRESSIVE,
                   Optional.empty(),
                   Optional.of(Lookout.watch(situation, watch)),
@@ -1007,7 +1007,7 @@ public final class Planner {
                   Pace.DASHING.target(situation, context),
                   reached(self.pos(), cover)
                       ? new RouteResult.Arrived()
-                      : pathTo(situation, context, cover, new Way(Stance.CAUTIOUS, false)),
+                      : Ways.to(situation, context, cover, new Way(Stance.CAUTIOUS, false)),
                   Stance.CAUTIOUS,
                   Optional.empty(),
                   Optional.empty(),
@@ -1020,7 +1020,7 @@ public final class Planner {
               new Parts(
                   plan.option(),
                   Optional.empty(),
-                  pathTo(situation, context, goal, new Way(Stance.EVASIVE, false)),
+                  Ways.to(situation, context, goal, new Way(Stance.EVASIVE, false)),
                   Stance.EVASIVE,
                   Optional.empty(),
                   Optional.empty(),
@@ -1035,7 +1035,7 @@ public final class Planner {
                   Pace.MOVING.target(situation, context),
                   onCell(self.pos(), cell)
                       ? new RouteResult.Arrived()
-                      : pathTo(situation, context, cell, new Way(Stance.CAUTIOUS, false)),
+                      : Ways.to(situation, context, cell, new Way(Stance.CAUTIOUS, false)),
                   Stance.CAUTIOUS,
                   Optional.empty(),
                   Optional.empty(),
@@ -1120,7 +1120,7 @@ public final class Planner {
               enemy.pos().distance(situation.self().pos()) > Reflex.BOW_MIN_RANGE + 1
                   ? Optional.empty()
                   : Optional.of(target),
-              pathTo(situation, context, enemy.pos(), new Way(Stance.AGGRESSIVE, false)),
+              Ways.to(situation, context, enemy.pos(), new Way(Stance.AGGRESSIVE, false)),
               Stance.AGGRESSIVE,
               Optional.of(enemy.pos()),
               label + "-interrupt"));
@@ -1148,7 +1148,7 @@ public final class Planner {
           plan,
           new Engagement(
               Optional.of(target),
-              pathTo(situation, context, enemy.pos(), new Way(Stance.AGGRESSIVE, false)),
+              Ways.to(situation, context, enemy.pos(), new Way(Stance.AGGRESSIVE, false)),
               Stance.AGGRESSIVE,
               Optional.of(enemy.pos()),
               label));
@@ -1207,7 +1207,7 @@ public final class Planner {
     Engagement move(Vec3 to, Stance stance, String suffix) {
       return new Engagement(
           stance == Stance.EVASIVE ? Optional.empty() : shoot,
-          pathTo(situation, context, to, new Way(stance, false)),
+          Ways.to(situation, context, to, new Way(stance, false)),
           stance,
           Optional.of(enemy),
           label + suffix);
@@ -1226,7 +1226,7 @@ public final class Planner {
       return Optional.of(
           new Engagement(
               Optional.empty(),
-              pathTo(situation, context, closer, new Way(Stance.AGGRESSIVE, false)),
+              Ways.to(situation, context, closer, new Way(Stance.AGGRESSIVE, false)),
               Stance.AGGRESSIVE,
               Optional.of(enemy),
               label + "-close"));
@@ -1279,7 +1279,7 @@ public final class Planner {
           .map(goal ->
               new Engagement(
                   shoot,
-                  pathTo(situation, context, goal, new Way(Stance.AGGRESSIVE, true)),
+                  Ways.to(situation, context, goal, new Way(Stance.AGGRESSIVE, true)),
                   Stance.AGGRESSIVE,
                   Optional.of(enemy),
                   label + "-support"))
