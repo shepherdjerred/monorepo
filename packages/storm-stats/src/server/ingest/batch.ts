@@ -26,6 +26,7 @@ import {
 import { recordSkillLevels } from "@shepherdjerred/storm-stats/server/details/daily.ts";
 import { applyDetailEvent } from "@shepherdjerred/storm-stats/server/details/ingest.ts";
 import { applyArenaRunCompleted } from "./arena-runs.ts";
+import { applyDuel } from "./duels.ts";
 import { applyGameCounters } from "./game-counters.ts";
 import { applyServerHealthSample } from "./health-samples.ts";
 import {
@@ -239,6 +240,10 @@ function dispatchIngestEvent(
   }
   if (event.type === "rwf_match_completed") {
     applyRwfMatchCompleted(db, event);
+    return;
+  }
+  if (event.type === "duel_match_completed") {
+    applyDuel(db, event);
     return;
   }
   if (event.type === "arena_run_completed") {

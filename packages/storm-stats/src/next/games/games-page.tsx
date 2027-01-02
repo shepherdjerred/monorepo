@@ -18,6 +18,7 @@ import { Overview } from "./overview.tsx";
 import { SearchAndDestroySection } from "./search-and-destroy.tsx";
 import { gamesSections } from "./sections.ts";
 import { SurvivalSection } from "./survival.tsx";
+import { Duels } from "@shepherdjerred/storm-stats/web/duels.tsx";
 import "./games.css";
 
 function Section({
@@ -40,6 +41,8 @@ function Section({
       return <MatchesSection query={query} />;
     case "bots":
       return <BotsSection />;
+    case "duels":
+      return <Duels />;
     case "colosseum":
       return <ColosseumSection query={query} />;
     case "settlement":

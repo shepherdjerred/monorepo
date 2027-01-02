@@ -94,6 +94,8 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 - `GET /api/v1/economy` — `EconomyOverviewResponse` (crystal supply, daily ledger faucets/sinks, `/baltop`, Chest Shop 30d market pulse, towns/camps/heritage with LiveMap coords, Stargate networks, Creative plots & star ratings)
 - `GET /api/v1/minigames` — `MinigamesOverviewResponse` (Search & Destroy career/24 kits/31 maps/recent matches/TrueSkill bots, Mob Arena & Survival Arenas)
 - `GET /api/v1/minigames/rwf/matches/:id` — `RwfMatchDetailResponse` (per-match full player scoreboard)
+- `GET /api/v1/minigames/duels` — public matches, fighter records, kit and arena breakdowns, weapon damage and hit locations. Both Games and Minigames use the same read model. Filter by `player` and optional `opponent` UUID, `court`, `format`, `gear`, `kit` and inclusive Pacific dates `from` and `to`. History uses 12 matches per `page`.
+- `GET /api/v1/minigames/duels/:id/events` — first 4,000 combat events, loaded when a match expands. Only this timeline and the location charts use the capped stream. Combat totals cover the entire duel. The plugin waits for the `duelMatches` capability before sending `duel_match_completed`. Private matches stay on the game server. A player reset removes affected matches, including their timelines.
 - `GET /api/v1/server-health` — `ServerHealthResponse` (`?window=24h|7d|30d`: TPS, MSPT, chunks, entities, JVM heap, Windmill Altar weather, per-world live table)
 - `GET /api/v1/heads/:hash.png` — a player's skin PNG, served same-origin (see Player Heads)
 - `GET /api/v1/map-pictures` — overhead pictures of each world and town with their block bounds (see Map Pictures)

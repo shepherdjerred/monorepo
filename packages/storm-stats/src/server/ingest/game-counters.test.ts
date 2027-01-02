@@ -161,6 +161,7 @@ test("announces the capabilities the game waits for", async () => {
     });
     expect(await response.json()).toMatchObject({
       arenaRunDetails: true,
+      duelMatches: true,
       details: true,
       townClaimLimits: true,
       gateOwners: true,

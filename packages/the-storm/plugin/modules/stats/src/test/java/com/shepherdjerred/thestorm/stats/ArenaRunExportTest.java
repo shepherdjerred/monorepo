@@ -6,10 +6,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaRun;
+import com.shepherdjerred.thestorm.arena.app.DuelResults;
 import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.stats.adapter.db.DuelExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
 import com.shepherdjerred.thestorm.stats.app.ArenaRunMapper;
+import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsStore;
@@ -17,6 +20,7 @@ import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.app.SurvivalWire;
 import com.shepherdjerred.thestorm.stats.domain.BounceCategory;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -33,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** How a finished run gets from the queue to storm-stats. */
 final class ArenaRunExportTest {
@@ -72,6 +77,37 @@ final class ArenaRunExportTest {
   @AfterEach
   void close() {
     database.close();
+  }
+
+  @Test
+  void duelMatchesFollowTheSharedContract() throws IOException {
+    var fields =
+        IngestFixtures.readContract(JsonMapper.builder().build())
+            .required("eventFields")
+            .required("duel_match_completed");
+    assertThat(IngestFixtures.wireFields(InsightsWire.DuelMatchCompletedEvent.class))
+        .containsExactlyElementsOf(fields.valueStream().map(JsonNode::asString).toList());
+  }
+
+  @Test
+  void duelsAndSurvivalNegotiateIndependently() {
+    var entry = new DuelResults.Entry(1L, UUID.randomUUID(), NOON, "{\"court\":\"the-pit\"}");
+    new DuelExporter(database, (cursor, limit) -> CompletableFuture.completedFuture(List.of(entry)))
+        .copyPage()
+        .join();
+    finish(ArenaRun.Mode.SURVIVAL, RUN);
+    knowsRuns(true);
+    when(transport.supportsDuelMatches()).thenReturn(CompletableFuture.completedFuture(false));
+    service.flush().join();
+    assertThat(sent).containsExactly("arena_run_completed");
+    assertThat(queued())
+        .extracting(StatsStore.PendingEvent::eventId)
+        .containsExactly(entry.matchId());
+
+    when(transport.supportsDuelMatches()).thenReturn(CompletableFuture.completedFuture(true));
+    service.flush().join();
+    assertThat(sent).containsExactly("arena_run_completed", "duel_match_completed");
+    assertThat(queued()).isEmpty();
   }
 
   @Test

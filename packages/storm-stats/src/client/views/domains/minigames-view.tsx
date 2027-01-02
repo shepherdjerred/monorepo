@@ -26,11 +26,14 @@ import { MatchScoreboardTable } from "./minigames-rwf-matches.tsx";
 import { RwfTabPanel } from "./minigames-rwf-panels.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
-type MinigamesTabId = "rwf" | "bots" | "arena";
+import { Duels } from "@shepherdjerred/storm-stats/web/duels.tsx";
+
+type MinigamesTabId = "rwf" | "bots" | "arena" | "duels";
 
 function normalizeMinigamesTab(tab: string): MinigamesTabId {
   switch (tab) {
     case "bots":
+    case "duels":
     case "arena":
       return tab;
     default:
@@ -126,6 +129,7 @@ function MinigamesContent({
   const rwfDomId = `${baseId}-tab-rwf`;
   const botsDomId = `${baseId}-tab-bots`;
   const arenaDomId = `${baseId}-tab-arena`;
+  const duelsDomId = `${baseId}-tab-duels`;
 
   const tabs: readonly TabDescriptor<MinigamesTabId>[] = [
     {
@@ -139,6 +143,11 @@ function MinigamesContent({
       tabDomId: botsDomId,
       label: "RWF Bots",
       badge: formatInt(data.rwfBots.length),
+    },
+    {
+      id: "duels",
+      tabDomId: duelsDomId,
+      label: "Duels",
     },
     {
       id: "arena",
@@ -165,6 +174,9 @@ function MinigamesContent({
         <RwfBotsTabPanel bots={data.rwfBots} />
       </SearchableTabPanel>
 
+      <SearchableTabPanel tabDomId={duelsDomId} active={activeTab === "duels"}>
+        {activeTab === "duels" ? <Duels /> : null}
+      </SearchableTabPanel>
       <SearchableTabPanel tabDomId={arenaDomId} active={activeTab === "arena"}>
         <ArenaTabPanel data={data} />
       </SearchableTabPanel>

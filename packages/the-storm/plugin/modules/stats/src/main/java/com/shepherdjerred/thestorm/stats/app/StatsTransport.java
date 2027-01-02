@@ -35,6 +35,10 @@ public interface StatsTransport extends AutoCloseable {
     return CompletableFuture.completedFuture(false);
   }
 
+  default CompletableFuture<Boolean> supportsDuelMatches() {
+    return CompletableFuture.completedFuture(false);
+  }
+
   default CompletableFuture<Boolean> supportsArenaRunDetails() {
     return CompletableFuture.completedFuture(false);
   }

@@ -15,23 +15,30 @@ final class OutboxBatch {
 
   private OutboxBatch() {}
 
-  /**
-   * The oldest events storm-stats can take. One that does not know survival details yet would
-   * refuse those runs, so they wait in the queue until it does.
-   */
+  /** Hold new event formats until supported, without blocking unrelated queued events. */
   static CompletableFuture<List<StatsStore.PendingEvent>> pending(
       StatsStore store, StatsTransport transport) {
     return store
         .pendingEvents(StatsWire.MAX_EVENTS_PER_BATCH)
-        .thenCompose(events ->
-            events.stream().noneMatch(OutboxBatch::hasSurvivalDetails)
-                ? CompletableFuture.completedFuture(events)
-                : transport
-                    .supportsArenaRunDetails()
-                    .thenCompose(supported ->
-                        supported
-                            ? CompletableFuture.completedFuture(events)
-                            : store.pendingEvents(StatsWire.MAX_EVENTS_PER_BATCH, false)));
+        .thenCompose(events -> {
+          boolean hasDuels =
+              events.stream()
+                  .anyMatch(event -> event.eventJson().contains("\"duel_match_completed\""));
+          boolean survival = events.stream().anyMatch(OutboxBatch::hasSurvivalDetails);
+          if (!hasDuels && !survival) return CompletableFuture.completedFuture(events);
+          var arenas =
+              survival
+                  ? transport.supportsArenaRunDetails()
+                  : CompletableFuture.completedFuture(false);
+          var duels =
+              hasDuels ? transport.supportsDuelMatches() : CompletableFuture.completedFuture(false);
+          return arenas.thenCompose(a ->
+              duels.thenCompose(d ->
+                  (!hasDuels || d) && (!survival || a)
+                      ? CompletableFuture.completedFuture(events)
+                      : store.pendingEvents(
+                          StatsWire.MAX_EVENTS_PER_BATCH, new StatsStore.Formats(a, d))));
+        });
   }
 
   /** Only a survival run has the key at its top level; reading each event settles it. */

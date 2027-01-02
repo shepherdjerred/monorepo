@@ -1,5 +1,6 @@
 import { registerMapPictureReads } from "@shepherdjerred/storm-stats/server/map-pictures/routes.ts";
 import type { Hono } from "hono";
+import { DuelQuerySchema } from "@shepherdjerred/storm-stats/shared/ingest/duels.ts";
 import { MinigamesQuerySchema } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import { IsoTimestampSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { ServerHealthWindowSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
@@ -11,6 +12,14 @@ export function registerDomainReads(
   nowFn: () => Date,
 ) {
   registerMapPictureReads(app, store.mapPictures);
+  app.get("/api/v1/minigames/duels", (c) => {
+    const parsed = DuelQuerySchema.safeParse(c.req.query());
+    if (!parsed.success) return c.json({ error: "Invalid duel filter." }, 400);
+    return c.json(store.duels.board(parsed.data), 200);
+  });
+  app.get("/api/v1/minigames/duels/:id/events", (c) =>
+    c.json(store.duels.moments(c.req.param("id")), 200),
+  );
   app.get("/api/v1/minigames", (c) => {
     const parsed = MinigamesQuerySchema.safeParse(c.req.query());
     if (!parsed.success)
