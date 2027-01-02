@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.war.lab;
 
-import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
 
 /** What the lab's towns are built of: how bots meet it, and how a replay paints it. */
@@ -24,8 +24,8 @@ enum Stuff {
     this.color = color;
   }
 
-  BlockGrid.Block block() {
-    return new BlockGrid.Block(shape, shape == BlockShape.FULL, false, 0);
+  Block block() {
+    return new Block(shape, shape == BlockShape.FULL, false, 0);
   }
 
   /** The colour it has in a replay, as {@code #rrggbb}. */

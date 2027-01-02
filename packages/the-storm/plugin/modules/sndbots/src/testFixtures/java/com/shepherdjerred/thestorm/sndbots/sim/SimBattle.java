@@ -15,11 +15,13 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.FrontDealer;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.KeepClear;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Personality;
@@ -52,6 +54,7 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 
 /**
  * A battle without a Minecraft server: the bots of {@link BattleBots} on ground made of a {@link
@@ -98,9 +101,11 @@ public final class SimBattle implements BattleBots.Battle {
   private final ArrayDeque<Personality> muster;
   private final Map<UUID, SimFighter> fighters = new LinkedHashMap<>();
   private final Sounds sounds = new Sounds();
+  private final BlockGrid blocks;
   private final SimMover mover;
   private final SimCombat combat;
   private final List<UUID> rescued = new ArrayList<>();
+  private List<Danger> dangers = List.of();
   private TraceHash hash = TraceHash.EMPTY;
   private long tick;
   private int frozen;
@@ -133,6 +138,7 @@ public final class SimBattle implements BattleBots.Battle {
     var roster = new ArrayList<>(brains.personalities().active());
     Collections.shuffle(roster, Random.from(random.split()));
     muster = new ArrayDeque<>(roster);
+    this.blocks = blocks;
     mover = new SimMover(blocks);
     combat = new SimCombat(blocks, fighters.values(), sounds, random.split());
     loop.beginMatch(seed, survey.nav(), Optional.of(dealer));
@@ -210,6 +216,19 @@ public final class SimBattle implements BattleBots.Battle {
     fighter.body.quiver = Quiver.of(fighter.hands().hasBow() ? arrows : 0);
   }
 
+  /**
+   * Sets off a blast of {@code power}, on the scale where TNT is 4, which hurts everybody in reach
+   * whatever their side, and kills its {@code carrier}. It breaks no blocks: that is the caller's
+   * to do, afterwards.
+   */
+  public void blast(Vec3 at, double power, Optional<UUID> carrier) {
+    combat.blast(at, power, tick);
+    carrier
+        .map(id -> fighter(id).body)
+        .filter(body -> body.alive)
+        .ifPresent(body -> body.hurt(body.health + body.absorption, tick));
+  }
+
   @Override
   public boolean alive(UUID id) {
     return fighter(id).body.alive;
@@ -238,8 +257,12 @@ public final class SimBattle implements BattleBots.Battle {
 
   @Override
   public void avoid(List<Danger> dangers) {
-    throw new UnsupportedOperationException("nothing burns down to a blast in a simulated battle");
+    this.dangers = List.copyOf(dangers);
   }
+
+  /** Does nothing: whatever changes the ground here changes the blocks bots read, too. */
+  @Override
+  public void changed(Spot at) {}
 
   @Override
   public BattleBots.Vitals vitals() {
@@ -269,9 +292,15 @@ public final class SimBattle implements BattleBots.Battle {
     return hash.value();
   }
 
+  /** What the ground is made of now, as the server's battles give it to their bots. */
+  public Supplier<BlockView> blocks() {
+    return blocks::now;
+  }
+
   /** Runs one tick, a twentieth of a second. */
   public void tick() {
     tick++;
+    blocks.publish();
     var snapshot = snapshot();
     // The server reads the newest plans the moment it has asked for the next, so it follows those
     // of the tick before.
@@ -331,12 +360,13 @@ public final class SimBattle implements BattleBots.Battle {
         ReflexInput.of(frame.snapshot().require(id), frame.snapshot(), decision, percept)
             .fresh(nav.grid());
     var habits = ReflexContext.Habits.of(bot.profile.archetype(), bot.profile.quirks());
+    var context = new ReflexContext(nav, bot.profile.levers(), bot.loadout(), habits);
     var step =
-        Reflex.tick(
-            bot.reflex,
-            input,
-            new ReflexContext(nav, bot.profile.levers(), bot.loadout(), habits),
-            bot.random);
+        KeepClear.heed(
+            Reflex.tick(bot.reflex, input, context, bot.random),
+            bot.body.pos,
+            KeepClear.feared(dangers, bot.uuid),
+            nav.grid());
     bot.reflex = step.state();
     bot.follow(input);
     travel(bot, goal(bot, frame.board()));
@@ -415,7 +445,7 @@ public final class SimBattle implements BattleBots.Battle {
         else mover.jump(bot, tick);
       }
       case BodyCommand.Sneak(var sneaking) -> bot.body.sneaking = sneaking;
-      case BodyCommand.SelectSlot(var slot) -> select(bot, slot);
+      case BodyCommand.SelectSlot(var slot) -> combat.select(bot, slot, tick);
       case BodyCommand.Attack(var target) -> combat.swing(bot, target, tick);
       case BodyCommand.StartUse _ -> combat.raise(bot, tick);
       case BodyCommand.ReleaseUse _ -> combat.loose(bot, tick);
@@ -430,14 +460,6 @@ public final class SimBattle implements BattleBots.Battle {
           BodyCommand.UseStreak _,
           BodyCommand.UseAbility _ -> {}
     }
-  }
-
-  /** Changing what is held lowers a drawn bow, and the new weapon has to recharge. */
-  private void select(SimFighter bot, int slot) {
-    if (bot.body.heldSlot == slot) return;
-    bot.body.heldSlot = slot;
-    bot.lastSwing = tick;
-    combat.lower(bot);
   }
 
   /** What a tick does to a body by itself: it moves, makes noise, tires and heals. */

@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkStats;
 import com.shepherdjerred.thestorm.sndbots.app.TraceSink;
 import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
+import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
@@ -22,6 +23,8 @@ import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.director.Rating;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.UnknownBlockStateException;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Personality;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.PersonalityCatalog;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
@@ -36,12 +39,15 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One battle's bots: their bodies, the think loop that plans for them and the clock that drives
@@ -76,6 +82,11 @@ final class BattleRuntime implements BattleBots.Battle {
   private final ThinkStats sections = new ThinkStats();
   private final Governor governor;
   private final BattleBeasts beasts;
+  private final LiveWorldFeed feed;
+
+  /** Why the ground can no longer be read, once it cannot. */
+  private @Nullable UnknownBlockStateException lost;
+
   private boolean closed;
 
   BattleRuntime(Parts parts, Surveyed survey, World world) {
@@ -102,7 +113,8 @@ final class BattleRuntime implements BattleBots.Battle {
             ids,
             this::body,
             new SnapshotCapture.Sources(stimuli, beasts, player -> false),
-            new SnapshotCapture.Capabilities(player -> Optional.empty(), context.time()));
+            new SnapshotCapture.Capabilities(
+                player -> Optional.empty(), context.time(), Grounding.FOOTPRINT));
     var id = new UUID(context.random().nextLong(), context.random().nextLong());
     session = new MatchSession(id, MatchSession.seedOf(id), survey.nav(), ids, capture);
     driver =
@@ -126,10 +138,22 @@ final class BattleRuntime implements BattleBots.Battle {
     Collections.shuffle(roster, Random.from(context.random()));
     muster = new ArrayDeque<>(roster);
     var tickets = context.services().require(ChunkTickets.class);
-    BattleField.cells(survey.field()).forEach(cell -> tickets.hold(world, cell.x(), cell.z()));
+    var chunks = BattleField.cells(survey.field());
+    chunks.forEach(cell -> tickets.hold(world, cell.x(), cell.z()));
     context.plugin().getServer().getPluginManager().registerEvents(stimuli, context.plugin());
     loop.beginMatch(session.seed(), survey.nav(), Optional.of(dealer));
     clock = context.scheduler().repeatOnMainThread(TICK, TICK, this::tick);
+    // Last, so that its listener cannot be left behind by something else that fails to start.
+    feed =
+        new LiveWorldFeed(
+            new LiveWorldFeed.Host(
+                context.plugin(),
+                context.compute(),
+                context.scheduler().mainThread(),
+                context.logger()),
+            world,
+            survey.terrain().blocks(),
+            chunks);
   }
 
   @Override
@@ -204,6 +228,7 @@ final class BattleRuntime implements BattleBots.Battle {
 
   @Override
   public boolean alive(UUID id) {
+    if (lost != null) throw new IllegalStateException("the battlefield cannot be read", lost);
     return parts.bodies().entity(bot(id).uuid()).filter(body -> !body.isDead()).isPresent();
   }
 
@@ -242,6 +267,11 @@ final class BattleRuntime implements BattleBots.Battle {
   }
 
   @Override
+  public void changed(Spot at) {
+    feed.changing(new Location(world, at.x(), at.y(), at.z()).getBlock());
+  }
+
+  @Override
   public BattleBots.Vitals vitals() {
     return new BattleBots.Vitals(
         driver.frozen(), driver.rescued(), sections.percentileMillis(0.95), governor.level());
@@ -270,14 +300,35 @@ final class BattleRuntime implements BattleBots.Battle {
   }
 
   private void tick() {
-    if (closed) return;
+    if (closed || lost != null) return;
     var started = System.nanoTime();
     var bots = members.values().stream().flatMap(member -> member.bot().stream()).toList();
+    try {
+      feed.tick(occupied(bots));
+    } catch (UnknownBlockStateException unknown) {
+      lost = unknown;
+      return;
+    }
     driver.tick(bots, state());
     var elapsed = System.nanoTime() - started;
     sections.record(elapsed);
     var times = parts.context().plugin().getServer().getTickTimes();
     governor.observe(new Governor.Sample(BotTicker.msptP95(times), elapsed / 1_000_000.0));
+  }
+
+  /** The chunks living bots are in. */
+  private Set<Cell> occupied(List<BotBody> bots) {
+    return bots.stream()
+        .flatMap(bot -> parts.bodies().entity(bot.uuid()).stream())
+        .filter(body -> !body.isDead())
+        .map(body -> Objects.requireNonNull(body.getLocation()))
+        .map(at -> Cell.at(at.getBlockX(), at.getBlockZ()))
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /** What the battlefield is made of now. Any thread may ask, once for each thing it works out. */
+  Supplier<BlockView> blocks() {
+    return feed::now;
   }
 
   /** The battle as a live match without bombs, which is how perception reads any fight. */
@@ -312,6 +363,7 @@ final class BattleRuntime implements BattleBots.Battle {
   public void close() {
     if (closed) return;
     closed = true;
+    feed.close();
     clock.cancel();
     loop.close();
     HandlerList.unregisterAll(stimuli);

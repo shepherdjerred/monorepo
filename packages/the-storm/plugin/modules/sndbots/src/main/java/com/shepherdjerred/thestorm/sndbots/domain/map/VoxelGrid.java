@@ -1,9 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.map;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import java.util.BitSet;
-import java.util.Optional;
 
 /**
  * Bit layers over the map's cells: movement, sight, projectile and slow terrain. Cells outside the
@@ -16,7 +14,8 @@ import java.util.Optional;
  * @param slow cells that slow movement
  */
 public record VoxelGrid(
-    GridBounds bounds, BitSet movement, BitSet sight, BitSet projectile, BitSet slow) {
+    GridBounds bounds, BitSet movement, BitSet sight, BitSet projectile, BitSet slow)
+    implements CellGrid {
 
   /** Construct a grid with no slow terrain, for explicitly authored synthetic fixtures. */
   public VoxelGrid(GridBounds bounds, BitSet movement, BitSet sight, BitSet projectile) {
@@ -70,7 +69,7 @@ public record VoxelGrid(
     return new VoxelGrid(bounds, movement, sight, projectile, slow);
   }
 
-  /** Whether a standing body occupies slow terrain at its feet or head. */
+  @Override
   public boolean slowsBody(BlockPos feet) {
     return slows(feet) || slows(feet.up());
   }
@@ -79,6 +78,7 @@ public record VoxelGrid(
     return bounds.contains(cell) && slow.get(bounds.index(cell.x(), cell.y(), cell.z()));
   }
 
+  @Override
   public boolean blocks(int x, int y, int z, Layer layer) {
     if (!bounds.contains(x, y, z)) {
       return layer == Layer.MOVEMENT;
@@ -89,14 +89,6 @@ public record VoxelGrid(
       case SIGHT -> sight.get(index);
       case PROJECTILE -> projectile.get(index);
     };
-  }
-
-  public boolean blocks(BlockPos cell, Layer layer) {
-    return blocks(cell.x(), cell.y(), cell.z(), layer);
-  }
-
-  public boolean blocksMovement(BlockPos cell) {
-    return blocks(cell, Layer.MOVEMENT);
   }
 
   /** Actual wooden-door state, captured on Paper and published as a fresh immutable grid. */
@@ -124,28 +116,5 @@ public record VoxelGrid(
     doors.andNot(movement);
     possible.andNot(doors);
     return new VoxelGrid(bounds, movement, possible, projectile, slow);
-  }
-
-  /** Whether a straight line from {@code from} to {@code to} crosses nothing that blocks sight. */
-  public boolean canSee(Vec3 from, Vec3 to) {
-    return raycast(from, to, Layer.SIGHT).isEmpty();
-  }
-
-  /**
-   * The first cell on the segment from {@code from} to {@code to} that blocks {@code layer}, or
-   * empty if the whole segment is clear. Walks the cells the segment crosses (Amanatides and Woo),
-   * so the cost is a few nanoseconds per cell.
-   */
-  public Optional<BlockPos> raycast(Vec3 from, Vec3 to, Layer layer) {
-    var walker = new RayWalker(from, to);
-    if (blocks(walker.x, walker.y, walker.z, layer)) {
-      return Optional.of(new BlockPos(walker.x, walker.y, walker.z));
-    }
-    while (walker.advance()) {
-      if (blocks(walker.x, walker.y, walker.z, layer)) {
-        return Optional.of(new BlockPos(walker.x, walker.y, walker.z));
-      }
-    }
-    return Optional.empty();
   }
 }

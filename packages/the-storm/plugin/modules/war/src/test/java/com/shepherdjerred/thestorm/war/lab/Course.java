@@ -13,13 +13,21 @@ import java.util.List;
 record Course(String name, int size, boolean defended, Shelling shelling) {
 
   /**
-   * Blasts on the ground attackers are heading for, which break blocks and hurt nobody.
+   * Blasts on the ground attackers are heading for, which hurt whoever is near.
    *
    * @param everySeconds how long between them; no blasts at all when 0
    * @param radius how far each reaches, in blocks
    */
   record Shelling(double everySeconds, double radius) {
+    /** Roughly how wide a hole each step of power digs in earth, as a radius in blocks. */
+    static final double HOLE_PER_POWER = 0.65;
+
     static final Shelling NONE = new Shelling(0, 0);
+
+    /** How strong a blast digs holes this wide, on the scale where TNT is 4. */
+    double power() {
+      return radius / HOLE_PER_POWER;
+    }
 
     /** Whether one falls at the end of {@code seconds}, which move on by {@code step}. */
     boolean due(double seconds, double step) {

@@ -239,6 +239,21 @@ public record WarConfig(Rules rules, Arms arms, Demo demo, Physics physics) {
         throw new IllegalArgumentException("invalid automaton rules");
       }
     }
+
+    /** Whether body {@code number} of an army is an archer's. */
+    public boolean archer(int number) {
+      return number % archerEvery == archerEvery - 1;
+    }
+
+    /** Whether the army's {@code number}th automaton, an {@code archer} or not, is a sapper. */
+    public boolean sapper(int number, boolean archer) {
+      return !archer && number % sapperEvery == sapperEvery / 2;
+    }
+
+    /** Whether the army's {@code number}th automaton is an engineer; no sapper is one. */
+    public boolean engineer(int number, boolean archer) {
+      return !sapper(number, archer) && number % engineerEvery == engineerEvery / 2;
+    }
   }
 
   /** A block position. */

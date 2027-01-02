@@ -4,11 +4,14 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
+import com.shepherdjerred.thestorm.sndbots.domain.map.WalkCosts;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Workshare;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Where to stand in each chunk of a battlefield. A chunk's cells are ranked by how little a walk
@@ -48,6 +51,11 @@ public final class Posts {
 
   /** The chunks of {@code nav} that can be fought over. */
   public static Ground of(NavArtifact nav) {
+    return of(nav, Workshare.ALONE);
+  }
+
+  /** {@link #of(NavArtifact)} with the walks between chunks shared out; the same ground. */
+  public static Ground of(NavArtifact nav, Workshare work) {
     var graph = nav.graph();
     var anchors = nav.anchors();
     if (anchors.length != 2) {
@@ -76,18 +84,24 @@ public final class Posts {
       posts.put(cell, chosen.stream().map(Node::feet).toList());
       middles.put(cell, chosen.getFirst().index());
     });
-    return new Ground(posts, walks(graph, middles));
+    return new Ground(posts, walks(graph, middles, work));
   }
 
-  private static Map<Cell, Map<Cell, Double>> walks(NavGraph graph, Map<Cell, Integer> middles) {
-    var walks = new HashMap<Cell, Map<Cell, Double>>();
-    middles.forEach((from, start) -> {
-      var costs = graph.costsFrom(start);
-      var row = new HashMap<Cell, Double>();
-      middles.forEach((to, end) -> row.put(to, (double) costs[end]));
-      walks.put(from, Map.copyOf(row));
-    });
-    return walks;
+  private static Map<Cell, Map<Cell, Double>> walks(
+      NavGraph graph, Map<Cell, Integer> middles, Workshare work) {
+    var costs = new WalkCosts(graph);
+    var starts = List.copyOf(middles.entrySet());
+    var rows = new ConcurrentHashMap<Cell, Map<Cell, Double>>();
+    work.each(
+        starts.size(),
+        index -> {
+          var start = starts.get(index);
+          var from = costs.from(start.getValue());
+          var row = new HashMap<Cell, Double>();
+          middles.forEach((to, end) -> row.put(to, (double) from[end]));
+          rows.put(start.getKey(), Map.copyOf(row));
+        });
+    return rows;
   }
 
   /** Posts far from one another among the better half of {@code room}, the best one first. */

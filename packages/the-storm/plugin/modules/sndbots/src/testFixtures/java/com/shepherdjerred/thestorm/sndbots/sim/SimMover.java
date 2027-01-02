@@ -198,7 +198,7 @@ final class SimMover {
         : from.plus(direction.normalized().scale(Math.min(WALK_AHEAD, direction.length())));
   }
 
-  /** Steers with the server's idea of who is on the ground: what is under the body's middle. */
+  /** Steers with the server's idea of who is on the ground. */
   private void steer(SimBody body, Vec3 heading, Hop hop) {
     var resting = body.onGround;
     body.onGround = stands(body);

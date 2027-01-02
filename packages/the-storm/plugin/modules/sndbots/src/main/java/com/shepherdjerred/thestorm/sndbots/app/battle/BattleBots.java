@@ -108,7 +108,10 @@ public interface BattleBots {
     WOLF
   }
 
-  /** A battle in progress. */
+  /**
+   * A battle in progress. One whose ground turns into something bots do not know stops where it is:
+   * from then on {@link #alive} throws, and all that is left is to {@link #close} it.
+   */
   interface Battle {
 
     /** Makes a body for {@code recruit}; it takes no part until it is {@link #spawn spawned}. */
@@ -136,6 +139,13 @@ public interface BattleBots {
      * clear of it before it does anything else with its feet.
      */
     void avoid(List<Danger> dangers);
+
+    /**
+     * Says that the caller has just changed the block at {@code at}, for bots to know of it by the
+     * next tick. The server announces what players, blasts and water do, but not what a plugin
+     * does.
+     */
+    void changed(Spot at);
 
     Vitals vitals();
 

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.adapter.citizens;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.Bodies;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.Grounding;
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.TraversalCapture;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
@@ -60,14 +61,19 @@ public final class CitizensBodies implements Bodies, Listener {
   private final Consumer<UUID> respawned;
   private final Logger logger;
   private final TraversalCapture survival;
+  private final Grounding grounding;
   private int respawns;
 
   private CitizensBodies(
-      NPCRegistry registry, Consumer<UUID> respawned, Logger logger, TraversalCapture survival) {
+      NPCRegistry registry,
+      Consumer<UUID> respawned,
+      Logger logger,
+      SnapshotCapture.Capabilities capabilities) {
     this.registry = registry;
     this.respawned = respawned;
     this.logger = logger;
-    this.survival = survival;
+    this.survival = new TraversalCapture(capabilities.noFallUntil(), capabilities.time());
+    this.grounding = capabilities.grounding();
   }
 
   /**
@@ -93,7 +99,7 @@ public final class CitizensBodies implements Bodies, Listener {
             CitizensAPI.createInMemoryNPCRegistry(registry),
             respawned,
             plugin.getLogger(),
-            new TraversalCapture(capabilities.noFallUntil(), capabilities.time()));
+            capabilities);
     plugin.getServer().getPluginManager().registerEvents(bodies, plugin);
     return bodies;
   }
@@ -246,7 +252,7 @@ public final class CitizensBodies implements Bodies, Listener {
     return entity(bot)
         .map(player ->
             movement
-                .computeIfAbsent(bot, ignored -> new BodyMovement(survival))
+                .computeIfAbsent(bot, ignored -> new BodyMovement(survival, grounding))
                 .move(player, target, paces.getOrDefault(bot, 1.0)))
         .orElse(MovementSafety.Reason.BLOCKED);
   }
@@ -260,7 +266,9 @@ public final class CitizensBodies implements Bodies, Listener {
     }
     entity(bot)
         .ifPresent(player ->
-            movement.computeIfAbsent(bot, ignored -> new BodyMovement(survival)).stop(player));
+            movement
+                .computeIfAbsent(bot, ignored -> new BodyMovement(survival, grounding))
+                .stop(player));
   }
 
   @Override
@@ -271,7 +279,7 @@ public final class CitizensBodies implements Bodies, Listener {
   @Override
   public void jump(UUID bot) {
     entity(bot)
-        .filter(SnapshotCapture::onGround)
+        .filter(grounding::stands)
         .ifPresent(player -> {
           var velocity = player.getVelocity();
           var heading =
@@ -288,7 +296,7 @@ public final class CitizensBodies implements Bodies, Listener {
   @Override
   public void hop(UUID bot) {
     entity(bot)
-        .filter(SnapshotCapture::onGround)
+        .filter(grounding::stands)
         .ifPresent(player -> {
           // A hop runs along the heading this tick's steering took; a body that took none has
           // no run to hop along.

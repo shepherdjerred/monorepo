@@ -91,9 +91,17 @@ public final class SnapshotCapture {
   private final Map<UUID, Last> last = new HashMap<>();
   private long poisonStartedTick = -1;
 
-  /** The authoritative kit immunity source and the same clock used by the match rules. */
+  /** The authoritative kit immunity source, the match rules' clock, and what standing means. */
   public record Capabilities(
-      Function<UUID, Optional<java.time.Instant>> noFallUntil, java.time.InstantSource time) {}
+      Function<UUID, Optional<java.time.Instant>> noFallUntil,
+      java.time.InstantSource time,
+      Grounding grounding) {
+
+    public Capabilities(
+        Function<UUID, Optional<java.time.Instant>> noFallUntil, java.time.InstantSource time) {
+      this(noFallUntil, time, Grounding.CENTRE);
+    }
+  }
 
   /**
    * What the match reports besides the combatants' entities.
@@ -289,7 +297,7 @@ public final class SnapshotCapture {
         armor(entity),
         entity.getInventory().getHeldItemSlot(),
         entity.isSprinting(),
-        onGround(entity),
+        capabilities.grounding().stands(entity),
         entity.isHandRaised(),
         hiddenHands(entity),
         hurtTick,
@@ -448,7 +456,7 @@ public final class SnapshotCapture {
             .sorted(java.util.Comparator.comparing(Player::getUniqueId))
             .toList()) {
       var position = vec(Places.at(entity));
-      var grounded = onGround(entity);
+      var grounded = capabilities.grounding().stands(entity);
       var wet = Places.at(entity).getBlock().getType() == Material.WATER;
       var before = soundMotion.put(entity.getUniqueId(), new SoundMotion(position, grounded, wet));
       if (before == null) continue;

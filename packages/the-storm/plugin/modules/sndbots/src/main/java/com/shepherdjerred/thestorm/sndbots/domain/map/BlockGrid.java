@@ -1,142 +1,142 @@
 package com.shepherdjerred.thestorm.sndbots.domain.map;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import java.util.Optional;
+import java.util.Arrays;
+import java.util.BitSet;
 
 /**
- * Blocks that change: what each cell of a cuboid is made of now, as far as walking, seeing and
- * shooting care. A map baked from one is a photograph of it, and stays as it was when the blocks
- * change afterwards. Cells outside the bounds are empty. Not safe to change on one thread while
- * another reads.
+ * Blocks that change: what a battlefield is made of now.
+ *
+ * <p>One thread, the writer, owns a grid: only it may {@link #set} and {@link #publish}, or read
+ * the grid itself. Every other thread calls {@link #now} once for each thing it works out, and
+ * reads only the {@link BlockView} it gets, which never changes. Publishing swaps in a whole new
+ * view at once, so no reader sees half of a blast.
+ *
+ * <p>A view shares its {@link Cube}s with the grid. The first change to a cube after a publication
+ * copies that cube, and only that one, so a change costs what it touches and not what the
+ * battlefield measures.
  */
-public final class BlockGrid implements BlockClassification {
+public final class BlockGrid extends Blocks {
 
-  private static final int OPAQUE = 1 << 4;
-  private static final int SLOW = 1 << 5;
-  private static final BlockShape[] SHAPES = shapes();
+  private static final byte[] EMPTY = filled(Block.AIR.code());
 
-  private final GridBounds bounds;
-  private final byte[] shapes;
-  private final byte[] marks;
+  /** The cubes a view, or another grid, reads too, which must be copied before they change. */
+  private final BitSet shared = new BitSet();
+
+  private final long[] changed;
   private long revision;
+  private volatile BlockView latest;
 
-  /**
-   * What one cell holds.
-   *
-   * @param shape how it is walked on and through
-   * @param opaque whether it hides what is behind it
-   * @param slow whether moving through it is a crawl
-   * @param halfSteps the quarters of its top only half a block high, as {@link StairQuarters} bits
-   */
-  public record Block(BlockShape shape, boolean opaque, boolean slow, int halfSteps) {
+  /** Where a grid's blocks come from. */
+  @FunctionalInterface
+  public interface Source {
 
-    public static final Block AIR = new Block(BlockShape.PASSABLE, false, false, 0);
-    public static final Block SOLID = new Block(BlockShape.FULL, true, false, 0);
-    public static final Block WATER = new Block(BlockShape.LIQUID, false, false, 0);
-
-    public Block {
-      if ((halfSteps & ~StairQuarters.ALL) != 0) {
-        throw new IllegalArgumentException("no such quarters: " + halfSteps);
-      }
-    }
+    /** What is at a cell inside the bounds. */
+    Block at(int x, int y, int z);
   }
 
   /** Empty space over {@code bounds}. */
   public BlockGrid(GridBounds bounds) {
-    this(bounds, new byte[bounds.volume()], new byte[bounds.volume()]);
-    java.util.Arrays.fill(shapes, BlockShape.PASSABLE.code());
+    this(bounds, CubeLayout.over(bounds));
   }
 
-  private BlockGrid(GridBounds bounds, byte[] shapes, byte[] marks) {
-    this.bounds = bounds;
-    this.shapes = shapes;
-    this.marks = marks;
+  private BlockGrid(GridBounds bounds, CubeLayout layout) {
+    super(bounds, layout, new byte[layout.count()][]);
+    Arrays.fill(cubes, EMPTY);
+    changed = new long[cubes.length];
+    latest = view();
   }
 
-  private static BlockShape[] shapes() {
-    var byCode = new BlockShape[BlockShape.values().length];
-    for (var shape : BlockShape.values()) byCode[shape.code()] = shape;
-    return byCode;
+  /** The blocks of {@code view}, changing separately from here on. */
+  public BlockGrid(BlockView view) {
+    super(view.bounds(), view.layout, view.cubes.clone());
+    changed = view.changes();
+    revision = view.revision();
+    latest = view();
   }
 
-  /** The same blocks, changing separately from here on. */
-  public BlockGrid copy() {
-    return new BlockGrid(bounds, shapes.clone(), marks.clone());
+  /** The blocks {@code source} gives over {@code bounds}, as revision 0. */
+  public static BlockGrid of(GridBounds bounds, Source source) {
+    var grid = new BlockGrid(bounds);
+    var uniform = new byte[Byte.MAX_VALUE + 1][];
+    uniform[Block.AIR.code()] = EMPTY;
+    for (var n = 0; n < grid.cubes.length; n++) {
+      var cube = read(bounds, source, grid.layout.at(n).low());
+      var first = cube[0];
+      if (!uniform(cube)) {
+        grid.cubes[n] = cube;
+      } else {
+        // Sky and rock are most of a battlefield; one cube serves for all that are alike.
+        if (uniform[first] == null) uniform[first] = cube;
+        grid.cubes[n] = uniform[first];
+      }
+    }
+    grid.latest = grid.view();
+    return grid;
+  }
+
+  private static byte[] read(GridBounds bounds, Source source, BlockPos low) {
+    var cube = filled(Block.AIR.code());
+    for (var y = low.y(); y < low.y() + Cube.SIZE; y++) {
+      for (var z = low.z(); z < low.z() + Cube.SIZE; z++) {
+        for (var x = low.x(); x < low.x() + Cube.SIZE; x++) {
+          if (bounds.contains(x, y, z)) {
+            cube[CubeLayout.cell(x, y, z)] = source.at(x, y, z).code();
+          }
+        }
+      }
+    }
+    return cube;
+  }
+
+  private static boolean uniform(byte[] cube) {
+    for (var code : cube) {
+      if (code != cube[0]) return false;
+    }
+    return true;
+  }
+
+  private static byte[] filled(byte code) {
+    var cube = new byte[CubeLayout.CELLS];
+    Arrays.fill(cube, code);
+    return cube;
   }
 
   /** Puts {@code block} at {@code cell}; says whether that changed anything. */
   public boolean set(BlockPos cell, Block block) {
-    var index = bounds.index(cell);
-    var mark =
-        (byte) (block.halfSteps() | (block.opaque() ? OPAQUE : 0) | (block.slow() ? SLOW : 0));
-    if (shapes[index] == block.shape().code() && marks[index] == mark) return false;
-    shapes[index] = block.shape().code();
-    marks[index] = mark;
+    if (!bounds().contains(cell)) throw new IllegalArgumentException("outside bounds: " + cell);
+    var cube = layout.cube(cell.x(), cell.y(), cell.z());
+    var index = CubeLayout.cell(cell.x(), cell.y(), cell.z());
+    var code = block.code();
+    if (cubes[cube][index] == code) return false;
+    if (shared.get(cube)) {
+      cubes[cube] = cubes[cube].clone();
+      shared.clear(cube);
+    }
+    cubes[cube][index] = code;
     revision++;
+    changed[cube] = revision;
     return true;
   }
 
-  /** What is at {@code cell}; nothing outside the bounds. */
-  public Block at(BlockPos cell) {
-    if (!bounds.contains(cell)) return Block.AIR;
-    var index = bounds.index(cell);
-    var mark = marks[index];
-    return new Block(
-        SHAPES[shapes[index]], (mark & OPAQUE) != 0, (mark & SLOW) != 0, mark & StairQuarters.ALL);
-  }
-
-  /** The shape at {@code cell}, passable outside the bounds. */
-  public BlockShape shape(BlockPos cell) {
-    return bounds.contains(cell) ? SHAPES[shapes[bounds.index(cell)]] : BlockShape.PASSABLE;
-  }
-
-  /** How many changes have been made, to tell whether anything worked out earlier still holds. */
+  /** How many changes have been made, published or not. */
   public long revision() {
     return revision;
   }
 
-  /** The first block on the way from {@code from} to {@code to} that stops {@code layer}. */
-  public Optional<BlockPos> raycast(Vec3 from, Vec3 to, VoxelGrid.Layer layer) {
-    var walker = new RayWalker(from, to);
-    do {
-      var cell = new BlockPos(walker.x, walker.y, walker.z);
-      if (blocks(cell, layer)) return Optional.of(cell);
-    } while (walker.advance());
-    return Optional.empty();
+  /** Lets readers see every change made so far; returns what they see. */
+  public BlockView publish() {
+    if (latest.revision() != revision) latest = view();
+    return latest;
   }
 
-  private boolean blocks(BlockPos cell, VoxelGrid.Layer layer) {
-    if (!bounds.contains(cell)) return false;
-    return switch (layer) {
-      case MOVEMENT -> shape(cell).blocksMovement();
-      case PROJECTILE -> shape(cell).blocksProjectile();
-      case SIGHT -> (marks[bounds.index(cell)] & OPAQUE) != 0;
-    };
+  private BlockView view() {
+    shared.set(0, cubes.length);
+    return new BlockView(this, cubes.clone(), changed.clone(), revision);
   }
 
-  @Override
-  public GridBounds bounds() {
-    return bounds;
-  }
-
-  @Override
-  public BlockShape shape(int x, int y, int z) {
-    return SHAPES[shapes[bounds.index(x, y, z)]];
-  }
-
-  @Override
-  public boolean blocksSight(int x, int y, int z) {
-    return (marks[bounds.index(x, y, z)] & OPAQUE) != 0;
-  }
-
-  @Override
-  public int halfStepQuarters(int x, int y, int z) {
-    return marks[bounds.index(x, y, z)] & StairQuarters.ALL;
-  }
-
-  @Override
-  public boolean slowsMovement(int x, int y, int z) {
-    return (marks[bounds.index(x, y, z)] & SLOW) != 0;
+  /** The blocks as last published. Any thread may ask. */
+  public BlockView now() {
+    return latest;
   }
 }

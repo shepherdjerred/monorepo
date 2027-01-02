@@ -194,8 +194,10 @@ The courses are `drill` (attackers alone), `craters` (the same under
 shellfire), `battle` (two sides) and `shelled` (two sides under shellfire).
 `--size`, `--gear`, `--every` and `--radius` change a course, `--from` picks the
 first seed, and `--threads` goes up to 4. `--replay` writes each battle as JSON
-and as an HTML page to open in a browser. The bodies, blows and blocks are simulated, so compare lab
-runs with each other and confirm a result on a real server.
+and as an HTML page to open in a browser. Blasts hurt both sides and sappers carry
+their charges; engineers, turrets and beasts are missing. The bodies, blows and
+blocks are simulated, so compare lab runs with each other and confirm a result
+on a real server.
 
 The plugin and client each run build, typecheck and lint in order under
 separate Turbo cache keys. Changes to shared build logic or the client wire

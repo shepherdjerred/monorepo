@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.war.adapter.paper;
 
 import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
+import com.shepherdjerred.thestorm.war.domain.Charge;
 import com.shepherdjerred.thestorm.war.domain.Flight;
 import com.shepherdjerred.thestorm.war.domain.Point;
 import com.shepherdjerred.thestorm.war.domain.Side;
@@ -31,12 +32,6 @@ import org.bukkit.util.Vector;
 /** What blows up: bomb arrows, thrown satchels and sappers. */
 final class Blasts {
 
-  /** How close a sapper gets before it lights its fuse. */
-  private static final double SAPPER_REACH = 3;
-
-  /** A blast hurts fighters as many blocks away as this many times its power. */
-  private static final double REACH_PER_POWER = 2;
-
   /** How long an arrow is followed to see where it lands. */
   private static final int FLIGHT_TICKS = 80;
 
@@ -46,14 +41,14 @@ final class Blasts {
   private static final double THROW = 0.9;
   private static final int TICKS = 20;
 
-  /** A sapper's burning fuse: where it is, and how many seconds are left. */
-  private record Fuse(Location at, double left) {}
+  /** A lit charge, and where its sapper was last. */
+  private record Carried(Location at, Charge charge) {}
 
   private final WarConfig.Explosives rules;
   private final Ranks ranks;
   private final Turrets turrets;
   private final Tags tags;
-  private final Map<UUID, Fuse> fuses = new HashMap<>();
+  private final Map<UUID, Carried> charges = new HashMap<>();
   private int blasts;
   private double harm = 1;
 
@@ -114,40 +109,35 @@ final class Blasts {
     blocks.removeIf(block -> block.getState(false) instanceof TileState && !turrets.is(block));
   }
 
-  /**
-   * Burns the sapper's fuse, lighting it beside an enemy; it blows up with its charge. It neither
-   * lights the fuse nor lets it burn out with more friends than enemies in reach: then it puts it
-   * out, and may light it again.
-   */
+  /** Has a sapper see to its charge for {@code seconds}, and blow up with it in the end. */
   void sap(LivingEntity sapper, Side side, double seconds) {
     var at = sapper.getLocation();
     var id = sapper.getUniqueId();
-    var fuse = fuses.get(id);
-    if (fuse == null) {
-      if (!foeAt(side, at) || !toll(sapper, side).worthIt()) return;
-      fuses.put(id, new Fuse(at, rules.satchel().fuseSeconds()));
-      sapper.getWorld().playSound(at, Sound.ENTITY_CREEPER_PRIMED, 1.5F, 1);
-      return;
+    var carried = charges.get(id);
+    var charge = carried == null ? new Charge(rules.satchel().fuseSeconds()) : carried.charge();
+    var change = charge.step(() -> foeAt(side, at), () -> toll(sapper, side), seconds);
+    if (charge.burning()) charges.put(id, new Carried(at, charge));
+    else charges.remove(id);
+    switch (change) {
+      case NONE -> {}
+      case LIT -> sapper.getWorld().playSound(at, Sound.ENTITY_CREEPER_PRIMED, 1.5F, 1);
+      case BURNING -> burn(at);
+      case PUT_OUT -> sapper.getWorld().playSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1, 1);
+      case BLOWN -> {
+        burn(at);
+        blast(sapper, at.add(0, 0.5, 0), rules.satchel().power());
+        if (!sapper.isDead()) sapper.setHealth(0);
+      }
     }
-    sapper
-        .getWorld()
-        .spawnParticle(Particle.FLAME, at.clone().add(0, 1.2, 0), 8, 0.3, 0.4, 0.3, 0.02);
-    if (fuse.left() > seconds) {
-      fuses.put(id, new Fuse(at, fuse.left() - seconds));
-      return;
-    }
-    fuses.remove(id);
-    if (!toll(sapper, side).worthIt()) {
-      sapper.getWorld().playSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1, 1);
-      return;
-    }
-    blast(sapper, at.add(0, 0.5, 0), rules.satchel().power());
-    if (!sapper.isDead()) sapper.setHealth(0);
+  }
+
+  private static void burn(Location at) {
+    at.getWorld().spawnParticle(Particle.FLAME, at.clone().add(0, 1.2, 0), 8, 0.3, 0.4, 0.3, 0.02);
   }
 
   private boolean foeAt(Side side, Location at) {
-    return ranks.nearestFoe(side, at, SAPPER_REACH).isPresent()
-        || turrets.near(side.other(), at, SAPPER_REACH);
+    return ranks.nearestFoe(side, at, Charge.BESIDE).isPresent()
+        || turrets.near(side.other(), at, Charge.BESIDE);
   }
 
   /** Whom {@code sapper}'s charge would catch besides itself. */
@@ -161,7 +151,7 @@ final class Blasts {
 
   private Toll toll(Side side, Location at, double power, List<LivingEntity> friends) {
     return Toll.of(
-        power * REACH_PER_POWER,
+        Toll.reach(power),
         DoubleStream.concat(distances(friends, at), turrets.distances(side, at)),
         DoubleStream.concat(
             distances(ranks.of(side.other()), at), turrets.distances(side.other(), at)));
@@ -220,17 +210,17 @@ final class Blasts {
         dangers.add(danger(tnt.getLocation(), tnt.getYield(), Optional.empty()));
       }
     }
-    fuses.forEach((sapper, fuse) ->
-        dangers.add(danger(fuse.at(), rules.satchel().power(), Optional.of(sapper))));
+    charges.forEach((sapper, lit) ->
+        dangers.add(danger(lit.at(), rules.satchel().power(), Optional.of(sapper))));
     return dangers;
   }
 
   private static Danger danger(Location at, double power, Optional<UUID> carrier) {
-    return new Danger(new Spot(at.getX(), at.getY(), at.getZ()), power * REACH_PER_POWER, carrier);
+    return new Danger(new Spot(at.getX(), at.getY(), at.getZ()), Toll.reach(power), carrier);
   }
 
   /** A sapper beaten before it blew up takes its fuse with it. */
   void defuse(UUID sapper) {
-    fuses.remove(sapper);
+    charges.remove(sapper);
   }
 }

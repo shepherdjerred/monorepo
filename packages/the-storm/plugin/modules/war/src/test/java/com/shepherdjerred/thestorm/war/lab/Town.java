@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Workshare;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import com.shepherdjerred.thestorm.war.domain.Tile;
 import com.shepherdjerred.thestorm.war.domain.WarConfig;
@@ -115,6 +116,6 @@ record Town(String name, Landscape land, BattleBots.Field field, WarConfig.Area 
   }
 
   Surveyed survey() {
-    return Surveyed.of(field, land.blocks(), System::nanoTime);
+    return Surveyed.of(field, land.blocks().publish(), Workshare.ALONE, System::nanoTime);
   }
 }

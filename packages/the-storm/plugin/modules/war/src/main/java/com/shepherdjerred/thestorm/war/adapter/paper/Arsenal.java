@@ -38,9 +38,10 @@ final class Arsenal {
     this.setup = setup;
     this.tags = setup.kits().tags();
     this.ranks = ranks;
-    turrets = new Turrets(rules.turret(), ranks, tags, setup.site().plot()::covers);
+    var works = new Works(setup.site().plot()::covers, battle);
+    turrets = new Turrets(rules.turret(), ranks, tags, works);
     beasts = new Beasts(rules.beasts(), ranks, battle);
-    engineers = new Engineers(ranks, turrets);
+    engineers = new Engineers(ranks, turrets, works);
     blasts = new Blasts(rules.explosives(), ranks, turrets, tags);
   }
 

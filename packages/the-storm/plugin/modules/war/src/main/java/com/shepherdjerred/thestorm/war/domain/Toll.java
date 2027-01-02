@@ -10,6 +10,11 @@ import java.util.stream.DoubleStream;
  */
 public record Toll(int friends, int foes) {
 
+  /** How far off a blast of {@code power} hurts fighters, in blocks. */
+  public static double reach(double power) {
+    return 2 * power;
+  }
+
   /**
    * The toll of a blast that reaches {@code reach} blocks, among friends and foes that far away.
    */

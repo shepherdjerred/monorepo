@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.adapter.citizens;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.Bodies;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.Grounding;
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.TraversalCapture;
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.TraversalPlayerMock;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
@@ -153,7 +154,7 @@ final class BodyMovementTest {
   private BodyMovement motion(
       TraversalCapture capabilities,
       java.util.function.BiConsumer<org.bukkit.entity.Player, org.bukkit.util.Vector> doors) {
-    return new BodyMovement(capabilities, doors, world::collides);
+    return new BodyMovement(capabilities, doors, world::collides, Grounding.CENTRE);
   }
 
   @Test
@@ -270,6 +271,44 @@ final class BodyMovementTest {
     assertThat(player.getVelocity().getX()).isZero();
     assertThat(player.getVelocity().getZ()).isZero();
     assertThat(doorRequests).hasSize(2);
+  }
+
+  @Test
+  void onlyABattlesBodyStandsWithAQuarterOfABlockUnderIt() {
+    world.getBlockAt(2, 0, 2).setType(Material.STONE);
+    world.getBlockAt(6, 0, 2).setType(Material.STONE_SLAB);
+    world.getBlockAt(10, 0, 2).setType(Material.OAK_FENCE);
+    var player = TraversalPlayerMock.add(server, "on-the-edge");
+    player.teleport(new Location(world, 3.05, 1, 2.5));
+    assertThat(Grounding.FOOTPRINT.stands(player)).isTrue();
+    assertThat(Grounding.CENTRE.stands(player)).isFalse();
+    player.teleport(new Location(world, 3.31, 1, 2.5));
+    assertThat(Grounding.FOOTPRINT.stands(player)).isFalse();
+    player.teleport(new Location(world, 7.05, 0.5, 2.5));
+    assertThat(Grounding.FOOTPRINT.stands(player)).isTrue();
+    player.teleport(new Location(world, 10.5, 1.5, 2.5));
+    assertThat(Grounding.FOOTPRINT.stands(player)).isTrue();
+  }
+
+  @Test
+  void aBattlesBodyKeepsItsFootSpeedOnAnEdge() {
+    world.getBlockAt(2, 0, 2).setType(Material.STONE);
+    world.getBlockAt(2, 0, 3).setType(Material.STONE);
+    var player = TraversalPlayerMock.add(server, "edge-walker");
+    var target =
+        new Bodies.MotionTarget(
+            new Location(world, 2.5, 1, 2.5), false, Hop.WALK, Optional.empty());
+    var speeds = new java.util.ArrayList<Double>();
+    for (var grounding : Grounding.values()) {
+      player.teleport(new Location(world, 3.05, 1, 2.5));
+      player.setVelocity(new org.bukkit.util.Vector());
+      var motion =
+          new BodyMovement(
+              survival(Optional.empty()), (body, heading) -> {}, world::collides, grounding);
+      assertThat(motion.move(player, target)).isEqualTo(MovementSafety.Reason.CLEAR);
+      speeds.add(-player.getVelocity().getX());
+    }
+    assertThat(speeds.getLast()).isGreaterThan(speeds.getFirst() * 2);
   }
 
   @Test

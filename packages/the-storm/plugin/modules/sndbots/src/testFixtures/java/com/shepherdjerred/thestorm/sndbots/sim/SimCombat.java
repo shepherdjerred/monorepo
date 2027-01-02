@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.world.Stimulus;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.SplittableRandom;
 
 /**
@@ -26,6 +27,8 @@ final class SimCombat {
   private static final double KNOCKBACK = 0.4;
   private static final double SPRINT_KNOCKBACK = 0.5;
   private static final double CRITICAL = 1.5;
+
+  private static final List<Vec3> EXPOSED = exposed();
 
   private final BlockGrid blocks;
   private final Collection<SimFighter> fighters;
@@ -60,7 +63,8 @@ final class SimCombat {
     attacker.stomach.tire(Stomach.ATTACKING);
     var falling = !body.onGround && body.fallDistance > 0 && !body.sprinting;
     var damage = attacker.arms.damage() * (0.2 + charge * charge * 0.8) * (falling ? CRITICAL : 1);
-    if (!hurt(new Blow(attacker.body, victim, damage, SimBody.Cause.MELEE), tick)) return;
+    if (!hurt(new Blow(Optional.of(attacker.body), victim, damage, SimBody.Cause.MELEE), tick))
+      return;
     knock(victim.body, victim.body.pos.minus(body.pos), KNOCKBACK);
     if (body.sprinting) {
       knock(victim.body, body.look.direction(), SPRINT_KNOCKBACK);
@@ -69,13 +73,59 @@ final class SimCombat {
     }
   }
 
+  /** Hurts everybody in reach of a blast, less the further off and the better covered they are. */
+  void blast(Vec3 at, double power, long tick) {
+    var reach = 2 * power;
+    for (var victim : fighters) {
+      var body = victim.body;
+      var distance = body.pos.distance(at);
+      if (!body.alive || distance > reach) continue;
+      var impact = (1 - distance / reach) * exposure(body, at);
+      if (impact <= 0) continue;
+      var damage = Math.floor((impact * impact + impact) * 3.5 * reach + 1);
+      var away = body.pos.plus(0, CombatantView.EYE_HEIGHT, 0).minus(at);
+      if (hurt(new Blow(Optional.empty(), victim, damage, SimBody.Cause.OTHER), tick)
+          && body.alive) {
+        body.velocity = body.velocity.plus(away.normalized().scale(impact));
+        body.onGround = false;
+      }
+    }
+  }
+
+  /** The share of {@code body} a blast at {@code from} reaches in a straight line. */
+  private double exposure(SimBody body, Vec3 from) {
+    var clear = 0;
+    for (var point = 0; point < EXPOSED.size(); point++) {
+      var to = body.pos.plus(EXPOSED.get(point));
+      if (blocks.raycast(from, to, VoxelGrid.Layer.MOVEMENT).isEmpty()) clear++;
+    }
+    return (double) clear / EXPOSED.size();
+  }
+
+  /** Points all over a standing body, from its feet. */
+  private static List<Vec3> exposed() {
+    var points = new ArrayList<Vec3>();
+    for (var y = 0.05; y < 1.8; y += 0.43) {
+      for (var x = -0.25; x <= 0.25; x += 0.25) {
+        for (var z = -0.25; z <= 0.25; z += 0.25) points.add(new Vec3(x, y, z));
+      }
+    }
+    return List.copyOf(points);
+  }
+
   private static double charge(SimFighter attacker, long tick) {
     if (attacker.lastSwing < 0) return 1;
     var full = 20 / attacker.arms.swingsPerSecond();
     return Math.clamp((tick - attacker.lastSwing + 0.5) / full, 0, 1);
   }
 
-  private record Blow(SimBody from, SimFighter victim, double damage, SimBody.Cause cause) {}
+  /**
+   * A hit.
+   *
+   * @param from whose it is, which its victim then knows; nobody's when a blast did it
+   */
+  private record Blow(
+      Optional<SimBody> from, SimFighter victim, double damage, SimBody.Cause cause) {}
 
   /** Lands {@code blow}; false when its victim was hurt as badly a moment ago. */
   private boolean hurt(Blow blow, long tick) {
@@ -86,9 +136,9 @@ final class SimCombat {
     var fresh = recent ? blow.damage() - victim.lastDamage : blow.damage();
     victim.lastDamage = blow.damage();
     victim.stomach.tire(Stomach.BEING_HURT);
-    body.struck(blow.from().id, tick, blow.from().pos);
+    blow.from().ifPresent(from -> body.struck(from.id, tick, from.pos));
     body.hurt(fresh * unprotected(victim.arms, fresh), tick, blow.cause());
-    sounds.hit(blow.from(), body, tick);
+    blow.from().ifPresent(from -> sounds.hit(from, body, tick));
     return !recent;
   }
 
@@ -106,6 +156,14 @@ final class SimCombat {
     var up = victim.onGround ? Math.min(KNOCKBACK, was.y() / 2 + strength) : was.y();
     victim.velocity = new Vec3(was.x() / 2 + push.x(), up, was.z() / 2 + push.z());
     victim.onGround = false;
+  }
+
+  /** Changing what is held lowers a drawn bow, and the new weapon has to recharge. */
+  void select(SimFighter bot, int slot, long tick) {
+    if (bot.body.heldSlot == slot) return;
+    bot.body.heldSlot = slot;
+    bot.lastSwing = tick;
+    lower(bot);
   }
 
   /** Raises what is held; only a bow with arrows does anything. */
@@ -157,7 +215,7 @@ final class SimCombat {
     var victim = fighters.stream().filter(other -> other.body == struck).findFirst().orElseThrow();
     var damage = (int) Math.ceil(2 * arrow.vel.length());
     if (arrow.damage > 1) damage += random.nextInt(damage / 2 + 2);
-    if (hurt(new Blow(arrow.shooter, victim, damage, SimBody.Cause.ARROW), tick)) {
+    if (hurt(new Blow(Optional.of(arrow.shooter), victim, damage, SimBody.Cause.ARROW), tick)) {
       knock(struck, arrow.vel, KNOCKBACK);
     }
   }

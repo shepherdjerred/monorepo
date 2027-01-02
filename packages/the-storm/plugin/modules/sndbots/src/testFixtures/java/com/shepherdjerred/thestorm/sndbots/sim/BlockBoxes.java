@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.sndbots.sim;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.AABB;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
 import com.shepherdjerred.thestorm.sndbots.domain.map.StairQuarters;
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ final class BlockBoxes {
 
   private BlockBoxes() {}
 
-  static List<AABB> of(BlockGrid.Block block) {
+  static List<AABB> of(Block block) {
     return BOXES.get(block.shape().code() * (StairQuarters.ALL + 1) + block.halfSteps());
   }
 

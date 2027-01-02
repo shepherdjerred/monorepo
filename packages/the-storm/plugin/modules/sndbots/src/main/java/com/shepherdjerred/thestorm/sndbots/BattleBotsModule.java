@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.sndbots.adapter.citizens.CitizensBodies;
 import com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles;
 import com.shepherdjerred.thestorm.sndbots.adapter.content.SndBotsConfig;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.Grounding;
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.PaperBattleBots;
 import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
 import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
@@ -42,7 +43,8 @@ public final class BattleBotsModule implements StormModule {
             context.plugin(),
             REGISTRY,
             respawned -> {},
-            new SnapshotCapture.Capabilities(player -> Optional.empty(), context.time()));
+            new SnapshotCapture.Capabilities(
+                player -> Optional.empty(), context.time(), Grounding.FOOTPRINT));
     var battles =
         new PaperBattleBots(
             context,

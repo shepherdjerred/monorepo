@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -59,9 +60,11 @@ final class FakeBattleBots implements BattleBots {
   private final int y;
   final Map<UUID, String> sides = new HashMap<>();
   final Set<UUID> living = new HashSet<>();
+  final List<Spot> changed = new ArrayList<>();
   int opened;
   int closed;
   boolean stuck;
+  boolean lost;
 
   FakeBattleBots(ServerMock server, WorldMock world, int y) {
     this.server = server;
@@ -107,6 +110,7 @@ final class FakeBattleBots implements BattleBots {
 
     @Override
     public boolean alive(UUID id) {
+      if (lost) throw new IllegalStateException("the battlefield cannot be read");
       return living.contains(id);
     }
 
@@ -131,6 +135,11 @@ final class FakeBattleBots implements BattleBots {
 
     @Override
     public void avoid(List<Danger> dangers) {}
+
+    @Override
+    public void changed(Spot at) {
+      changed.add(at);
+    }
 
     @Override
     public Vitals vitals() {

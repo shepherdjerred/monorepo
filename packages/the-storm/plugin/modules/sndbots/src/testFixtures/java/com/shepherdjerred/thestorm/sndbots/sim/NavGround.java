@@ -10,7 +10,7 @@ record NavGround(NavArtifact nav) implements SimGround {
 
   /** The graph retains actual bottom-slab support heights despite the coarse movement bitset. */
   @Override
-  public double top(BlockPos block) {
+  public double top(BlockPos block, Vec3 feet) {
     if (!nav.grid().bounds().contains(block) || !nav.grid().blocksMovement(block))
       return Double.NEGATIVE_INFINITY;
     var above = block.up();

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
+import com.shepherdjerred.thestorm.sndbots.app.PoolShare;
 import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
@@ -58,6 +59,10 @@ final class BattleField {
   }
 
   private BattleBots.Survey bake(BattleBots.Field field, Map<Cell, ChunkSnapshot> chunks) {
-    return Surveyed.of(field, new ChunkClassification(chunks, Surveyed.bounds(field)), nanoClock);
+    return Surveyed.of(
+        field,
+        ChunkBlocks.read(chunks, Surveyed.bounds(field), new BlockStates()),
+        new PoolShare(compute),
+        nanoClock);
   }
 }
