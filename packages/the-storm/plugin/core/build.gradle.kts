@@ -89,6 +89,9 @@ dependencies {
   api(lib("jackson-yaml"))
   api(lib("jooq"))
   compileOnly(lib("bluemap-api"))
+  // Grim (GPL) is a runtime plugin: its movement checks pause while the server moves a player.
+  compileOnly(lib("grim")) { isTransitive = false }
+  testImplementation(lib("grim")) { isTransitive = false }
   testImplementation(lib("bluemap-api"))
   testImplementation(lib("mockito"))
   implementation(lib("flyway-core"))

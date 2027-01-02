@@ -1,32 +1,44 @@
-package com.shepherdjerred.thestorm.shards.adapter.paper;
+package com.shepherdjerred.thestorm.core.world;
 
-import com.shepherdjerred.thestorm.shards.domain.PlacedPositions;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
- * Remembers which shard-source blocks (ores) a player placed, in the chunk's persistent data, so
- * silk-touched ore cannot be placed and mined again for another roll. The chunk saves the set with
- * the world; nothing touches the database.
+ * Remembers which blocks a player placed, in the chunk's persistent data, so a block that gives a
+ * reward when the world made it cannot be picked up, placed and broken again for another. The chunk
+ * saves the set with the world; nothing touches the database. Each caller has its own key and tells
+ * it which blocks were placed or moved.
  */
-final class PlacedBlocks {
+public final class PlacedBlocks {
 
   private final NamespacedKey key;
 
-  PlacedBlocks(NamespacedKey key) {
+  public PlacedBlocks(NamespacedKey key) {
     this.key = key;
   }
 
-  boolean isPlaced(Block block) {
+  public boolean isPlaced(Block block) {
     return PlacedPositions.contains(positions(block), packed(block));
   }
 
-  void markPlaced(Block block) {
+  public void markPlaced(Block block) {
     store(block, PlacedPositions.with(positions(block), packed(block)));
   }
 
-  void clear(Block block) {
+  /**
+   * A piston could launder a placed block into an unmarked position, so a block a piston moves
+   * counts as placed. Both neighbours along the axis are marked because the retract event's
+   * direction is not the direction of travel on every server version; over-marking only costs a
+   * natural block its reward.
+   */
+  public void markMoved(Block block, BlockFace direction) {
+    markPlaced(block.getRelative(direction));
+    markPlaced(block.getRelative(direction.getOppositeFace()));
+  }
+
+  public void clear(Block block) {
     var positions = positions(block);
     var packed = packed(block);
     if (PlacedPositions.contains(positions, packed)) {

@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.shards.domain;
+package com.shepherdjerred.thestorm.core.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
