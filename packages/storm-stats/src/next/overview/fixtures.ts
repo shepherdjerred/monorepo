@@ -210,7 +210,7 @@ export const highlights: HighlightsResponse = {
       text: "On Dec 26. Tier IV or better has been forged 2 times.",
       href: "/adventure#shards",
       action: "Storm Shards",
-      backdrop: { kind: "world", world: "world", fromAbove: false },
+      backdrop: { kind: "world", world: "world_nether", fromAbove: false },
       player: alex,
       item: "netherite_sword",
     },
