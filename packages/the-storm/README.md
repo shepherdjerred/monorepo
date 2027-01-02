@@ -1222,7 +1222,28 @@ in the strict `skyplay.json` and its messages in `copy/skyplay.yml`.
   The Fishing skill's extra catch never copies an item the plugin made, except its fish.
   A hook above an island behaves as vanilla's does.
 
-`tests/full/skylands/fishing.e2e.test.ts` tries it on a real server.
+- **Glider races:** three courses between skyports, each with a board at its start
+  that shows the fastest times and opens the list of courses, as `/race` does. Every
+  racer waits on the deck, leaves from the same point at the same speed and wears the
+  same loaned glider. There are no rockets: the start and every ring give a racer the
+  speed `push` along their view. Rings count only in order. The clock runs from the
+  first ring to the last, and the moment of each is worked out from where the ring lay
+  between two positions of the racer, not from the tick the server heard of it.
+  - Belongings go into a stored snapshot before the race, as in the arena. Finishing,
+    missing a ring, landing, `/race leave`, dying, quitting, a stopped server and a
+    crash all end with the racer back at the start as they were. A racer is in
+    adventure mode, so movement items, fishing and skills do nothing; they cannot be
+    hurt, teleported, or given or robbed of anything.
+  - `RaceAccess` hides `/race` from everyone `WorldEntry` refuses, and sends the
+    commands again within two seconds of that changing.
+  - Nobody can build within `clear` blocks of the line between the rings.
+  - A player's best time belongs to the course's `id`. Give a course that is laid out
+    anew a new `id`, so old times do not count for it.
+  - `CoursesTest` flies every shipped course through the generated world with the
+    client's elytra movement. Run it after changing a course or the Skylands plan.
+
+`tests/full/skylands/fishing.e2e.test.ts` and `tests/skygear-restart/races.e2e.test.ts`
+try both on a real server.
 
 ## NPCs and the town watch
 
