@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 import { Sparkline } from "@shepherdjerred/storm-stats/next/ui/charts/sparkline.tsx";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
-import { ItemLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
+import {
+  GameItemLink,
+  gameItemName,
+} from "@shepherdjerred/storm-stats/next/items/item-link.tsx";
 import {
   PRICE_LINE_MIN_DAYS,
   type EconomyMarketResponse,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
-import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatPrice, SHOP_KINDS } from "./format.ts";
 
@@ -56,10 +58,10 @@ export function Prices({
           const where = `${line.direction === "buy" ? "Bought at" : "Sold to"} ${SHOP_KINDS[line.kind].toLowerCase()}`;
           return (
             <li key={line.material}>
-              <ItemLink id={line.material} />
+              <GameItemLink id={line.material} />
               <span className="stormMuted">{where}</span>
               <Sparkline
-                label={`${inWords(line.material)} price`}
+                label={`${gameItemName(line.material)} price`}
                 points={lastPaid(line.days)}
                 format={formatPrice}
               />
