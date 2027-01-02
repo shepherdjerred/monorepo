@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StatTiles } from "@shepherdjerred/storm-theme/react";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import type { SearchAndDestroy } from "@shepherdjerred/storm-stats/shared/next/games.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 export function FirstKill({
   record,
