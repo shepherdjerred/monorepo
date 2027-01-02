@@ -9,7 +9,10 @@ const ControlSchema = z.strictObject({ access: AccessSchema.nullable() });
 
 export type SkylandsAccess = z.infer<typeof AccessSchema>;
 
-/** The Flags snapshot, holding who may enter Skylands. Every test player may, until a spec says otherwise. */
+/**
+ * The Flags snapshot, holding who may enter Skylands. Open at first, so a player needs both boss
+ * kills; `admit` lists the players a spec sends there.
+ */
 export class SkylandsAccessFlag {
   private access: SkylandsAccess | null = { open: true, players: [] };
   private revision = 1;

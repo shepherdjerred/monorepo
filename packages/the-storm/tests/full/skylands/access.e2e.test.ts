@@ -7,58 +7,19 @@ import {
   waitForMessage,
   waitUntil,
 } from "#e2e/harness/bot.ts";
-import { brainControlUrl } from "#e2e/harness/fake-brain.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
-import type { SkylandsAccess } from "#e2e/harness/brain/skylands-access.ts";
+import {
+  accessRefresh,
+  admit,
+  arrives,
+  inSkylands,
+  send,
+  setAccess,
+} from "#e2e/harness/skylands/entry.ts";
 
 const closed = /Skylands is being rebuilt/u;
 // Open sky, clear of the protected arrival area.
 const inside = "execute in minecraft:skylands";
-/** The list is read, and players are sent out, every ten seconds. */
-const refresh = 30_000;
-
-async function setAccess(
-  port: number,
-  access: SkylandsAccess | null,
-): Promise<void> {
-  const response = await fetch(
-    brainControlUrl(port, "/v1/__control/skylands"),
-    {
-      method: "POST",
-      body: JSON.stringify({ access }),
-    },
-  );
-  expect(response.ok).toBe(true);
-}
-
-function admit(port: number, ...bots: Bot[]): Promise<void> {
-  return setAccess(port, {
-    open: false,
-    players: bots.map((bot) => bot.username),
-  });
-}
-
-async function inSkylands(rcon: RconClient, name: string): Promise<boolean> {
-  const reply = await rcon.command(`data get entity ${name} Dimension`);
-  return reply.includes("minecraft:skylands");
-}
-
-/** An operator teleport, which asks no travel feature first. */
-function send(rcon: RconClient, name: string): Promise<string> {
-  return rcon.command(`${inside} run minecraft:tp ${name} 1000.5 251 1000.5`);
-}
-
-async function arrives(rcon: RconClient, name: string): Promise<void> {
-  await waitUntil(
-    `${name} is let into Skylands`,
-    async () => {
-      if (await inSkylands(rcon, name)) return true;
-      await send(rcon, name);
-      return false;
-    },
-    refresh,
-  );
-}
 
 async function refused(bot: Bot, command: () => unknown): Promise<void> {
   const told = waitForMessage(bot, closed, 20_000);
@@ -96,14 +57,14 @@ test("only listed players get into Skylands, by any route, and losing access mov
     await arrives(rcon, listed);
     await arrives(rcon, outsider);
     for (const player of [bot, secondBot]) {
-      const saved = waitForMessage(player, /Home sky/u, refresh);
+      const saved = waitForMessage(player, /Home sky/u, accessRefresh);
       player.chat("/sethome sky");
       await saved;
     }
     await rcon.command(`${inside} run spawnpoint ${outsider} 1000 251 1000`);
 
     // Taken off the list while inside.
-    const sentOut = waitForMessage(secondBot, closed, refresh);
+    const sentOut = waitForMessage(secondBot, closed, accessRefresh);
     await admit(brain.port, bot);
     await sentOut;
     await waitUntil(
@@ -138,7 +99,7 @@ test("only listed players get into Skylands, by any route, and losing access mov
         await secondBot.waitForTicks(20);
         return false;
       },
-      refresh,
+      accessRefresh,
     );
     expect(await inSkylands(rcon, outsider)).toBe(false);
 
@@ -174,5 +135,76 @@ test("only listed players get into Skylands, by any route, and losing access mov
     await setAccess(brain.port, { open: true, players: [] });
     await rcon.command(`${inside} run forceload remove 1000 1000`);
     if (returning !== undefined) await disconnectBot(returning);
+  }
+}, 240_000);
+
+/** Puts a boss that does nothing beside the player; the first blow is `helper`'s, the last `killer`'s. */
+async function defeat(
+  rcon: RconClient,
+  boss: "wither" | "ender_dragon",
+  [helper, killer]: readonly [string, string],
+): Promise<void> {
+  const tag = `entry_${boss}`;
+  const target = `@e[type=minecraft:${boss},tag=${tag},limit=1]`;
+  await rcon.command(
+    `execute at ${killer} run minecraft:summon minecraft:${boss} ~ ~20 ~ {NoAI:1b,Silent:1b,Tags:["${tag}"]}`,
+  );
+  for (const [player, amount] of [
+    [helper, 5],
+    [killer, 10_000],
+  ] as const) {
+    await rcon.command(
+      `minecraft:damage ${target} ${amount.toString()} minecraft:player_attack by ${player}`,
+    );
+    // A creature just hit takes nothing more for half a second.
+    await waitUntil("the boss can be hit again", async () => {
+      const reply = await rcon.command(`data get entity ${target} HurtTime`);
+      return !/data: [1-9]/u.test(reply);
+    });
+  }
+  await rcon.command(`minecraft:kill @e[type=minecraft:${boss},tag=${tag}]`);
+}
+
+test("once open, Skylands takes both bosses, and helping with a fight is enough", async ({
+  brain,
+  rcon,
+  bot,
+  secondBot,
+}) => {
+  const helper = bot.username;
+  const killer = secondBot.username;
+  const both = /first help defeat the Wither and the Ender Dragon/u;
+  const dragon = /first help defeat the Ender Dragon\./u;
+  try {
+    await buildPlatform(rcon);
+    // A tester who is inside when Skylands opens has to earn it like everybody else.
+    await admit(brain.port, bot);
+    await arrives(rcon, helper);
+    const sentOut = waitForMessage(bot, both, accessRefresh);
+    await setAccess(brain.port, { open: true, players: [helper] });
+    await sentOut;
+    await waitUntil(
+      "the tester is moved out",
+      async () => !(await inSkylands(rcon, helper)),
+    );
+
+    await rcon.command(
+      `execute in minecraft:frontier run minecraft:tp ${helper} 800.5 -60 800.5`,
+    );
+    await rcon.command(`minecraft:tp ${killer} ${helper}`);
+    await defeat(rcon, "wither", [helper, killer]);
+    for (const player of [bot, secondBot]) {
+      const told = waitForMessage(player, dragon, 20_000);
+      await send(rcon, player.username);
+      await told;
+      expect(await inSkylands(rcon, player.username)).toBe(false);
+    }
+
+    await defeat(rcon, "ender_dragon", [helper, killer]);
+    await arrives(rcon, helper);
+    await arrives(rcon, killer);
+  } finally {
+    await setAccess(brain.port, { open: true, players: [] });
+    await rcon.command(`${inside} run forceload remove 1000 1000`);
   }
 }, 240_000);

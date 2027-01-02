@@ -55,7 +55,7 @@ public final class WorldEntryListener implements Listener {
     var from = event.getFrom().getWorld();
     var to = event.getTo().getWorld();
     if (to == null || to.equals(from) || !Humans.isHuman(player)) return;
-    var refusal = entry.refusal(player.getName(), to.getName());
+    var refusal = entry.refusal(player, to.getName());
     if (refusal.isEmpty()) return;
     tell(player, refusal.orElseThrow().message());
     // A match that ends puts its players back where they came from, and then their items, whether
@@ -71,7 +71,7 @@ public final class WorldEntryListener implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST)
   void respawn(PlayerRespawnEvent event) {
     var world = event.getRespawnLocation().getWorld();
-    if (world == null || entry.refusal(event.getPlayer().getName(), world.getName()).isEmpty()) {
+    if (world == null || entry.refusal(event.getPlayer(), world.getName()).isEmpty()) {
       return;
     }
     entry.refuge().ifPresent(event::setRespawnLocation);
@@ -80,10 +80,13 @@ public final class WorldEntryListener implements Listener {
   /** A player who logged out inside and has lost access since. Runs off the main thread. */
   @EventHandler(priority = EventPriority.HIGHEST)
   void login(AsyncPlayerSpawnLocationEvent event) {
-    var name = event.getConnection().getProfile().getName();
+    var profile = event.getConnection().getProfile();
+    var id = profile.getId();
+    var name = profile.getName();
     var world = event.getSpawnLocation().getWorld();
-    if (name == null || world == null) return;
-    if (entry.refusal(name, world.getName()).filter(WorldEntry.Refusal::settled).isEmpty()) return;
+    if (id == null || name == null || world == null) return;
+    var refusal = entry.refusal(new WorldEntry.Visitor(id, name), world.getName());
+    if (refusal.filter(WorldEntry.Refusal::settled).isEmpty()) return;
     entry.refuge().ifPresent(event::setSpawnLocation);
   }
 
@@ -92,9 +95,7 @@ public final class WorldEntryListener implements Listener {
     for (var player : server.getOnlinePlayers()) {
       if (player.isDead() || !Humans.isHuman(player)) continue;
       var refusal =
-          entry
-              .refusal(player.getName(), player.getWorld().getName())
-              .filter(WorldEntry.Refusal::settled);
+          entry.refusal(player, player.getWorld().getName()).filter(WorldEntry.Refusal::settled);
       var refuge = entry.refuge();
       if (refusal.isEmpty() || refuge.isEmpty()) continue;
       player.leaveVehicle();

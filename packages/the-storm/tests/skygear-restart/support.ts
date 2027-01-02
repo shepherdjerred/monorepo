@@ -10,6 +10,7 @@ import { z } from "zod";
 import { connectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
 import { ClearCountOutputSchema } from "#e2e/harness/rcon-output.ts";
+import { arrives } from "#e2e/harness/skylands/entry.ts";
 import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
 
 // Two stone banks with a gap of twelve blocks over empty air.
@@ -203,7 +204,10 @@ export async function inSkylands(
   return rcon.command(`execute in minecraft:skylands run ${command}`);
 }
 
-/** Sends the player to open Skylands sky, clear of every protected place, onto two banks. */
+/**
+ * Sends the player to open Skylands sky, clear of every protected place, onto two banks. Call
+ * `admit` for them first.
+ */
 export async function standInSkylands(
   rcon: RconClient,
   bot: Bot,
@@ -216,6 +220,7 @@ export async function standInSkylands(
   );
   await inSkylands(rcon, "fill 993 250 993 1004 250 1007 minecraft:stone");
   await inSkylands(rcon, "fill 1017 250 993 1023 250 1007 minecraft:stone");
+  await arrives(rcon, bot.username);
   await inSkylands(rcon, `minecraft:tp ${bot.username} 1000.5 251 1000.5`);
   await waitUntil(
     "the player stands in Skylands",

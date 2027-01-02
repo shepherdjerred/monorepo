@@ -25,7 +25,7 @@ public final class EntryGuard {
       if (player == null || world == null || world.equals(player.getWorld())) {
         return Optional.empty();
       }
-      return entry.refusal(player.getName(), world.getName()).map(WorldEntry.Refusal::message);
+      return entry.refusal(player, world.getName()).map(WorldEntry.Refusal::message);
     });
   }
 }

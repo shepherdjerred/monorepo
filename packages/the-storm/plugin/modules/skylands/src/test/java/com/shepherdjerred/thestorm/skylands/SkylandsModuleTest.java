@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.InstantSource;
 import java.util.Map;
+import java.util.UUID;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.Component;
 import org.junit.jupiter.api.AfterEach;
@@ -71,7 +72,7 @@ final class SkylandsModuleTest {
     assertThat(server.getWorld("skylands")).isNull();
     assertThat(generated.isMissing("skylands")).isTrue();
     assertThat(services.find(SkylandsWorld.class)).isEmpty();
-    assertThat(entry.refusal("anyone", "skylands"))
+    assertThat(entry.refusal(new WorldEntry.Visitor(UUID.randomUUID(), "anyone"), "skylands"))
         .contains(new WorldEntry.Refusal(Component.text(SkylandsCopy.entryClosed()), true));
   }
 }

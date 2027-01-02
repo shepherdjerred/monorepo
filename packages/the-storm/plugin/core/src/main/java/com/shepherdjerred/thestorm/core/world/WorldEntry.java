@@ -2,11 +2,13 @@ package com.shepherdjerred.thestorm.core.world;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.entity.Player;
 
 /**
  * Which players may be in which worlds. A module that owns a world restricts it here; travel
@@ -18,11 +20,19 @@ import org.bukkit.Location;
  */
 public final class WorldEntry {
 
-  /** One world's rule. Players are named, because that is what an operator's list holds. */
+  /**
+   * Somebody who wants to be in a world.
+   *
+   * @param id what the server records about a player is filed under this
+   * @param name what an operator's list holds
+   */
+  public record Visitor(UUID id, String name) {}
+
+  /** One world's rule. */
   @FunctionalInterface
   public interface Rule {
-    /** Why the player named {@code player} may not be in this world, or empty to admit them. */
-    Optional<Refusal> refusal(String player);
+    /** Why {@code visitor} may not be in this world, or empty to admit them. */
+    Optional<Refusal> refusal(Visitor visitor);
   }
 
   /**
@@ -45,10 +55,15 @@ public final class WorldEntry {
     }
   }
 
-  /** Why the player named {@code player} may not be in {@code world}, or empty. */
-  public Optional<Refusal> refusal(String player, String world) {
+  /** Why {@code player} may not be in {@code world}, or empty. */
+  public Optional<Refusal> refusal(Player player, String world) {
+    return refusal(new Visitor(player.getUniqueId(), player.getName()), world);
+  }
+
+  /** Why {@code visitor}, who may not have joined yet, may not be in {@code world}, or empty. */
+  public Optional<Refusal> refusal(Visitor visitor, String world) {
     var rule = rules.get(world);
-    return rule == null ? Optional.empty() : rule.refusal(player);
+    return rule == null ? Optional.empty() : rule.refusal(visitor);
   }
 
   /** Declares where players who may not stay in a world are sent. */

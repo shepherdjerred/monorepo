@@ -14,7 +14,7 @@ final class ClosedWorlds {
   static void tell(Services services, Player player, String world) {
     services
         .find(WorldEntry.class)
-        .flatMap(entry -> entry.refusal(player.getName(), world))
+        .flatMap(entry -> entry.refusal(player, world))
         .ifPresentOrElse(
             refusal -> player.sendMessage(HouseStyle.error(Say.TELEPORT, refusal.message())),
             () -> Say.error(player, Say.TELEPORT, EssentialsCopy.teleportWorldNotLoaded(world)));

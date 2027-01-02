@@ -3,16 +3,20 @@ package com.shepherdjerred.thestorm.skylands;
 import com.shepherdjerred.thestorm.core.flags.FlagSnapshots;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldEntry;
+import com.shepherdjerred.thestorm.skylands.adapter.db.JooqBossKillStore;
+import com.shepherdjerred.thestorm.skylands.adapter.paper.BossKillListener;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.PlaceNames;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.SkylandsTerrain;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.SkylandsWorlds;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.WorldEntryListener;
 import com.shepherdjerred.thestorm.skylands.adapter.remote.FlagsSkylandsAccess;
 import com.shepherdjerred.thestorm.skylands.app.AccessList;
+import com.shepherdjerred.thestorm.skylands.app.BossKills;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
@@ -46,19 +50,48 @@ public final class SkylandsModule implements StormModule {
 
   @Override
   public void enable(ModuleContext context) {
-    context
-        .services()
-        .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
-        .stateless(id());
+    var kills = trackKills(context);
     var config = context.loadConfig("skylands.json", SkylandsConfig.class);
     var assets = context.services().require(SkylandsAssets.class);
     SkylandsWorlds.open(
             context.plugin(), config, () -> SkylandsTerrain.of(context.plugin(), config, assets))
         .ifPresentOrElse(
-            opened -> loaded(context, config, opened), () -> closed(context, config.world()));
+            opened -> loaded(context, config, opened, kills),
+            () -> closed(context, config.world()));
   }
 
-  private void loaded(ModuleContext context, SkylandsConfig config, SkylandsWorlds.Opened opened) {
+  /** Kills count from now on even while the world itself is closed. */
+  private BossKills trackKills(ModuleContext context) {
+    context.database().migrate(id(), SkylandsModule.class.getClassLoader());
+    var kills = new BossKills(new JooqBossKillStore(context.database()), context.time());
+    context.services().require(PlayerResetRegistry.class).register(id(), kills::reset);
+    var _ =
+        kills
+            .load()
+            .whenComplete((_, failure) -> {
+              if (failure != null) context.logger().error("Could not read the boss kills", failure);
+            });
+    var plugin = context.plugin();
+    plugin
+        .getServer()
+        .getPluginManager()
+        .registerEvents(
+            new BossKillListener((player, boss) -> {
+              var _ =
+                  kills
+                      .credit(player, boss)
+                      .whenComplete((_, failure) -> {
+                        if (failure != null) {
+                          context.logger().error("Could not store a {} kill", boss, failure);
+                        }
+                      });
+            }),
+            plugin);
+    return kills;
+  }
+
+  private void loaded(
+      ModuleContext context, SkylandsConfig config, SkylandsWorlds.Opened opened, BossKills kills) {
     var world = opened.world();
     context
         .services()
@@ -75,7 +108,7 @@ public final class SkylandsModule implements StormModule {
           context.services().provide(SkylandsSpots.class, sites.spots());
           naming = PlaceNames.start(context, world, sites.places());
         });
-    guardEntry(context, world.getName());
+    guardEntry(context, world.getName(), new AccessList(kills));
     context
         .logger()
         .info(
@@ -93,10 +126,9 @@ public final class SkylandsModule implements StormModule {
     context.services().require(WorldEntry.class).restrict(world, _ -> Optional.of(refusal));
   }
 
-  private void guardEntry(ModuleContext context, String world) {
+  private void guardEntry(ModuleContext context, String world, AccessList access) {
     var services = context.services();
     var entry = services.require(WorldEntry.class);
-    var access = new AccessList();
     entry.restrict(world, access);
     var listener =
         new WorldEntryListener(entry, services.require(SealedWorlds.class), SkylandsModule::move);

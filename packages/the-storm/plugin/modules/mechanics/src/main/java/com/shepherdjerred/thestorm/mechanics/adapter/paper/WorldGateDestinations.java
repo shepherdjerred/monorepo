@@ -57,7 +57,7 @@ final class WorldGateDestinations {
     return context
         .services()
         .find(WorldEntry.class)
-        .flatMap(entry -> entry.refusal(player.getName(), world))
+        .flatMap(entry -> entry.refusal(player, world))
         .map(WorldEntry.Refusal::message)
         .orElseGet(() -> Component.text(MechanicsCopy.stargateHubWorldUnloaded()));
   }
