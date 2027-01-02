@@ -75,6 +75,27 @@ final class BuildAccessTest {
   }
 
   @Test
+  void steppingOnWhileTheDatabaseAnswersStopsTheRollUp() {
+    var bridge = scene.built().serial().orElseThrow();
+    var walker = scene.harness.player("Walker");
+    walker.teleport(new Location(scene.harness.world, 30.5, 101, 0.5));
+
+    scene.breaks(scene.owner, scene.at(13));
+    walker.teleport(new Location(scene.harness.world, 15.5, 101, 0.5));
+    scene.harness.main.settle();
+    assertThat(scene.slabs()).isEqualTo(scene.pieces.size());
+    assertThat(scene.carried()).isZero();
+    assertThat(scene.harness.store.deployments)
+        .hasEntrySatisfying(bridge, kept -> assertThat(kept.standing()).isTrue());
+
+    walker.teleport(new Location(scene.harness.world, 30.5, 101, 0.5));
+    scene.breaks(scene.owner, scene.at(13));
+    scene.harness.main.settle();
+    assertThat(scene.slabs()).isZero();
+    assertThat(scene.carried()).isEqualTo(1);
+  }
+
+  @Test
   void pistonsCannotMoveIt() {
     scene.built();
     var guard = new HeldBlockGuard(block -> scene.builds.holding(block).isPresent());
