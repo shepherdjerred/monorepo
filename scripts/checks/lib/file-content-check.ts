@@ -54,7 +54,7 @@ export async function runCliFileCheck(
   return { exitCode: await proc.exited, stderr };
 }
 
-export type FileValidator = (
+type FileValidator = (
   content: string,
   filePath: string,
 ) => Promise<string | undefined> | string | undefined;

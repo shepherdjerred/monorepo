@@ -27,7 +27,7 @@ import {
 } from "../lib/file-content-check.ts";
 import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 
-export const HTML_EXTENSIONS: ReadonlySet<string> = new Set(["html", "astro"]);
+const HTML_EXTENSIONS: ReadonlySet<string> = new Set(["html", "astro"]);
 
 const EXCLUDED_PREFIXES: readonly string[] = [
   "sandbox/",
@@ -318,7 +318,7 @@ export function validateAstroContent(content: string): string | undefined {
 }
 
 /** Validate a `.html` or `.astro` file's contents. */
-export async function validateMarkupContent(
+async function validateMarkupContent(
   content: string,
   filePath: string,
 ): Promise<string | undefined> {
