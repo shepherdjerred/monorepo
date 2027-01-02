@@ -47,12 +47,13 @@ export function ServerLayout({
             .filter(({ id }) => id === "health")
             .map((entry) => link(entry)),
         },
-        ...(staff
+        // Staff links and Moderation are granted separately, as in the top bar.
+        ...(staff || moderator
           ? [
               {
                 label: "Staff",
                 links: [
-                  ...STAFF_LINKS,
+                  ...(staff ? STAFF_LINKS : []),
                   ...(moderator ? [MODERATION_LINK] : []),
                 ].map(({ href, title: name }) => ({ href, label: name })),
               },
