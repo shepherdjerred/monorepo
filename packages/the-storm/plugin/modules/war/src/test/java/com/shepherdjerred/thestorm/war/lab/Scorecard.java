@@ -45,6 +45,10 @@ record Scorecard(Outcome outcome, Losses losses, Tally bots, Pace pace) {
     scores.put("Froze 8 s", bots.trouble().frozen());
     scores.put("Would-be rescues", bots.trouble().rescued().size());
     scores.put("Walked / shortest", round(detour()));
+    scores.put("Near their posts (%)", round(100 * near()));
+    var ways = bots.ways();
+    scores.put("Searches a second", round(ways.searches() / outcome.seconds()));
+    scores.put("Kept the map's way", ways.kept() + " of " + (ways.kept() + ways.led()));
     scores.put("Attackers lost", losses.attackers());
     scores.put("Defenders lost", losses.defenders());
     return scores;
@@ -54,6 +58,12 @@ record Scorecard(Outcome outcome, Losses losses, Tally bots, Pace pace) {
   double detour() {
     var way = bots.mileage();
     return way.shortest() > 0 ? way.walked() / way.shortest() : 1;
+  }
+
+  /** The share of their time automatons spent about where they were sent. */
+  double near() {
+    var way = bots.mileage();
+    return way.sentTicks() > 0 ? (double) way.nearTicks() / way.sentTicks() : 1;
   }
 
   /** How many times faster than a server it ran. */

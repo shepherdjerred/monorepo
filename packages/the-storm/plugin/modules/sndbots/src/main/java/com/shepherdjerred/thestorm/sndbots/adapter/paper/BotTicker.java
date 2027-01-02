@@ -12,7 +12,7 @@ import com.shepherdjerred.thestorm.sndbots.app.LoadTelemetry;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkStats;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump;
@@ -485,7 +485,7 @@ public final class BotTicker {
   }
 
   /** {@link ReflexInput#fresh}. */
-  static ReflexInput freshTarget(ReflexInput input, VoxelGrid grid) {
+  static ReflexInput freshTarget(ReflexInput input, CellGrid grid) {
     return input.fresh(grid);
   }
 

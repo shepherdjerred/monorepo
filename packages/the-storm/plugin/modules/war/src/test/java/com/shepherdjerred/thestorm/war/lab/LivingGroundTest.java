@@ -17,8 +17,10 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
-/** Bodies meet changed ground at once, while the map their plans come from stays as it was. */
+/** Bodies meet changed ground at once, and find their way over it. */
 final class LivingGroundTest {
 
   private static final WarLab.Ground GROUND = WarLab.Ground.of(Town.hamlet(), LabMain.SHIPPED);
@@ -79,21 +81,33 @@ final class LivingGroundTest {
     assertThat(after.changedSince(before.revision())).contains(Cube.of(middle));
   }
 
-  @Test
+  @ParameterizedTest
   @Tag("simulation")
-  void aBotInACraterPlansOnTheOldMapAndStaysStuck() {
+  @ValueSource(doubles = {1, 2, 3, 4})
+  void aBotClimbsOutOfACraterAndGoesOnItsWay(double radius) {
     battle.spawn(bot, STREET);
     run(5);
-    land.crater(BlockPos.of(at()), 3);
+    land.crater(BlockPos.of(at()), radius);
     sendFar();
     run(600);
-    assertThat(at().y()).isLessThan(Town.GROUND - 1);
-    assertThat(battle.tally().trouble().stuckTicks()).isGreaterThan(200);
+    assertThat(Cell.at((int) at().x(), (int) at().z())).isEqualTo(FAR);
+    assertThat(battle.tally().trouble().stuckTicks()).isZero();
   }
 
   @Test
   @Tag("simulation")
-  void aWallBuiltAcrossTheWayStopsABotWhoseMapHasNone() {
+  void aBotGoesRoundAWallItsMapHasNot() {
+    battle.spawn(bot, STREET);
+    var low = new BlockPos(8, Town.GROUND, (int) STREET.z() - 6);
+    land.wall(low, low.offset(0, 0, 12), 8);
+    sendFar();
+    run(600);
+    assertThat(Cell.at((int) at().x(), (int) at().z())).isEqualTo(FAR);
+  }
+
+  @Test
+  @Tag("simulation")
+  void aWallRightAcrossTheTownStopsABotThatCannotDig() {
     battle.spawn(bot, STREET);
     var low = new BlockPos(8, Town.GROUND, land.bounds().origin().z());
     land.wall(low, low.offset(0, 0, land.bounds().sizeZ() - 1), 8);

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.tactics;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Blackboard;
@@ -151,7 +152,7 @@ public final class ObjectivePolicy {
   }
 
   public static boolean immediateThreat(
-      CombatantView self, Optional<CombatantView> enemy, VoxelGrid grid, long tick) {
+      CombatantView self, Optional<CombatantView> enemy, CellGrid grid, long tick) {
     var melee =
         enemy
             .filter(other -> other.pos().distance(self.pos()) <= IMMEDIATE_MELEE)

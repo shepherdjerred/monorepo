@@ -88,6 +88,12 @@ public final class RunHop {
   private static final double STEP_REACH = 1.2;
 
   /**
+   * And within this of it when halted on live ground: a body in a pit one block wide cannot get
+   * nearer than that to a step across its corner.
+   */
+  private static final double HALTED_REACH = 1.45;
+
+  /**
    * A body's walk along its route this tick.
    *
    * @param input the tick's input
@@ -125,13 +131,20 @@ public final class RunHop {
    * The walk's jump this tick, towards {@code destination}: a step's jump within reach of its
    * waypoint, or else a hop along a straight run ({@link #line}), steered along the line so its
    * boost follows the run rather than the next grid step of a diagonal.
+   *
+   * <p>On live ground a halted body owes no cooldown. It is not in a jump, so the last one it asked
+   * for was refused, and waiting again each time kept it in a hole.
    */
   static Launch launch(ReflexContext context, Run run, Vec3 destination) {
     var self = run.self();
     var waypoint = run.waypoints().get(run.index());
-    if (run.sinceJump() <= JUMP_COOLDOWN) return new Launch(destination, Optional.empty());
+    var halted = context.live() && WalkSteering.halted(self);
+    if (run.sinceJump() <= JUMP_COOLDOWN && !halted) {
+      return new Launch(destination, Optional.empty());
+    }
     if (waypoint.hop() == Hop.JUMP) {
-      var step = self.onGround() && self.pos().horizontalDistance(waypoint.pos()) <= STEP_REACH;
+      var reach = halted ? HALTED_REACH : STEP_REACH;
+      var step = self.onGround() && self.pos().horizontalDistance(waypoint.pos()) <= reach;
       return new Launch(destination, step ? Optional.of(new BodyCommand.Jump()) : Optional.empty());
     }
     return line(context, run)
@@ -161,6 +174,7 @@ public final class RunHop {
     if (enemyNear(run.input(), enemyClear(context, opening))) return Optional.empty();
     var nav = context.nav().orElseThrow();
     if (!openFooting(nav, self.pos())) return Optional.empty();
+    var terrain = new CombatFootwork.Terrain(nav.graph(), context.grid());
     var travel = self.vel().horizontal();
     if (travel.length() < RUNNING) return Optional.empty();
     var needed = context.habits().bunnyHops() ? BUNNY_RUN : STRAIGHT_RUN;
@@ -169,7 +183,7 @@ public final class RunHop {
     return straight(run, needed, level, slack)
         .filter(direction ->
             travel.normalized().dot(direction) >= (opening ? OPENING_ALIGNED : ALIGNED))
-        .filter(direction -> CombatFootwork.safeHop(nav, self, direction, run.now()));
+        .filter(direction -> CombatFootwork.safeHop(terrain, self, direction, run.now()));
   }
 
   /**

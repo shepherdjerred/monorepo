@@ -4,7 +4,7 @@ import static java.util.Comparator.comparingDouble;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Stimulus;
@@ -263,7 +263,7 @@ public final class Perception {
   }
 
   /** Whether any of the eye, chest or feet of {@code target} is visible from {@code eye}. */
-  public static boolean hasLineOfSight(VoxelGrid grid, Vec3 eye, CombatantView target) {
+  public static boolean hasLineOfSight(CellGrid grid, Vec3 eye, CombatantView target) {
     return grid.canSee(eye, target.eye())
         || grid.canSee(eye, target.pos().plus(0, CHEST_HEIGHT, 0))
         || grid.canSee(eye, target.pos().plus(0, FEET_HEIGHT, 0));

@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.sndbots.sim;
 
-import com.shepherdjerred.thestorm.core.compute.ComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles;
 import com.shepherdjerred.thestorm.sndbots.adapter.content.SndBotsConfig;
@@ -8,6 +7,7 @@ import com.shepherdjerred.thestorm.sndbots.app.BotProfile;
 import com.shepherdjerred.thestorm.sndbots.app.BotThought;
 import com.shepherdjerred.thestorm.sndbots.app.DecisionBoard;
 import com.shepherdjerred.thestorm.sndbots.app.DecisionGate;
+import com.shepherdjerred.thestorm.sndbots.app.Doctrine;
 import com.shepherdjerred.thestorm.sndbots.app.Governor;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.FrontDealer;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.KeepClear;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Pilots;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
@@ -53,7 +54,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
-import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 /**
@@ -96,11 +96,15 @@ public final class SimBattle implements BattleBots.Battle {
     public static final Arms NOTHING = new Arms(0, 0, new Blade(1, 4), 1);
   }
 
+  /** A bot no further than this from where it was sent is as good as there, in blocks. */
+  public static final double NEAR = 8;
+
   private final Surveyed survey;
   private final long seed;
   private final ThinkLoop loop;
   private final DecisionGate gate;
   private final FrontDealer dealer;
+  private final Pilots pilots;
   private final ArrayDeque<Personality> muster;
   private final Map<UUID, SimFighter> fighters = new LinkedHashMap<>();
   private final Sounds sounds = new Sounds();
@@ -116,6 +120,8 @@ public final class SimBattle implements BattleBots.Battle {
   private long stuckTicks;
   private double walked;
   private double shortest;
+  private long sentTicks;
+  private long nearTicks;
   private long thinkNanos;
 
   /**
@@ -146,24 +152,13 @@ public final class SimBattle implements BattleBots.Battle {
     mover = new SimMover(blocks);
     combat = new SimCombat(blocks, fighters.values(), sounds, random.split());
     work = new SimWork(ground, combat);
-    loop.beginMatch(seed, survey.nav(), Optional.of(dealer));
+    pilots = new Pilots(blocks::now);
+    loop.beginMatch(seed, survey.nav(), new Doctrine(Optional.of(dealer), pilots));
   }
 
   /** The same, on {@code blocks} that are all made of earth. */
   public SimBattle(Brains brains, Surveyed survey, BlockGrid blocks, long seed) {
     this(brains, survey, Quarry.earth(blocks), seed);
-  }
-
-  /** Runs each task as soon as it is given one, on the thread that gives it. */
-  private static final class InlinePool implements ComputePool {
-
-    @Override
-    public Executor executor() {
-      return Runnable::run;
-    }
-
-    @Override
-    public void close() {}
   }
 
   @Override
@@ -294,7 +289,8 @@ public final class SimBattle implements BattleBots.Battle {
   public Tally tally() {
     return new Tally(
         new Tally.Trouble(stuckTicks, frozen, List.copyOf(rescued)),
-        new Tally.Mileage(walked, shortest),
+        new Tally.Mileage(walked, shortest, sentTicks, nearTicks),
+        pilots.tally(),
         thinkNanos);
   }
 
@@ -372,29 +368,36 @@ public final class SimBattle implements BattleBots.Battle {
         thought
             .map(BotThought::percept)
             .orElseGet(() -> new Percept(PerceptionState.EMPTY, List.of(), tick));
-    var nav = survey.nav();
+    var ground = blocks.now();
     var input =
         ReflexInput.of(frame.snapshot().require(id), frame.snapshot(), decision, percept)
-            .fresh(nav.grid());
+            .fresh(ground);
     var habits = ReflexContext.Habits.of(bot.profile.archetype(), bot.profile.quirks());
-    var context = new ReflexContext(nav, bot.profile.levers(), bot.loadout(), habits);
+    var context =
+        new ReflexContext(
+            ground, bot.profile.levers(), bot.loadout(), habits, Optional.of(survey.nav()));
     var step =
         KeepClear.heed(
             Reflex.tick(bot.reflex, input, context, bot.random),
             bot.body.pos,
             KeepClear.feared(dangers, bot.uuid),
-            nav.grid());
+            ground);
     bot.reflex = step.state();
     bot.follow(input);
-    travel(bot, goal(bot, frame.board()));
+    var post = post(bot, frame.board());
+    post.ifPresent(at -> {
+      sentTicks++;
+      if (at.distance(bot.body.pos) <= NEAR) nearTicks++;
+    });
+    travel(bot, post.filter(at -> bot.bound() && !bot.fighting));
     watchFrozen(bot, input);
     act(bot, step.commands());
     work.act(bot, step.commands());
   }
 
-  private Optional<Vec3> goal(SimFighter bot, DecisionBoard board) {
+  private Optional<Vec3> post(SimFighter bot, DecisionBoard board) {
     var plan = board.plans().get(bot.profile.team());
-    if (plan == null || !bot.bound() || bot.fighting) return Optional.empty();
+    if (plan == null) return Optional.empty();
     var key = plan.assignment().get(bot.profile.id());
     return plan.slots().stream().filter(slot -> slot.key().equals(key)).map(Slot::pos).findFirst();
   }

@@ -67,11 +67,16 @@ public record Decision(
   }
 
   public Decision withWaypoints(List<Waypoint> newWaypoints) {
+    return newWaypoints.isEmpty() && routeFailure.isPresent() ? this : going(newWaypoints);
+  }
+
+  /** The same decision going by {@code way}; with nothing in it, the bot is where it was sent. */
+  public Decision going(List<Waypoint> way) {
     return new Decision(
         bot,
         option,
         target,
-        newWaypoints,
+        way,
         stance,
         bomb,
         watch,
@@ -79,6 +84,6 @@ public record Decision(
         planLabel,
         snapshotTick,
         lifeEpoch,
-        newWaypoints.isEmpty() ? routeFailure : Optional.empty());
+        Optional.empty());
   }
 }

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import java.util.Optional;
@@ -49,14 +50,14 @@ public final class BowSolver {
    * by its horizontal velocity, at the height a jumping target lands on. Leading a jump's upward
    * velocity aimed blocks above a target that is back on the ground when the arrow arrives.
    */
-  public static Vec3 lead(VoxelGrid grid, CombatantView target, double leadTicks) {
+  public static Vec3 lead(CellGrid grid, CombatantView target, double leadTicks) {
     var feet = target.pos().plus(target.vel().horizontal().scale(leadTicks));
     var y = target.onGround() ? target.pos().y() : landing(grid, feet.withY(target.pos().y()));
     return new Vec3(feet.x(), y + BODY_CENTRE, feet.z());
   }
 
   /** The top of the solid cell a jump at {@code above} comes down on, or its own height. */
-  private static double landing(VoxelGrid grid, Vec3 above) {
+  private static double landing(CellGrid grid, Vec3 above) {
     var x = (int) Math.floor(above.x());
     var z = (int) Math.floor(above.z());
     var lowest = (int) Math.floor(above.y() - JUMP_APEX);

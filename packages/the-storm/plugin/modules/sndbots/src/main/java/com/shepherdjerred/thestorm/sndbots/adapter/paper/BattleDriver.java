@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.sndbots.app.DecisionGate;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.KeepClear;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 
 /**
@@ -33,8 +35,8 @@ final class BattleDriver {
   /** What a battle's bots run on. */
   record Parts(Minds minds, Limbs limbs, MatchSession session, ComponentLogger logger) {}
 
-  /** What decides for them, and what a decision must pass to be followed. */
-  record Minds(ThinkLoop loop, DecisionGate gate) {}
+  /** What decides for them, what a decision must pass to be followed, and the ground as it is. */
+  record Minds(ThinkLoop loop, DecisionGate gate, Supplier<BlockView> ground) {}
 
   /** Their bodies, and what moves them. */
   record Limbs(Bodies bodies, BodyDriver driver) {}
@@ -120,21 +122,23 @@ final class BattleDriver {
             .map(BotThought::percept)
             .orElseGet(() -> new Percept(PerceptionState.EMPTY, List.of(), tick));
     var nav = parts.session().nav();
+    var ground = parts.minds().ground().get();
     var input =
-        ReflexInput.of(self.orElseThrow(), frame.snapshot(), decision, percept).fresh(nav.grid());
+        ReflexInput.of(self.orElseThrow(), frame.snapshot(), decision, percept).fresh(ground);
     var context =
         new ReflexContext(
-            nav,
+            ground,
             profile.levers(),
             PaperLoadouts.available(
                 bot.loadout(profile.kit()), parts.limbs().bodies().entity(bot.uuid())),
-            ReflexContext.Habits.of(profile.archetype(), profile.quirks()));
+            ReflexContext.Habits.of(profile.archetype(), profile.quirks()),
+            Optional.of(nav));
     var step =
         KeepClear.heed(
             Reflex.tick(bot.reflex(), input, context, bot.random()),
             self.orElseThrow().pos(),
             KeepClear.feared(dangers, bot.uuid()),
-            nav.grid());
+            ground);
     bot.reflex(step.state());
     watchFrozen(bot, profile, input);
     parts

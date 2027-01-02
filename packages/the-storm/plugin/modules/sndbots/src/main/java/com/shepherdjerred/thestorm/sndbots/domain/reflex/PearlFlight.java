@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import java.util.Optional;
 
@@ -45,7 +46,7 @@ public final class PearlFlight {
    * @param aim the look
    * @param carried the thrower's own motion the pearl carries off, blocks a tick
    */
-  public static Optional<Vec3> landing(VoxelGrid grid, Vec3 eye, Facing aim, Vec3 carried) {
+  public static Optional<Vec3> landing(CellGrid grid, Vec3 eye, Facing aim, Vec3 carried) {
     var pos = eye.plus(0, -RELEASE_DROP, 0);
     var vel = aim.direction().scale(SPEED).plus(carried);
     for (var tick = 0; tick < MAX_TICKS; tick++) {
@@ -111,7 +112,7 @@ public final class PearlFlight {
   }
 
   /** Where the segment from {@code from} to {@code to} enters {@code block} from above, if safe. */
-  private static Optional<Vec3> topLanding(VoxelGrid grid, Vec3 from, Vec3 to, BlockPos block) {
+  private static Optional<Vec3> topLanding(CellGrid grid, Vec3 from, Vec3 to, BlockPos block) {
     var top = block.y() + 1.0;
     if (!(from.y() >= top && to.y() < top)) {
       return Optional.empty();
