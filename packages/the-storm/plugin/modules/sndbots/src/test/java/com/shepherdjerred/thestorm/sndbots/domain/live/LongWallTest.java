@@ -83,7 +83,7 @@ final class LongWallTest {
     var trip = new Expedition(world, from, seed, true);
     var near = 0;
     for (var thought = 0; thought < 400; thought++) {
-      trip.walk(Expedition.straight(trip.feet, post), 0.28);
+      trip.walk(new Errand(post), 0.28);
       if (trip.feet.distance(post) <= 2) near++;
     }
     assertThat(near).as("of 400 thoughts, at %s", trip.feet).isGreaterThan(200);
