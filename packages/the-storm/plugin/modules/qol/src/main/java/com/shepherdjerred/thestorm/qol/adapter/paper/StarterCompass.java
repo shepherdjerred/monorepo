@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.snapshot.StoredBelongings;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
 import com.shepherdjerred.thestorm.qol.domain.QolCopy;
@@ -95,7 +96,12 @@ final class StarterCompass {
             .services()
             .find(ArenaPresence.class)
             .map(arena -> arena.arenaOf(player.getUniqueId()).isEmpty())
-            .orElse(true);
+            .orElse(true)
+        && context
+            .services()
+            .find(StoredBelongings.class)
+            .filter(stored -> stored.of(player.getUniqueId()))
+            .isEmpty();
   }
 
   static boolean marked(@Nullable ItemStack item) {

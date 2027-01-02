@@ -1,0 +1,12 @@
+# Command catalog for the skyplay module: glider races.
+commands:
+  - name: race
+    category: games
+    audience: player
+    page: games
+    summary: "See the Skylands glider races and their best times."
+    usage:
+      - syntax: "/race"
+        does: "Open the list of courses, with the fastest times."
+      - syntax: "/race leave"
+        does: "Stop your race and get your belongings back."

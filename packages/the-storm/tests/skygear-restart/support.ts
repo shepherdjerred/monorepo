@@ -148,13 +148,25 @@ export async function restart(
   username: string,
   whileStopped: (containerId: string) => Promise<void>,
 ): Promise<{ rcon: RconClient; bot: Bot }> {
+  return startAgain(server, rcon, username, async (containerId) => {
+    await docker(["stop", "--time", "60", containerId]);
+    await whileStopped(containerId);
+  });
+}
+
+/** Lets `takeDown` end the server however it likes, and brings it back. */
+export async function startAgain(
+  server: ServerInfo,
+  rcon: RconClient,
+  username: string,
+  takeDown: (containerId: string) => Promise<void>,
+): Promise<{ rcon: RconClient; bot: Bot }> {
   if (server.kind !== "container")
     throw new Error("Restarting needs an owned disposable Docker server");
   const before = await serverLogs(server);
   const boots = before.match(/Done \(/gu)?.length ?? 0;
   rcon.close();
-  await docker(["stop", "--time", "60", server.containerId]);
-  await whileStopped(server.containerId);
+  await takeDown(server.containerId);
   await docker(["start", server.containerId]);
   await waitUntil(
     "Paper starts again",

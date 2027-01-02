@@ -1,7 +1,8 @@
-plugins { id("storm.module-conventions") }
+plugins { id("storm.jooq-conventions") }
 
 // Every module is reached only through the services in its app package.
 dependencies {
+  implementation(project(":qol"))
   implementation(project(":shards"))
   implementation(project(":skygear"))
   implementation(project(":skylands"))

@@ -9,12 +9,42 @@
     },
     "luck": 0.25,
     "catches": [
-      { "item": "CLOUD_MINNOW", "weight": 300, "most": 1, "treasure": false },
-      { "item": "GALEFIN", "weight": 180, "most": 1, "treasure": false },
-      { "item": "STORMRAY", "weight": 90, "most": 1, "treasure": false },
-      { "item": "MOONJELLY", "weight": 30, "most": 1, "treasure": false },
-      { "item": "SKYGLASS", "weight": 250, "most": 2, "treasure": false },
-      { "item": "BOTTLED_GUST", "weight": 90, "most": 1, "treasure": false },
+      {
+        "item": "CLOUD_MINNOW",
+        "weight": 300,
+        "most": 1,
+        "treasure": false
+      },
+      {
+        "item": "GALEFIN",
+        "weight": 180,
+        "most": 1,
+        "treasure": false
+      },
+      {
+        "item": "STORMRAY",
+        "weight": 90,
+        "most": 1,
+        "treasure": false
+      },
+      {
+        "item": "MOONJELLY",
+        "weight": 30,
+        "most": 1,
+        "treasure": false
+      },
+      {
+        "item": "SKYGLASS",
+        "weight": 250,
+        "most": 2,
+        "treasure": false
+      },
+      {
+        "item": "BOTTLED_GUST",
+        "weight": 90,
+        "most": 1,
+        "treasure": false
+      },
       {
         "item": "minecraft:wind_charge",
         "weight": 20,
@@ -33,8 +63,273 @@
         "most": 1,
         "treasure": true
       },
-      { "item": "STORM_SHARD", "weight": 8, "most": 1, "treasure": true },
-      { "item": "SPELL_SCROLL", "weight": 8, "most": 1, "treasure": true }
+      {
+        "item": "STORM_SHARD",
+        "weight": 8,
+        "most": 1,
+        "treasure": true
+      },
+      {
+        "item": "SPELL_SCROLL",
+        "weight": 8,
+        "most": 1,
+        "treasure": true
+      }
+    ]
+  },
+  "races": {
+    "rules": {
+      "countdown": "PT3S",
+      "push": 1.9,
+      "radius": 6,
+      "clear": 10,
+      "limit": "PT5M"
+    },
+    "courses": [
+      {
+        "id": "ropewalk_dash",
+        "name": "Ropewalk Dash",
+        "start": {
+          "board": {
+            "x": -814.5,
+            "y": 97,
+            "z": -1199.5
+          },
+          "deck": {
+            "x": -811.5,
+            "y": 97,
+            "z": -1201.5
+          },
+          "launch": {
+            "x": -811.5,
+            "y": 100,
+            "z": -1208.5
+          }
+        },
+        "rings": [
+          {
+            "x": -830,
+            "y": 101,
+            "z": -1275
+          },
+          {
+            "x": -885,
+            "y": 101,
+            "z": -1335
+          },
+          {
+            "x": -930,
+            "y": 99,
+            "z": -1400
+          },
+          {
+            "x": -930,
+            "y": 96,
+            "z": -1475
+          },
+          {
+            "x": -885,
+            "y": 91,
+            "z": -1535
+          },
+          {
+            "x": -815,
+            "y": 85,
+            "z": -1560
+          },
+          {
+            "x": -745,
+            "y": 79,
+            "z": -1550
+          }
+        ]
+      },
+      {
+        "id": "cloudmoor_drop",
+        "name": "Cloudmoor Drop",
+        "start": {
+          "board": {
+            "x": -1643.5,
+            "y": 224,
+            "z": -939.5
+          },
+          "deck": {
+            "x": -1645.5,
+            "y": 224,
+            "z": -942.5
+          },
+          "launch": {
+            "x": -1652.5,
+            "y": 227,
+            "z": -942.5
+          }
+        },
+        "rings": [
+          {
+            "x": -1650,
+            "y": 184,
+            "z": -1005
+          },
+          {
+            "x": -1585,
+            "y": 150,
+            "z": -1054
+          },
+          {
+            "x": -1501,
+            "y": 140,
+            "z": -1095
+          },
+          {
+            "x": -1428,
+            "y": 130,
+            "z": -1128
+          },
+          {
+            "x": -1346,
+            "y": 127,
+            "z": -1164
+          },
+          {
+            "x": -1258,
+            "y": 124,
+            "z": -1200
+          },
+          {
+            "x": -1172,
+            "y": 117,
+            "z": -1230
+          },
+          {
+            "x": -1077,
+            "y": 116,
+            "z": -1240
+          },
+          {
+            "x": -983,
+            "y": 116,
+            "z": -1245
+          },
+          {
+            "x": -895,
+            "y": 116,
+            "z": -1249
+          },
+          {
+            "x": -804,
+            "y": 106,
+            "z": -1260
+          }
+        ]
+      },
+      {
+        "id": "last_light_run",
+        "name": "Last Light Run",
+        "start": {
+          "board": {
+            "x": 21.5,
+            "y": 143,
+            "z": 142.5
+          },
+          "deck": {
+            "x": 18.5,
+            "y": 143,
+            "z": 144.5
+          },
+          "launch": {
+            "x": 18.5,
+            "y": 146,
+            "z": 151.5
+          }
+        },
+        "rings": [
+          {
+            "x": -76,
+            "y": 164,
+            "z": 179
+          },
+          {
+            "x": -166,
+            "y": 164,
+            "z": 215
+          },
+          {
+            "x": -246,
+            "y": 161,
+            "z": 258
+          },
+          {
+            "x": -318,
+            "y": 147,
+            "z": 306
+          },
+          {
+            "x": -375,
+            "y": 114,
+            "z": 370
+          },
+          {
+            "x": -423,
+            "y": 105,
+            "z": 449
+          },
+          {
+            "x": -465,
+            "y": 106,
+            "z": 530
+          },
+          {
+            "x": -502,
+            "y": 108,
+            "z": 614
+          },
+          {
+            "x": -532,
+            "y": 108,
+            "z": 702
+          },
+          {
+            "x": -558,
+            "y": 108,
+            "z": 791
+          },
+          {
+            "x": -580,
+            "y": 108,
+            "z": 879
+          },
+          {
+            "x": -600,
+            "y": 108,
+            "z": 964
+          },
+          {
+            "x": -662,
+            "y": 108,
+            "z": 1035
+          },
+          {
+            "x": -729,
+            "y": 108,
+            "z": 1100
+          },
+          {
+            "x": -792,
+            "y": 108,
+            "z": 1166
+          },
+          {
+            "x": -856,
+            "y": 106,
+            "z": 1235
+          },
+          {
+            "x": -914,
+            "y": 104,
+            "z": 1299
+          }
+        ]
+      }
     ]
   }
 }
