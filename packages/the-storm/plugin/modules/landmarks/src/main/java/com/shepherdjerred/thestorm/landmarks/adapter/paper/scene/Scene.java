@@ -28,6 +28,8 @@ public final class Scene {
   private static final Title.Times TIMES =
       Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(2600), Duration.ofMillis(500));
 
+  private static final int RING = 20;
+
   private final Tools tools;
   private final Spots spots;
   private final int level;
@@ -143,6 +145,25 @@ public final class Scene {
 
   public void sound(Spot at, Sound sound, float pitch) {
     world().playSound(location(at), sound, 1, pitch);
+  }
+
+  /** A ring of coloured dust just above a floor. */
+  public void circle(Spot at, double radius, Particle.DustOptions dust) {
+    for (var k = 0; k < RING; k++) {
+      var angle = 2 * Math.PI * k / RING;
+      world()
+          .spawnParticle(
+              Particle.DUST,
+              at.x() + Math.cos(angle) * radius,
+              at.y() + 0.15,
+              at.z() + Math.sin(angle) * radius,
+              1,
+              0,
+              0,
+              0,
+              0,
+              dust);
+    }
   }
 
   /** Lightning inside a room: a bright column and its crack, without the thunder of a real bolt. */

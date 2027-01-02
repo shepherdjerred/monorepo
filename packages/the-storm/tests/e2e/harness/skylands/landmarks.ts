@@ -24,6 +24,29 @@ export const hollow = {
   vaultFront: new Vec3(-2735, 100, 325),
 };
 
+/** The first Sunken Library: a room with notes over a room with a riddle. */
+export const library = {
+  start: new Vec3(2107, 153, 1),
+  door: new Vec3(2098, 153, 1),
+  echo: new Vec3(2119, 135, 14),
+  notes: [
+    new Vec3(2119, 135, 7),
+    new Vec3(2124, 135, 14),
+    new Vec3(2115, 135, 21),
+    new Vec3(2109, 135, 14),
+  ],
+  riddle: new Vec3(2105, 127, -12),
+  answers: [
+    new Vec3(2111, 127, -15),
+    new Vec3(2105, 127, -15),
+    new Vec3(2099, 127, -15),
+    new Vec3(2111, 127, -9),
+  ],
+  hall: new Vec3(2116, 119, 14),
+  vault: new Vec3(2128, 121, 14),
+  vaultFront: new Vec3(2125, 120, 14),
+};
+
 /** Strong enough to end a fight soon; how hard the fights are is for people to judge. */
 const SWORD =
   'minecraft:netherite_sword[minecraft:attribute_modifiers=[{type:"minecraft:attack_damage",id:"e2e:hit",amount:60,operation:"add_value",slot:"mainhand"},{type:"minecraft:attack_speed",id:"e2e:fast",amount:20,operation:"add_value",slot:"mainhand"}]]';
@@ -69,6 +92,8 @@ const FOES = new Set([
   "witch",
   "spider",
   "creeper",
+  "stray",
+  "wither_skeleton",
 ]);
 
 /**

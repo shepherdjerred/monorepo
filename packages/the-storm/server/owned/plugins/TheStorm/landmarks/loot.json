@@ -537,6 +537,280 @@
         ]
       }
     ],
+    "sunken-library-first": [
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "book:4",
+            "weight": 70,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:5",
+            "weight": 30,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "min": 3,
+        "max": 3,
+        "entries": [
+          {
+            "item": "book:3",
+            "weight": 70,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:4",
+            "weight": 25,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:5",
+            "weight": 5,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "shard",
+            "weight": 1,
+            "min": 3,
+            "max": 6
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "skyglass",
+            "weight": 1,
+            "min": 8,
+            "max": 12
+          }
+        ]
+      },
+      {
+        "min": 3,
+        "max": 4,
+        "entries": [
+          {
+            "item": "minecraft:gold_ingot",
+            "weight": 30,
+            "min": 3,
+            "max": 8
+          },
+          {
+            "item": "minecraft:iron_ingot",
+            "weight": 30,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:lapis_lazuli",
+            "weight": 15,
+            "min": 6,
+            "max": 14
+          },
+          {
+            "item": "minecraft:emerald",
+            "weight": 15,
+            "min": 2,
+            "max": 6
+          },
+          {
+            "item": "minecraft:diamond",
+            "weight": 12,
+            "min": 1,
+            "max": 3
+          },
+          {
+            "item": "minecraft:golden_apple",
+            "weight": 8,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "minecraft:experience_bottle",
+            "weight": 20,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "weight": 15,
+            "min": 2,
+            "max": 5
+          },
+          {
+            "item": "minecraft:name_tag",
+            "weight": 4,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      }
+    ],
+    "sunken-library-again": [
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "book:3",
+            "weight": 50,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:4",
+            "weight": 12,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:5",
+            "weight": 3,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "nothing",
+            "weight": 35,
+            "min": 0,
+            "max": 0
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "book:2",
+            "weight": 40,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:3",
+            "weight": 15,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "nothing",
+            "weight": 45,
+            "min": 0,
+            "max": 0
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "shard",
+            "weight": 60,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "nothing",
+            "weight": 40,
+            "min": 0,
+            "max": 0
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "skyglass",
+            "weight": 1,
+            "min": 2,
+            "max": 4
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 2,
+        "entries": [
+          {
+            "item": "minecraft:gold_ingot",
+            "weight": 30,
+            "min": 3,
+            "max": 8
+          },
+          {
+            "item": "minecraft:iron_ingot",
+            "weight": 30,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:lapis_lazuli",
+            "weight": 15,
+            "min": 6,
+            "max": 14
+          },
+          {
+            "item": "minecraft:emerald",
+            "weight": 15,
+            "min": 2,
+            "max": 6
+          },
+          {
+            "item": "minecraft:diamond",
+            "weight": 12,
+            "min": 1,
+            "max": 3
+          },
+          {
+            "item": "minecraft:golden_apple",
+            "weight": 8,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "minecraft:experience_bottle",
+            "weight": 20,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "weight": 15,
+            "min": 2,
+            "max": 5
+          },
+          {
+            "item": "minecraft:name_tag",
+            "weight": 4,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      }
+    ],
     "wreck-vault": [
       {
         "min": 1,
@@ -1222,6 +1496,10 @@
     "root-hollow": {
       "first": "root-hollow-first",
       "again": "root-hollow-again"
+    },
+    "sunken-library": {
+      "first": "sunken-library-first",
+      "again": "sunken-library-again"
     }
   },
   "containers": {
