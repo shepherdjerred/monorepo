@@ -13,7 +13,7 @@ import {
   formatCalendarDayLabel,
   formatModeLabel,
   formatWorldLabel,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerReport } from "./address.ts";
 import { hourCount, hoursText } from "./numbers.ts";
 

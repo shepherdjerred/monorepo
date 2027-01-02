@@ -6,7 +6,7 @@ import {
   PLATFORMS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { ExploreQuerySchema } from "@shepherdjerred/storm-stats/shared/explore.ts";
-import { formatPlatform } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatPlatform } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerAddress } from "./address.ts";
 import { GROUP_LABELS } from "./labels.ts";
 

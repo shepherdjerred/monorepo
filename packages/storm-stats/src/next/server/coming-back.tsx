@@ -12,7 +12,7 @@ import {
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
-import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerAddress, useServerReport } from "./address.ts";
 import { CLEARED } from "./filters.tsx";
 import { useTrends } from "./history.tsx";

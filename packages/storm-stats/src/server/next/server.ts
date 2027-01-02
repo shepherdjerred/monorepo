@@ -4,7 +4,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/explore.ts";
 import { SERVER_EXPLORE_API_PATH } from "@shepherdjerred/storm-stats/shared/next/server-explore.ts";
 import { periods } from "@shepherdjerred/storm-stats/server/explore/explore-activity.ts";
-import { loadServerExplore } from "@shepherdjerred/storm-stats/server/queries/server/explore.ts";
+import { loadServerExplore } from "@shepherdjerred/storm-stats/server/next/server-explore.ts";
 import {
   addCalendarDays,
   mondayOfCalendarDay,

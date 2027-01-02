@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatInt,
   formatPacificDay,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerReport } from "./address.ts";
 import { downloadCsv } from "./csv.ts";
 import { Filters } from "./filters.tsx";
