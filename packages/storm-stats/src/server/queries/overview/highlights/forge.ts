@@ -2,7 +2,10 @@ import {
   formatCalendarDayLabel,
   formatCount,
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
-import { formatTier } from "@shepherdjerred/storm-stats/shared/format/format-names.ts";
+import {
+  formatTier,
+  isPluralItem,
+} from "@shepherdjerred/storm-stats/shared/format/format-names.ts";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
 import {
@@ -38,7 +41,7 @@ export const forgeHighlight: HighlightSource = (db, now) => {
       day,
       highlight: {
         id: `forge ${forge.id}`,
-        title: `${player.name} forged a ${formatTier(forge.tier)} ${item}`,
+        title: `${player.name} forged ${isPluralItem(item) ? "" : "a "}${formatTier(forge.tier)} ${item}`,
         text: `On ${formatCalendarDayLabel(day)}. ${told} has been forged ${formatCount(times, "time")}.`,
         href: "/adventure#shards",
         action: "Storm Shards",
