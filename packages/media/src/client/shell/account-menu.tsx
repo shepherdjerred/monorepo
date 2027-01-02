@@ -48,7 +48,6 @@ export function AccountMenu({
   signingOut: boolean;
   onSignOut: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const panelId = useId();
   const themeName = useId();
   const hintId = useId();
@@ -56,13 +55,12 @@ export function AccountMenu({
 
   // Following a link in the panel closes it.
   const { key } = useLocation();
-  const [openedAt, setOpenedAt] = useState(key);
-  if (openedAt !== key) {
-    setOpenedAt(key);
-    setOpen(false);
-  }
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const open = openedAt === key;
 
-  const dismissal = useDismissal(open, setOpen);
+  const dismissal = useDismissal(open, (next) => {
+    setOpenedAt(next ? key : null);
+  });
 
   return (
     <div className={cx("root")} ref={dismissal}>
@@ -73,7 +71,7 @@ export function AccountMenu({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {
-          setOpen((shown) => !shown);
+          setOpenedAt((previous) => (previous === key ? null : key));
         }}
       >
         <span aria-hidden="true">

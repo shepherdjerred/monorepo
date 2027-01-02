@@ -83,32 +83,41 @@ export function useSearchText(
   applied: string,
   commit: (value: string) => void,
 ) {
-  const [text, setText] = useState(applied);
-  const [seen, setSeen] = useState(applied);
-  const [written, setWritten] = useState(applied);
+  const [draft, setDraft] = useState<{
+    readonly text: string;
+    readonly baseApplied: string;
+    readonly written: string | undefined;
+  } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  if (applied !== seen) {
-    setSeen(applied);
-    if (applied !== written) {
-      setText(applied);
-    }
-  }
+  const matchesDraft =
+    draft !== null &&
+    (applied === draft.baseApplied || applied === draft.written);
+  const text = matchesDraft ? draft.text : applied;
   const change = (value: string) => {
-    setText(value);
+    setDraft((previous) => ({
+      text: value,
+      baseApplied: applied,
+      written:
+        previous !== null &&
+        (applied === previous.baseApplied || applied === previous.written)
+          ? previous.written
+          : undefined,
+    }));
     clearTimeout(timer.current);
     // Text typed just before leaving the page is not written onto the next.
     const { pathname } = globalThis.location;
     timer.current = setTimeout(() => {
       if (globalThis.location.pathname !== pathname) return;
-      setWritten(value);
+      setDraft((previous) =>
+        previous === null ? null : { ...previous, written: value },
+      );
       commit(value);
     }, 200);
   };
   /** Empties the box at once, for a change that clears the text itself. */
   const reset = () => {
     clearTimeout(timer.current);
-    setText("");
-    setWritten("");
+    setDraft({ text: "", baseApplied: applied, written: "" });
   };
   return { text, change, reset };
 }
@@ -138,17 +147,9 @@ export type PageLocation = z.infer<typeof PageLocationSchema>;
  * reads the address it is for.
  */
 export function usePageLocation(): PageLocation {
-  const location: unknown = useRouterState({
-    select: (state) => state.location,
+  const page: unknown = useRouterState({
+    select: (state) => state.resolvedLocation ?? state.location,
   });
-  const pending = useRouterState({
-    select: (state) => state.status === "pending",
-  });
-  const [shown, setShown] = useState(location);
-  if (!pending && shown !== location) {
-    setShown(location);
-  }
-  const page = pending ? shown : location;
   return useMemo(() => PageLocationSchema.parse(page), [page]);
 }
 

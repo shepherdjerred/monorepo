@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ConfirmButton } from "./confirm-button.tsx";
 import type { WebRoomPlayer } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { ControlStatus } from "@shepherdjerred/streambot/web/client/control-status.tsx";
@@ -32,6 +32,74 @@ function useNow(active: boolean): number {
 /** Seconds a seek may differ from the room's position and still count as shown. */
 const SEEK_TOLERANCE_S = 2;
 
+type SettledDraft = { readonly value: number; readonly sent: boolean };
+
+function createSettledDraftStore() {
+  let draft: SettledDraft | null = null;
+  let seen: {
+    readonly shown: boolean;
+    readonly status: Control["state"]["status"];
+    readonly sample: number;
+  } | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let onSettle: ((value: number) => void) | undefined;
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) clearTimer();
+      };
+    },
+    getSnapshot: () => draft,
+    setDraft: (value: number) => {
+      clearTimer();
+      draft = { value, sent: false };
+      emit();
+      timer = setTimeout(() => {
+        timer = null;
+        if (draft === null || draft.sent) return;
+        const settledValue = draft.value;
+        draft = { value: settledValue, sent: true };
+        emit();
+        onSettle?.(settledValue);
+      }, SETTLE_MS);
+    },
+    sync: (next: {
+      readonly shown: boolean;
+      readonly status: Control["state"]["status"];
+      readonly sample: number;
+      readonly onSettle: (value: number) => void;
+    }) => {
+      onSettle = next.onSettle;
+      const previous = seen;
+      seen = { shown: next.shown, status: next.status, sample: next.sample };
+      if (previous === null || draft?.sent !== true) return;
+      const outcomeChanged =
+        previous.shown !== next.shown || previous.status !== next.status;
+      const sampleChanged = previous.sample !== next.sample;
+      if (!outcomeChanged && !sampleChanged) return;
+      const resolved =
+        outcomeChanged && (next.shown || next.status === "failed");
+      const superseded = sampleChanged && next.status !== "pending";
+      if (resolved || superseded) {
+        draft = null;
+        emit();
+      }
+    },
+  };
+}
+
 /**
  * A range input whose value is sent once the viewer stops moving it. The draft stays on screen
  * until the room shows the sent value (`shows`), so the thumb does not jump back first. A failed
@@ -44,38 +112,23 @@ function useSettledValue(input: {
   sample: number;
   onSettle: (value: number) => void;
 }) {
-  const [draft, setDraft] = useState<{ value: number; sent: boolean } | null>(
-    null,
+  const [store] = useState(createSettledDraftStore);
+  const draft = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    () => null,
   );
-  const settle = useRef(input.onSettle);
-  settle.current = input.onSettle;
   const status = input.control.state.status;
   const shown = draft?.sent === true && input.shows(draft.value);
-  const [seen, setSeen] = useState({ shown, status, sample: input.sample });
-  const outcomeChanged = seen.shown !== shown || seen.status !== status;
-  const sampleChanged = seen.sample !== input.sample;
-  if (outcomeChanged || sampleChanged) {
-    setSeen({ shown, status, sample: input.sample });
-    const resolved = outcomeChanged && (shown || status === "failed");
-    const superseded = sampleChanged && status !== "pending";
-    if (draft?.sent === true && (resolved || superseded)) setDraft(null);
-  }
   useEffect(() => {
-    if (draft === null || draft.sent) return;
-    const timer = setTimeout(() => {
-      settle.current(draft.value);
-      setDraft({ value: draft.value, sent: true });
-    }, SETTLE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [draft]);
-  return [
-    draft?.value ?? null,
-    (value: number) => {
-      setDraft({ value, sent: false });
-    },
-  ] as const;
+    store.sync({
+      shown,
+      status,
+      sample: input.sample,
+      onSettle: input.onSettle,
+    });
+  }, [input.onSettle, input.sample, shown, status, store]);
+  return [draft?.value ?? null, store.setDraft] as const;
 }
 
 /** Position and seek. Live sports and unknown durations show time but cannot seek. */

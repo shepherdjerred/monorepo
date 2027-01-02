@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { drafts, type Draft, type SendMark } from "./drafts.ts";
 import {
   mayStillLand,
@@ -22,12 +22,158 @@ export type Reconcile = SendMark & {
 };
 
 type State = {
-  draft: Draft;
+  readonly draft: Draft;
   /** Sent text whose fate is not known yet; the field waits on it. */
-  held: Pending | undefined;
+  readonly held: Pending | undefined;
+  /** Whether a recently-sent draft may still be landing on the server. */
+  readonly landing: boolean;
   /** The field holds text that was put back after an unanswered send. */
-  restored: boolean;
+  readonly restored: boolean;
 };
+
+function createDraftController(key: string, initialBaseline: string) {
+  const held = drafts.pending(key);
+  let state: State =
+    held === undefined
+      ? {
+          draft: drafts.read(key) ?? {
+            text: initialBaseline,
+            attachments: [],
+          },
+          held: undefined,
+          landing: false,
+          restored: false,
+        }
+      : {
+          draft: { text: initialBaseline, attachments: [] },
+          held,
+          landing: mayStillLand(held, Date.now()),
+          restored: false,
+        };
+  let noticed = false;
+  let landingTimer: ReturnType<typeof setTimeout> | undefined;
+  let landingStarted = false;
+  const listeners = new Set<() => void>();
+
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+
+  const setState = (next: State) => {
+    state = next;
+    emit();
+  };
+
+  const clearLandingTimer = () => {
+    if (landingTimer !== undefined) {
+      clearTimeout(landingTimer);
+      landingTimer = undefined;
+    }
+  };
+
+  const subscribe = (
+    listener: () => void,
+    options: {
+      readonly decision: "wait" | "drop" | "restore";
+      readonly baseline: string;
+      readonly notice: string | undefined;
+      readonly recheck: () => Promise<unknown>;
+    },
+  ) => {
+    listeners.add(listener);
+    if (state.held !== undefined) {
+      if (!landingStarted && state.landing) {
+        landingStarted = true;
+        const delay = Math.max(0, settleMs - (Date.now() - state.held.sentAt));
+        landingTimer = setTimeout(() => {
+          landingTimer = undefined;
+          void (async () => {
+            await options.recheck();
+            if (state.landing) {
+              setState({ ...state, landing: false });
+            }
+          })();
+        }, delay);
+      } else if (options.decision !== "wait") {
+        const draft = drafts.settle(key, options.decision, options.baseline);
+        const next = draft ?? { text: options.baseline, attachments: [] };
+        setState({
+          draft: next,
+          held: undefined,
+          landing: false,
+          restored: draft !== undefined,
+        });
+        if (!noticed && draft !== undefined && options.notice !== undefined) {
+          noticed = true;
+          notify(options.notice);
+        }
+      }
+    }
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) clearLandingTimer();
+    };
+  };
+
+  const show = (draft: Draft, restored = false) => {
+    setState({ draft, held: undefined, landing: false, restored });
+  };
+
+  const save = (change: (current: Draft) => Draft, baseline: string) => {
+    // Typing over text whose fate is being checked would lose one of them.
+    if (state.held !== undefined) {
+      return;
+    }
+    const next = change(state.draft);
+    show(next, state.restored);
+    drafts.write(key, next, baseline);
+  };
+
+  const send = async <T extends { ok: true } | { ok: false; error: unknown }>(
+    run: (sent: Draft) => Promise<T>,
+    options: {
+      readonly baseline: string;
+      readonly shown: string;
+      readonly reconcile: Reconcile;
+    },
+  ) => {
+    const sent = state.draft;
+    const during = { text: options.shown, attachments: [] };
+    show(during);
+    const { outcome, fate } = await drafts.send(key, sent, {
+      baseline: options.baseline,
+      mark: {
+        kind: options.reconcile.kind,
+        subject: options.reconcile.subject,
+      },
+      run: () => run(sent),
+    });
+    if (fate === "refused") {
+      show(sent);
+    }
+    if (fate === "unknown") {
+      // No answer came: it may be saved all the same. Look before deciding.
+      landingStarted = true;
+      setState({
+        draft: during,
+        held: drafts.pending(key),
+        landing: true,
+        restored: false,
+      });
+      await options.reconcile.recheck();
+      setState({ ...state, landing: false });
+    }
+    return outcome;
+  };
+
+  return {
+    getSnapshot: () => state,
+    subscribe,
+    show,
+    save,
+    send,
+  };
+}
 
 /**
  * A text field whose unsent content survives navigation and reloads. `key`
@@ -39,78 +185,26 @@ type State = {
  * never sent again by itself.
  */
 export function useDraft(key: string, baseline: string, reconcile: Reconcile) {
-  const [, rerender] = useState(0);
-  // A send made moments ago may still be on its way into the database.
-  const landing = useRef(false);
-  const [state, setState] = useState<State>(() => {
-    const held = drafts.pending(key);
-    if (held === undefined) {
-      return {
-        draft: drafts.read(key) ?? { text: baseline, attachments: [] },
-        held,
-        restored: false,
-      };
-    }
-    if (mayStillLand(held, Date.now())) {
-      landing.current = true;
-      setTimeout(
-        () => {
-          void (async () => {
-            await reconcile.recheck();
-            landing.current = false;
-            rerender((count) => count + 1);
-          })();
-        },
-        settleMs - (Date.now() - held.sentAt),
-      );
-    }
-    return {
-      draft: { text: baseline, attachments: [] },
-      held,
-      restored: false,
-    };
-  });
-  // An upload changes the text and the attachments in one event; each change
-  // must build on the other rather than on the last render.
-  const latest = useRef(state.draft);
-  const noticed = useRef(false);
-  if (state.held !== undefined) {
-    const decision = settlePending(
-      reconcile.saved?.(state.held),
-      landing.current,
-    );
-    if (decision !== "wait") {
-      const draft = drafts.settle(key, decision, baseline);
-      const next = draft ?? { text: baseline, attachments: [] };
-      latest.current = next;
-      setState({ draft: next, held: undefined, restored: draft !== undefined });
-      if (
-        draft !== undefined &&
-        reconcile.notice !== undefined &&
-        !noticed.current
-      ) {
-        noticed.current = true;
-        const { notice } = reconcile;
-        // A toast is another component's state; raise it after this render.
-        queueMicrotask(() => {
-          notify(notice);
-        });
-      }
-    }
-  }
-  function show(draft: Draft, restored = false) {
-    latest.current = draft;
-    setState({ draft, held: undefined, restored });
-  }
-  function save(change: (current: Draft) => Draft) {
-    // Typing over text whose fate is being checked would lose one of them.
-    if (state.held !== undefined) {
-      return;
-    }
-    const next = change(latest.current);
-    show(next, state.restored);
-    drafts.write(key, next, baseline);
-  }
+  const [controller] = useState(() => createDraftController(key, baseline));
+  const snapshot = controller.getSnapshot();
+  const decision =
+    snapshot.held === undefined
+      ? "wait"
+      : settlePending(reconcile.saved?.(snapshot.held), snapshot.landing);
+  const hasHeld = snapshot.held !== undefined;
+  const activeRecheck = hasHeld ? reconcile.recheck : undefined;
+  const activeNotice = hasHeld ? reconcile.notice : undefined;
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      controller.subscribe(listener, {
+        decision,
+        baseline,
+        notice: activeNotice,
+        recheck: activeRecheck ?? (() => Promise.resolve()),
+      }),
+    [controller, decision, baseline, activeNotice, activeRecheck],
+  );
+  const state = useSyncExternalStore(subscribe, controller.getSnapshot);
   const { draft } = state;
   return {
     text: draft.text,
@@ -122,48 +216,29 @@ export function useDraft(key: string, baseline: string, reconcile: Reconcile) {
     /** Unsent text was just put back; an editor should open on it. */
     restored: state.restored,
     setText: (text: string) => {
-      save((current) => ({ ...current, text }));
+      controller.save((current) => ({ ...current, text }), baseline);
     },
     addAttachments: (ids: string[]) => {
-      save((current) => ({
-        ...current,
-        attachments: [...current.attachments, ...ids],
-      }));
+      controller.save(
+        (current) => ({
+          ...current,
+          attachments: [...current.attachments, ...ids],
+        }),
+        baseline,
+      );
     },
     /**
      * Send what the field holds. It stops being a draft at once and the
      * field shows `shown` while the request runs; only a refused send brings
      * the draft back, to the field and to storage.
      */
-    send: async <T extends { ok: true } | { ok: false; error: unknown }>(
+    send: <T extends { ok: true } | { ok: false; error: unknown }>(
       run: (sent: Draft) => Promise<T>,
       shown = baseline,
-    ) => {
-      const sent = latest.current;
-      const during = { text: shown, attachments: [] };
-      show(during);
-      const { outcome, fate } = await drafts.send(key, sent, {
-        baseline,
-        mark: { kind: reconcile.kind, subject: reconcile.subject },
-        run: () => run(sent),
-      });
-      if (fate === "refused") {
-        show(sent);
-      }
-      if (fate === "unknown") {
-        // No answer came: it may be saved all the same. Look before deciding.
-        landing.current = true;
-        latest.current = during;
-        setState({ draft: during, held: drafts.pending(key), restored: false });
-        await reconcile.recheck();
-        landing.current = false;
-        rerender((count) => count + 1);
-      }
-      return outcome;
-    },
+    ) => controller.send(run, { baseline, shown, reconcile }),
     /** Forget the draft: after a successful submit or an explicit discard. */
     reset: (text = baseline) => {
-      show({ text, attachments: [] });
+      controller.show({ text, attachments: [] });
       drafts.clear(key);
     },
   };

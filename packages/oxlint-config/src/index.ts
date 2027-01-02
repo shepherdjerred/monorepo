@@ -107,7 +107,6 @@ export function baseJsPlugins(): ExternalPluginEntry[] {
 
 /**
  * `custom-rules/no-direct-env-access`, `custom-rules/no-use-effect`,
- * `custom-rules/no-render-phase-updates`,
  * and `custom-rules/no-hardcoded-infra-hosts` are deliberately absent: their
  * findings are counted per file by the root lint ratchet
  * (`bun run lint-ratchet`), not banned or warned about here.
@@ -130,6 +129,8 @@ export function buildCustomRuleSettings(): DummyRuleMap {
     "custom-rules/no-dto-naming": "error",
     // Always on — async style
     "custom-rules/prefer-async-await": "error",
+    // Always on — React render purity (applies to `.ts` hooks as well as `.tsx`)
+    "custom-rules/no-render-phase-updates": "error",
     // Bun-specific
     "custom-rules/prefer-bun-apis": "error",
     "custom-rules/require-ts-extensions": "error",

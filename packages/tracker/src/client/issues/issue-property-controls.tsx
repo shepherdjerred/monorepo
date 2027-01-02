@@ -20,12 +20,15 @@ export function VoteButton({
   issue: IssueDetailData;
   toggle: () => void;
 }) {
-  const [seen, setSeen] = useState(issue.voteCount);
-  const [tick, setTick] = useState<"up" | "down">();
-  if (issue.voteCount !== seen) {
-    setTick(issue.voteCount > seen ? "up" : "down");
-    setSeen(issue.voteCount);
-  }
+  const [initialCount] = useState(issue.voteCount);
+  const [lastToggle, setLastToggle] = useState<"up" | "down">();
+  const tick =
+    lastToggle ??
+    (issue.voteCount === initialCount
+      ? undefined
+      : issue.voteCount > initialCount
+        ? "up"
+        : "down");
   return (
     <Button
       id="issue-vote"
@@ -33,7 +36,10 @@ export function VoteButton({
       aria-pressed={issue.viewerVoted}
       data-voted={issue.viewerVoted ? "" : undefined}
       data-tick={tick}
-      onClick={toggle}
+      onClick={() => {
+        setLastToggle(issue.viewerVoted ? "down" : "up");
+        toggle();
+      }}
     >
       <ThumbsUp key={issue.voteCount} aria-hidden="true" />
       <span className="vote-count" data-tick={tick}>

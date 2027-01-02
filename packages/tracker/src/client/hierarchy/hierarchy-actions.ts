@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { queryClient, trpc, type IssueDetailData } from "#client/data/api.ts";
 import {
   cachedIssue,
@@ -59,27 +59,24 @@ export const createRequest = requestStore<{
 }>();
 let createCount = 0;
 
-/** Answer New issue requests in the shell that owns the dialog. */
-export function useCreateRequests(create: (prefill: IssuePrefill) => void) {
-  const requested = createRequest.use();
-  const [answered, setAnswered] = useState(0);
-  if (requested !== undefined && requested.id !== answered) {
-    setAnswered(requested.id);
-    create(requested.prefill);
-  }
+/** Open New issue with a fresh dialog id and optional prefill. */
+export function openCreateRequest(prefill: IssuePrefill = {}) {
+  createCount += 1;
+  createRequest.set({ id: createCount, prefill });
+}
+
+/** Close any open New issue request. */
+export function clearCreateRequest() {
+  createRequest.set(undefined);
 }
 
 /** Open New issue as a sub-issue of this one: same team and project. */
 export function requestSubIssue(identifier: string) {
   const parent = loadedIssue(identifier);
-  createCount += 1;
-  createRequest.set({
-    id: createCount,
-    prefill: {
-      teamKey: parent.team.key,
-      parentIdentifier: identifier,
-      ...(parent.project === null ? {} : { projectSlug: parent.project.slug }),
-    },
+  openCreateRequest({
+    teamKey: parent.team.key,
+    parentIdentifier: identifier,
+    ...(parent.project === null ? {} : { projectSlug: parent.project.slug }),
   });
 }
 

@@ -24,7 +24,6 @@ const REPO_ROOT = path.join(import.meta.dirname, "..", "..");
 const OXLINT = oxlintBinary(REPO_ROOT);
 const PLUGIN = path.join(REPO_ROOT, CUSTOM_RULES_PLUGIN);
 const RULE = "custom-rules/no-use-effect";
-const RENDER_RULE = "custom-rules/no-render-phase-updates";
 
 describe("buildCountValues", () => {
   test("counts each rule per tracked file and drops untracked files", () => {
@@ -101,11 +100,6 @@ function component(effects: number): string {
 
 /** Hook bodies that violate one rule on probation exactly once each. */
 const SEEDED_VIOLATIONS: readonly [rule: string, body: string][] = [
-  [
-    RENDER_RULE,
-    "  const [count, setCount] = useState(0);\n  if (count !== value.count) { setCount(value.count); }\n  return count;",
-  ],
-  [RENDER_RULE, "  queueMicrotask(() => {});\n  return value.count;"],
   [
     "react/refs",
     "  const latest = useRef(0);\n  latest.current = value.count;\n  return value.count;",
@@ -368,7 +362,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 9 rules, expected 12/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 8 rules, expected 11/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {
@@ -377,7 +371,7 @@ describe("count pass", { timeout: 60_000 }, () => {
       stale,
       [
         `import plugin from ${JSON.stringify(pathToFileURL(PLUGIN).href)};`,
-        `const { "no-render-phase-updates": dropped, ...rules } = plugin.rules;`,
+        `const { "no-use-effect": dropped, ...rules } = plugin.rules;`,
         "export default { ...plugin, rules };",
         "",
       ].join("\n"),
@@ -390,7 +384,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         lintTargets: ["src"],
         tracked,
       }),
-    ).rejects.toThrow(/no-render-phase-updates/u);
+    ).rejects.toThrow(/no-use-effect/u);
   });
 
   test("a plugin that does not exist fails the probe", async () => {

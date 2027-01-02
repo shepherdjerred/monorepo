@@ -51,7 +51,6 @@ export const PROBATION_RULES: readonly string[] = [
   "custom-rules/no-direct-env-access",
   "custom-rules/no-hardcoded-infra-hosts",
   "custom-rules/no-re-exports",
-  "custom-rules/no-render-phase-updates",
   "custom-rules/no-swallowed-catch",
   "custom-rules/no-use-effect",
   "custom-rules/require-zod-at-json-boundary",

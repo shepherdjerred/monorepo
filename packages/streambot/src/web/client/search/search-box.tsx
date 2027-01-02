@@ -48,13 +48,7 @@ export function useQuery(): [string, (value: string) => void] {
 export function SearchBox() {
   const remote = useRemote();
   const [query, setQuery] = useQuery();
-  const [text, setText] = useState(query);
-  const [shownQuery, setShownQuery] = useState(query);
-  if (shownQuery !== query) {
-    // The address changed (a search, Back, Home), so the input follows it.
-    setShownQuery(query);
-    setText(query);
-  }
+  const text = query;
   const [settledText, setSettledText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -131,7 +125,6 @@ export function SearchBox() {
 
   const shown = open ? suggestions.filter((value) => value !== text) : [];
   const choose = (value: string) => {
-    setText(value);
     setQuery(value);
     setOpen(false);
     setActive(-1);
@@ -195,7 +188,6 @@ export function SearchBox() {
         placeholder="Songs, shows, videos, live games, or paste a link…"
         value={text}
         onChange={(event) => {
-          setText(event.target.value);
           setQuery(event.target.value);
           setOpen(true);
           setActive(-1);

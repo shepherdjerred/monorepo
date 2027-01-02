@@ -36,14 +36,20 @@ export function ChampionCombobox(props: {
   placeholder?: string | undefined;
   onQueryChange?: ((query: string) => void) | undefined;
 }) {
-  const [query, setQuery] = useState(props.value?.name ?? "");
-  const [syncedValue, setSyncedValue] = useState(props.value);
-  if (props.value?.key !== syncedValue?.key) {
-    setSyncedValue(props.value);
-    setQuery(
-      syncedChampionQuery({ query, previous: syncedValue, next: props.value }),
-    );
-  }
+  const [draft, setDraft] = useState<{
+    readonly forValue: ChampionOption | undefined;
+    readonly text: string;
+  } | null>(null);
+  const query =
+    draft === null
+      ? (props.value?.name ?? "")
+      : draft.forValue?.key === props.value?.key
+        ? draft.text
+        : syncedChampionQuery({
+            query: draft.text,
+            previous: draft.forValue,
+            next: props.value,
+          });
   const items = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     const source = props.items ?? browserChampions;
@@ -62,7 +68,7 @@ export function ChampionCombobox(props: {
       ariaDescribedBy={props.ariaDescribedBy}
       value={query}
       onValueChange={(value) => {
-        setQuery(value);
+        setDraft({ forValue: props.value, text: value });
         props.onQueryChange?.(value);
       }}
       items={items}
@@ -82,11 +88,11 @@ export function ChampionCombobox(props: {
         </>
       )}
       onSelect={(champion) => {
-        setQuery(champion.name);
+        setDraft(null);
         props.onChange(champion);
       }}
       onBlur={() => {
-        setQuery(props.value?.name ?? "");
+        setDraft(null);
       }}
     />
   );

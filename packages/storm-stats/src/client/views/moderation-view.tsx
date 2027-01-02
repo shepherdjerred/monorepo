@@ -20,19 +20,22 @@ import { formatDateTime } from "@shepherdjerred/storm-stats/shared/format/format
 import { ChunkEvidence } from "./moderation-evidence.tsx";
 
 /** The viewer the last settled access check allowed; a check in flight keeps it. */
-function useConfirmedViewerId(viewer: ReturnType<typeof useForumViewer>) {
-  const [confirmed, setConfirmed] = useState<number | null>(null);
-  const allowed =
-    !viewer.isError && viewer.data?.canView === true
-      ? (viewer.data.viewer?.id ?? null)
-      : null;
-  if (allowed !== confirmed && !viewer.isFetching) setConfirmed(allowed);
-  return confirmed;
+function confirmedViewerIdOf(
+  viewer: ReturnType<typeof useForumViewer>,
+): number | null {
+  if (
+    !viewer.isFetchedAfterMount ||
+    viewer.isError ||
+    viewer.data?.canView !== true
+  ) {
+    return null;
+  }
+  return viewer.data.viewer?.id ?? null;
 }
 
 export function ModerationView() {
   const viewer = useForumViewer();
-  const confirmedViewerId = useConfirmedViewerId(viewer);
+  const confirmedViewerId = confirmedViewerIdOf(viewer);
   return (
     <div className="stack-lg">
       <PageHeader>

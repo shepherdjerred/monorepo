@@ -13,12 +13,12 @@ import {
   draftError,
   draftMovement,
   metadataChanged,
-  remapDraftIds,
   TaskDescription,
 } from "./helpers/inspector-helpers.tsx";
 import { swatchColor } from "./palette/swatches.ts";
 import { TaskDiscussion } from "./task-discussion.tsx";
-import { taskDraft, type TaskDraft } from "./task-draft.ts";
+import type { TaskDraft } from "./task-draft.ts";
+import { useTaskDraftSync } from "./use-task-draft-sync.ts";
 import type { CommandHandler } from "./workspace-commands.ts";
 import "./workspace-features.css";
 
@@ -152,51 +152,6 @@ function DetailHeader(props: {
       </div>
     </header>
   );
-}
-
-function useTaskDraftSync(
-  task: Task,
-  timeZone: string,
-  initialDraft: TaskDraft | undefined,
-  tempIdMapping: Readonly<Record<string, string>> | undefined,
-) {
-  const [baseline, setBaseline] = useState(() => taskDraft(task, timeZone));
-  const [draft, setDraft] = useState(() => initialDraft ?? baseline);
-  const [received, setReceived] = useState(() => JSON.stringify(baseline));
-  const [appliedMapping, setAppliedMapping] = useState(tempIdMapping);
-
-  let currentBaseline = baseline;
-  let currentDraft = draft;
-  if (tempIdMapping !== appliedMapping) {
-    setAppliedMapping(tempIdMapping);
-    if (tempIdMapping !== undefined && Object.keys(tempIdMapping).length > 0) {
-      currentBaseline = remapDraftIds(baseline, tempIdMapping);
-      currentDraft = remapDraftIds(draft, tempIdMapping);
-      if (currentBaseline !== baseline) setBaseline(currentBaseline);
-      if (currentDraft !== draft) setDraft(currentDraft);
-    }
-  }
-
-  const dirty =
-    JSON.stringify(currentDraft) !== JSON.stringify(currentBaseline);
-
-  const next = taskDraft(task, timeZone);
-  const serialized = JSON.stringify(next);
-  if (received !== serialized) {
-    setReceived(serialized);
-    if (!dirty) {
-      setBaseline(next);
-      setDraft(next);
-    }
-  }
-
-  return {
-    baseline: currentBaseline,
-    setBaseline,
-    draft: currentDraft,
-    setDraft,
-    dirty,
-  };
 }
 
 export function InspectorForm(props: InspectorProps) {
