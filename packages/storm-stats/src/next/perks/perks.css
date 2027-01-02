@@ -131,6 +131,8 @@
 
 .statsRowName {
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-wrap: wrap;
   column-gap: 6px;
   align-items: center;
