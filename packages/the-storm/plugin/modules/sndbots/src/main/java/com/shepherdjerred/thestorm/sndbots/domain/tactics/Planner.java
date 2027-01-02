@@ -9,7 +9,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.RouteResult;
 import com.shepherdjerred.thestorm.sndbots.domain.map.TraversalCosts;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.BowSpacing;
-import com.shepherdjerred.thestorm.sndbots.domain.reflex.CombatFootwork;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Lane;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Passages;
@@ -1135,7 +1134,7 @@ public final class Planner {
     }
     if (!enemy.visible()
         || (!context.keep().ranged()
-            && needsMeleeRoute(context.nav(), situation.self(), enemy.pos()))) {
+            && MeleeApproach.needsRoute(context, situation.self(), enemy.pos()))) {
       return fightDecision(
           scene,
           plan,
@@ -1185,34 +1184,6 @@ public final class Planner {
                       : !bomb.belongsTo(team);
               default -> false;
             });
-  }
-
-  /**
-   * Sight through glass or over a low wall does not establish a level walking approach, nor does a
-   * first step the reflex's footwork refuses: a fighter in a doorway with its enemy off to the side
-   * clips the frame stepping straight at it, and stood there for good.
-   */
-  private static boolean needsMeleeRoute(NavArtifact nav, CombatantView self, Vec3 to) {
-    var grid = nav.grid();
-    var from = self.pos();
-    return Math.abs(from.y() - to.y()) > 0.5
-        || !CombatFootwork.safe(grid, self, to.minus(from))
-        || !continuousFloor(nav, from, to)
-        || grid.raycast(from.plus(0, 0.1, 0), to.plus(0, 0.1, 0), VoxelGrid.Layer.MOVEMENT)
-            .isPresent()
-        || grid.raycast(from.plus(0, 1.7, 0), to.plus(0, 1.7, 0), VoxelGrid.Layer.MOVEMENT)
-            .isPresent();
-  }
-
-  private static boolean continuousFloor(NavArtifact nav, Vec3 from, Vec3 to) {
-    var count = Math.max(1, (int) Math.ceil(from.horizontalDistance(to) / 0.25));
-    for (var index = 0; index <= count; index++) {
-      var cell =
-          com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos.of(
-              from.lerp(to, (double) index / count));
-      if (nav.graph().nodeAt(cell).isEmpty()) return false;
-    }
-    return true;
   }
 
   /**

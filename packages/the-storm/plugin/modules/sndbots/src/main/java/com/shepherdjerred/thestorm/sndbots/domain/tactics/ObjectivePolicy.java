@@ -186,7 +186,7 @@ public final class ObjectivePolicy {
     if (clutch
         && enemy.filter(other -> other.pos().distance(self.pos()) <= IMMEDIATE_MELEE).isEmpty())
       return false;
-    return immediateThreat(self, enemy, context.nav().grid(), situation.now());
+    return immediateThreat(self, enemy, context.ground(), situation.now());
   }
 
   /**

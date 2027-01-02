@@ -47,14 +47,15 @@ final class RouteNavigatorTest {
     var graph = nav.graph();
     var context =
         new TacticsContext(
-            nav,
-            LeverCurves.at(1),
-            new Style(0.5, 0.5, 0.5, 0.5),
-            Kit.TROOPER,
-            Archetype.DUELIST,
-            Set.of(),
-            196,
-            graph.workspace());
+                nav,
+                LeverCurves.at(1),
+                new Style(0.5, 0.5, 0.5, 0.5),
+                Kit.TROOPER,
+                Archetype.DUELIST,
+                Set.of(),
+                196,
+                null)
+            .withWorkspace(graph.workspace());
     var edges =
         new HealthRoutes.EdgePolicy(
             edge -> 0, new NavGraph.EdgeMotion(graph::edgeCost, edge -> true, 1));
@@ -140,14 +141,15 @@ final class RouteNavigatorTest {
         .isPresent();
     var context =
         new TacticsContext(
-            nav,
-            LeverCurves.at(1),
-            new Style(0.5, 0.5, 0.5, 0.5),
-            Kit.TROOPER,
-            Archetype.DUELIST,
-            Set.of(),
-            196,
-            graph.workspace());
+                nav,
+                LeverCurves.at(1),
+                new Style(0.5, 0.5, 0.5, 0.5),
+                Kit.TROOPER,
+                Archetype.DUELIST,
+                Set.of(),
+                196,
+                null)
+            .withWorkspace(graph.workspace());
     var risk =
         new TraversalRisk.Query(
             policy,

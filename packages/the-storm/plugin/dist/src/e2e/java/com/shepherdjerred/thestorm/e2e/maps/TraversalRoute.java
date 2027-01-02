@@ -87,14 +87,15 @@ final class TraversalRoute {
         };
     context =
         new TacticsContext(
-            nav,
-            LeverCurves.at(1),
-            new Style(0.5, 0.5, 0.5, 0.5),
-            Kit.TROOPER,
-            Archetype.DUELIST,
-            Set.of(),
-            196,
-            nav.graph().workspace());
+                nav,
+                LeverCurves.at(1),
+                new Style(0.5, 0.5, 0.5, 0.5),
+                Kit.TROOPER,
+                Archetype.DUELIST,
+                Set.of(),
+                196,
+                null)
+            .withWorkspace(nav.graph().workspace());
     goal = new Vec3(destination.getX(), destination.getY(), destination.getZ());
     stance = sprint ? Stance.AGGRESSIVE : Stance.CAUTIOUS;
   }
