@@ -143,6 +143,18 @@ survival:
       title: "Eye of the Storm"
       description: "Defeat a level 50 monster in fair combat."
 
+skylands:
+  entry:
+    title: "Ready for the sky"
+    description: "Help defeat a Wither and an Ender Dragon."
+  landmark:
+    title: "What is that?"
+    description: "Reach a landmark in Skylands."
+  landmarks:
+    title: "Seven wonders"
+    description: "Reach all seven kinds of landmark in Skylands."
+  places_title: "Skylands places: {count}"
+  places_description: "Reach {count} different places in Skylands."
 tracks:
   root:
     title: "Tracks"

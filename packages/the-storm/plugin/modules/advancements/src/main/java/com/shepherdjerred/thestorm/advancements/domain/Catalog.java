@@ -17,6 +17,12 @@ public final class Catalog {
   /** The worlds "Explorer" asks for. Skylands is not one, because entry to it is earned. */
   public static final List<String> OPEN_WORLDS = List.of("frontier", "map2");
 
+  /**
+   * What the advancements that stay out of sight until Skylands opens start with. A client never
+   * hears of a hidden advancement before it is earned.
+   */
+  static final String HIDDEN = "a_survival/skylands/";
+
   public static final String NAMESPACE = "thestorm";
 
   // Assigned before ALL. Class init calls build(), and build() reads these numerals.
@@ -39,6 +45,7 @@ public final class Catalog {
     spells(out);
     arenaAndSearch(out);
     gameAdditions(out);
+    SkylandsCatalogParts.skylands(out);
     return out;
   }
 

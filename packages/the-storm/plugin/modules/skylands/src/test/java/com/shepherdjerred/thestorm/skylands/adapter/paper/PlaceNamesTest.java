@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skylands.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.skylands.app.NoKills;
 import com.shepherdjerred.thestorm.skylands.app.PlaceTracker;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Area;
@@ -10,10 +11,12 @@ import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Corner;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Extent;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Place;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Weight;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsProgress;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -43,6 +46,8 @@ final class PlaceNamesTest {
           List.of());
 
   private final List<String> titles = new ArrayList<>();
+  private final SkylandsProgress progress = new SkylandsProgress(NoKills.loaded());
+  private final List<String> reached = new ArrayList<>();
   private World skylands;
   private PlayerMock player;
   private PlaceNames names;
@@ -58,6 +63,7 @@ final class PlaceNamesTest {
     names =
         new PlaceNames(
             new PlaceTracker(PLACES),
+            progress,
             clock,
             new PlaceNames.Voice(
                 new ActionBarChannel(clock, _ -> true),
@@ -78,6 +84,37 @@ final class PlaceNamesTest {
 
   private static String plain(@Nullable Component text) {
     return text == null ? "" : PlainTextComponentSerializer.plainText().serialize(text);
+  }
+
+  @Test
+  void onceOpenEachArrivalCountsOnceEvenForAPlayerWhoWasAlreadyThere() {
+    progress.subscribe(
+        new SkylandsProgress.Listener() {
+          @Override
+          public void opened() {
+            reached.add("opened");
+          }
+
+          @Override
+          public void defeated(UUID player) {}
+
+          @Override
+          public void reached(UUID player, String id) {
+            reached.add(id);
+          }
+        });
+    walkTo(110);
+    assertThat(reached).isEmpty();
+
+    progress.update(true);
+    progress.update(true);
+    walkTo(110);
+    walkTo(111);
+    assertThat(reached).containsExactly("opened", "storm-spire-1");
+
+    walkTo(300);
+    walkTo(110);
+    assertThat(reached).containsExactly("opened", "storm-spire-1", "storm-spire-1");
   }
 
   @Test

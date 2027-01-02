@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.skylands.app.PlaceTracker;
 import com.shepherdjerred.thestorm.skylands.app.PlaceTracker.Notice;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Corner;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsProgress;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsCopy;
 import java.time.Duration;
 import java.time.InstantSource;
@@ -49,6 +50,7 @@ public final class PlaceNames implements Listener {
   private static final float PITCH = 0.8F;
 
   private final PlaceTracker tracker;
+  private final SkylandsProgress progress;
   private final InstantSource time;
   private final Voice voice;
 
@@ -65,19 +67,22 @@ public final class PlaceNames implements Listener {
       Predicate<UUID> sounds,
       Function<UUID, CompletableFuture<String>> choice) {}
 
-  PlaceNames(PlaceTracker tracker, InstantSource time, Voice voice) {
+  PlaceNames(PlaceTracker tracker, SkylandsProgress progress, InstantSource time, Voice voice) {
     this.tracker = tracker;
+    this.progress = progress;
     this.time = time;
     this.voice = voice;
   }
 
   /** Starts naming {@code places} to the players in {@code world}, until cancelled. */
-  public static Cancellable start(ModuleContext context, World world, SkylandsPlaces places) {
+  public static Cancellable start(
+      ModuleContext context, World world, SkylandsPlaces places, SkylandsProgress progress) {
     var plugin = context.plugin();
     var settings = context.services().require(SettingsRegistry.class);
     var names =
         new PlaceNames(
             new PlaceTracker(places),
+            progress,
             context.time(),
             new Voice(
                 context.hud().actionBars(),
@@ -92,9 +97,9 @@ public final class PlaceNames implements Listener {
     var now = time.millis();
     for (var player : world.getPlayers()) {
       if (player.isDead() || !Humans.isHuman(player)) continue;
-      tracker
-          .observe(player.getUniqueId(), corner(position(player)), now)
-          .ifPresent(notice -> tell(player, notice));
+      var id = player.getUniqueId();
+      tracker.observe(id, corner(position(player)), now).ifPresent(notice -> tell(player, notice));
+      tracker.placeOf(id).ifPresentOrElse(at -> progress.at(id, at), () -> progress.left(id));
     }
   }
 
@@ -166,11 +171,16 @@ public final class PlaceNames implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR)
   void quit(PlayerQuitEvent event) {
-    tracker.forget(event.getPlayer().getUniqueId());
+    forget(event.getPlayer().getUniqueId());
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
   void changeWorld(PlayerChangedWorldEvent event) {
-    tracker.forget(event.getPlayer().getUniqueId());
+    forget(event.getPlayer().getUniqueId());
+  }
+
+  private void forget(UUID player) {
+    tracker.forget(player);
+    progress.left(player);
   }
 }

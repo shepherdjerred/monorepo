@@ -43,6 +43,7 @@ final class CatalogTest {
       assertThat(display.get("title").getAsString()).isEqualTo(def.title());
       assertThat(display.get("description").getAsString()).isEqualTo(def.description());
       assertThat(display.getAsJsonObject("icon").get("id").getAsString()).isEqualTo(def.icon());
+      assertThat(display.has("hidden")).isEqualTo(def.path().startsWith(Catalog.HIDDEN));
       assertThat(display.get("announce_to_chat").getAsBoolean()).isEqualTo(!def.root());
       assertThat(display.get("show_toast").getAsBoolean()).isEqualTo(!def.root());
       assertThat(json.get("sends_telemetry_event").getAsBoolean()).isFalse();

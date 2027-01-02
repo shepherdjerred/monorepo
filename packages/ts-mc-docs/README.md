@@ -42,6 +42,11 @@ The event calendar at `/calendar/` uses the dates and activities in The Storm's
 the public calendar data to `.cache/seasonal-calendar.json`. Calendar changes
 rebuild the site, and the page displays dates in Pacific time.
 
+A page with `draft: true` is in neither the built site nor its Markdown mirrors,
+so it can describe something that has not opened yet. `astro dev` still shows it.
+To publish it, remove that line and add the page to the sidebar in
+`astro.config.ts`.
+
 The `world_downloads.md` filename is intentionally underscore-delimited:
 it preserves the old MkDocs URL (`/world_downloads/`).
 

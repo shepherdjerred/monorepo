@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.advancements.adapter.paper.AdvancementAwarder
 import com.shepherdjerred.thestorm.advancements.adapter.paper.AdvancementFeeds;
 import com.shepherdjerred.thestorm.advancements.adapter.paper.FeedSources;
 import com.shepherdjerred.thestorm.advancements.adapter.paper.MonsterMilestones;
+import com.shepherdjerred.thestorm.advancements.adapter.paper.SkylandsFeed;
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
 import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
@@ -24,6 +25,7 @@ import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsProgress;
 import com.shepherdjerred.thestorm.snd.app.SndCareers;
 import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
 import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
@@ -57,6 +59,7 @@ public final class AdvancementsModule implements StormModule {
     server.getPluginManager().registerEvents(awarder, context.plugin());
     var services = context.services();
     new MonsterMilestones(context, awarder, services.require(FairMobKills.class));
+    new SkylandsFeed(context, awarder, journeys, services.require(SkylandsProgress.class));
     new AdvancementFeeds(
             context.plugin(),
             server,

@@ -222,8 +222,8 @@ public final class AdvancementFeeds implements Listener {
   }
 
   private void visitWorld(Player player) {
-    var here = player.getWorld().getName();
-    if (Catalog.WORLDS.contains(here)) awarder.grant(player, List.of("a_survival/worlds/" + here));
+    var in = player.getWorld().getName();
+    if (Catalog.OPEN_WORLDS.contains(in)) awarder.grant(player, List.of("a_survival/worlds/" + in));
     for (var name : Catalog.OPEN_WORLDS) {
       var advancement =
           server.getAdvancement(new NamespacedKey("thestorm", "a_survival/worlds/" + name));

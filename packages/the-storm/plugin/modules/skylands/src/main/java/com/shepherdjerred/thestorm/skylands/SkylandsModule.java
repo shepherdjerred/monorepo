@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.skylands.adapter.remote.FlagsSkylandsAccess;
 import com.shepherdjerred.thestorm.skylands.app.AccessList;
 import com.shepherdjerred.thestorm.skylands.app.BossKills;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsProgress;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsWorld;
 import com.shepherdjerred.thestorm.skylands.domain.RareFindsConfig;
@@ -42,6 +43,9 @@ public final class SkylandsModule implements StormModule {
   /** How often the access list is read again, and players who lost access are sent out. */
   private static final Duration ACCESS_REFRESH = Duration.ofSeconds(10);
 
+  /** What is known about the players, whether or not the world could be loaded. */
+  private record Players(BossKills kills, SkylandsProgress progress) {}
+
   private @Nullable Cancellable refreshing;
   private @Nullable Cancellable naming;
 
@@ -52,17 +56,17 @@ public final class SkylandsModule implements StormModule {
 
   @Override
   public void enable(ModuleContext context) {
-    var kills = trackKills(context);
+    var players = trackPlayers(context);
     var config = context.loadConfig("skylands.json", SkylandsConfig.class);
     SkylandsWorlds.open(
             context.plugin(), config, () -> SkylandsTerrain.of(context.plugin(), config))
         .ifPresentOrElse(
-            opened -> loaded(context, config, opened, kills),
+            opened -> loaded(context, config, opened, players),
             () -> closed(context, config.world()));
   }
 
   /** Kills count from now on even while the world itself is closed. */
-  private BossKills trackKills(ModuleContext context) {
+  private Players trackPlayers(ModuleContext context) {
     context.database().migrate(id(), SkylandsModule.class.getClassLoader());
     var kills = new BossKills(new JooqBossKillStore(context.database()), context.time());
     context.services().require(PlayerResetRegistry.class).register(id(), kills::reset);
@@ -72,6 +76,8 @@ public final class SkylandsModule implements StormModule {
             .whenComplete((_, failure) -> {
               if (failure != null) context.logger().error("Could not read the boss kills", failure);
             });
+    var progress = new SkylandsProgress(kills);
+    context.services().provide(SkylandsProgress.class, progress);
     var plugin = context.plugin();
     plugin
         .getServer()
@@ -86,13 +92,14 @@ public final class SkylandsModule implements StormModule {
                           context.logger().error("Could not store a {} kill", boss, failure);
                         }
                       });
+              progress.defeated(player);
             }),
             plugin);
-    return kills;
+    return new Players(kills, progress);
   }
 
   private void loaded(
-      ModuleContext context, SkylandsConfig config, SkylandsWorlds.Opened opened, BossKills kills) {
+      ModuleContext context, SkylandsConfig config, SkylandsWorlds.Opened opened, Players players) {
     var world = opened.world();
     context
         .services()
@@ -103,8 +110,8 @@ public final class SkylandsModule implements StormModule {
     var sites = opened.sites();
     context.services().provide(SkylandsPlaces.class, sites.places());
     context.services().provide(SkylandsSpots.class, sites.spots());
-    naming = PlaceNames.start(context, world, sites.places());
-    guardEntry(context, world.getName(), new AccessList(kills));
+    naming = PlaceNames.start(context, world, sites.places(), players.progress());
+    guardEntry(context, world.getName(), players);
     context
         .logger()
         .info(
@@ -122,7 +129,8 @@ public final class SkylandsModule implements StormModule {
     context.services().require(WorldEntry.class).restrict(world, _ -> Optional.of(refusal));
   }
 
-  private void guardEntry(ModuleContext context, String world, AccessList access) {
+  private void guardEntry(ModuleContext context, String world, Players players) {
+    var access = new AccessList(players.kills());
     var services = context.services();
     var entry = services.require(WorldEntry.class);
     entry.restrict(world, access);
@@ -152,6 +160,7 @@ public final class SkylandsModule implements StormModule {
                               return;
                             }
                             access.update(current);
+                            players.progress().update(current.open());
                             finds.home(current.open() ? Optional.of(home) : Optional.empty());
                           });
                 });

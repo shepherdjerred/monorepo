@@ -1,0 +1,20 @@
+{
+  "parent": "thestorm:a_survival/skylands/places/10",
+  "display": {
+    "icon": {
+      "id": "minecraft:compass"
+    },
+    "title": "Skylands places: 50",
+    "description": "Reach 50 different places in Skylands.",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "sends_telemetry_event": false
+}
