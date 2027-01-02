@@ -297,13 +297,14 @@ public final class TownsPaper {
                 context.logger()));
     List<Listener> listeners =
         List.of(
-            new SpawnRegions(server, state, config),
+            new SpawnRegions(server, state, config, PlaceRegions.find(services)),
             spawnChunks,
             new BlockListener(guard, kinds, guestBuilds, services),
             new GuestBuildCleanup(guestBuilds),
             new InteractListener(guard, kinds, locks),
             new EntityListener(guard, drops),
             new CombatListener(guard, loaded.pvp()),
+            new PlaceVillagerListener(guard),
             new MovementListener(
                 guard,
                 kinds,

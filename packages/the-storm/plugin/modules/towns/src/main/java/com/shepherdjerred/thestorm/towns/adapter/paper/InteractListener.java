@@ -59,8 +59,10 @@ final class InteractListener implements Listener {
       return;
     }
     // Bed and anchor explosions have no player source in BlockExplodeEvent. Paper has no
-    // reliable bed-explosion query for every dimension and biome, so protect every use.
+    // reliable bed-explosion query for every dimension and biome, so protect every use but
+    // sleeping in a place's own bed, in a world where players sleep.
     if (canExplodeWhenUsed(block)
+        && !isBedForGuests(block, land)
         && !guard.permits(player, new Act(Action.BUILD, Subject.BLOCK), land)) {
       event.setUseInteractedBlock(Event.Result.DENY);
       event.setUseItemInHand(Event.Result.DENY);
@@ -100,6 +102,12 @@ final class InteractListener implements Listener {
         event.getPlayer(), new Act(Action.INTERACT, kinds.subject(block.getType())), land)) {
       event.setUseInteractedBlock(Event.Result.DENY);
     }
+  }
+
+  private static boolean isBedForGuests(Block block, Land land) {
+    return land.isPlace()
+        && org.bukkit.Tag.BEDS.isTagged(block.getType())
+        && block.getWorld().getEnvironment() == org.bukkit.World.Environment.NORMAL;
   }
 
   private static boolean canExplodeWhenUsed(Block block) {

@@ -45,6 +45,7 @@ public final class WorldRules {
       case Land.Wilderness _ -> true;
       case Land.WorkLand _ -> false;
       case Land.TownLand(var claim) -> flag.map(claim.flags()::has).orElse(true);
+      case Land.RegionLand _ when land.isPlace() -> allowedInPlace(effect);
       case Land.RegionLand _ ->
           flag.isEmpty()
               && switch (effect) {
@@ -69,6 +70,27 @@ public final class WorldRules {
               && effect != WorldEffect.GRASS_REGROWTH
               && effect != WorldEffect.SCULK_SPREAD
               && effect != WorldEffect.PORTAL_CREATION;
+    };
+  }
+
+  /**
+   * A place keeps its own machines, water and traps, and its fields and grass regrow after
+   * villagers and animals have been at them. Nothing else may change it.
+   */
+  private static boolean allowedInPlace(WorldEffect effect) {
+    return switch (effect) {
+      case PISTON,
+          FLUID_FLOW,
+          ITEM_TRANSFER,
+          DISPENSE,
+          PROJECTILE_IMPACT,
+          REDSTONE,
+          GRAZING,
+          GRASS_REGROWTH,
+          CROP_GROWTH,
+          SOIL_MOISTURE ->
+          true;
+      default -> false;
     };
   }
 

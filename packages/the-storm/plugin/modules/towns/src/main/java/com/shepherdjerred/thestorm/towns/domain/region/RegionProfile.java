@@ -7,9 +7,21 @@ public enum RegionProfile {
   /** Games keep their own damage rules while the surrounding build remains protected. */
   ARENA,
   /** Preserved buildings allow ordinary survival damage. */
-  PRESERVE;
+  PRESERVE,
+  /**
+   * A building out in a survival world. It is preserved, but life goes on in and around it: crops
+   * and grass grow, and what falls to the ground is anyone's.
+   */
+  PLACE,
+  /** The part of a {@link #PLACE} where players arrive, which is also safe like {@link #SAFE}. */
+  HAVEN;
 
   public boolean preventsPlayerDamage() {
-    return this == SAFE;
+    return this == SAFE || this == HAVEN;
+  }
+
+  /** True for buildings that belong to the survival world around them. */
+  public boolean isPlace() {
+    return this == PLACE || this == HAVEN;
   }
 }

@@ -69,6 +69,9 @@ public class TownsTestPlugin extends JavaPlugin {
    */
   static @Nullable Path heritage;
 
+  /** Skylands buildings to protect, all in the world {@code world}. Reset after every test. */
+  static com.shepherdjerred.thestorm.skylands.app.@Nullable SkylandsPlaces places;
+
   final Services services = new Services();
   final com.shepherdjerred.thestorm.core.metrics.GameMetrics metrics =
       new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
@@ -207,6 +210,12 @@ public class TownsTestPlugin extends JavaPlugin {
     services.provide(
         com.shepherdjerred.thestorm.core.players.VisitPass.class,
         new com.shepherdjerred.thestorm.core.players.VisitPasses());
+    if (places != null) {
+      services.provide(
+          com.shepherdjerred.thestorm.skylands.app.SkylandsWorld.class,
+          new com.shepherdjerred.thestorm.skylands.app.SkylandsWorld("world"));
+      services.provide(com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.class, places);
+    }
     services.provide(SealedWorlds.class, sealed);
     services.provide(
         com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData.class,
