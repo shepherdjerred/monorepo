@@ -174,7 +174,7 @@ const TOOLCHAIN_SCOPE_PREFIX = "MISE_TOOLCHAIN_SCOPE=";
 /** Caches every toolchain-running container uses, whatever its scope. */
 const COMMON_TOOL_CACHES: readonly StepVolume[] = [TOOL_CACHE];
 
-/** Caches only the full toolchain scope (Rust, Go, Gradle, Python) fills. */
+/** The full scope uses every language cache. OpenTofu also compiles Go. */
 const FULL_TOOLCHAIN_CACHES: readonly StepVolume[] = [
   CARGO_CACHE,
   GO_CACHE,
@@ -208,15 +208,17 @@ function toolchainPreambles(command: CiCommandStep): string[] {
 
 function withToolCacheVolumes<T extends CiCommandStep>(command: T): T {
   const preambles = toolchainPreambles(command);
+  if (preambles.length === 0) return command;
   const fullScope = preambles.some(
     (line) => !line.includes(TOOLCHAIN_SCOPE_PREFIX),
   );
-  return preambles.length === 0
-    ? command
-    : withVolumes(command, [
-        ...COMMON_TOOL_CACHES,
-        ...(fullScope ? FULL_TOOLCHAIN_CACHES : []),
-      ]);
+  const common = withVolumes(command, COMMON_TOOL_CACHES);
+  if (fullScope) return withVolumes(common, FULL_TOOLCHAIN_CACHES);
+  return preambles.some((line) =>
+    line.includes(`${TOOLCHAIN_SCOPE_PREFIX}tofu `),
+  )
+    ? withVolumes(common, [GO_CACHE])
+    : common;
 }
 
 function withMiseInstallsVolume<T extends CiCommandStep>(command: T): T {
@@ -256,9 +258,8 @@ export function withSharedBunCache(step: CiStep): CiStep {
 
 /**
  * Mount the toolchain caches on every trusted container that sources
- * `ci/scripts/toolchain.sh`. Narrow scopes (automation, deployment, tofu,
- * postgres) only run Bun-based tooling and get the tool cache; the full scope
- * also compiles Rust and Go and builds with Gradle, so it gets every cache.
+ * `ci/scripts/toolchain.sh`. Narrow scopes get the tool cache. OpenTofu
+ * validation also gets the Go cache, and the full scope gets every cache.
  * Same trust class as the Bun cache: trusted graph only, never credentialless.
  */
 export function withSharedToolCaches(step: CiStep): CiStep {

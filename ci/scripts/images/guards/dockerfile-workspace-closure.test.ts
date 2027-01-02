@@ -127,10 +127,10 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
 
   test.each([
     {
-      name: "INC-4 storm-stats missing packages/loaded in build",
+      name: "INC-4 storm-stats missing packages/loaded in client-build",
       dockerfile: "packages/storm-stats/Dockerfile",
       removedPath: "packages/loaded",
-      expectedStage: "build",
+      expectedStage: "client-build",
     },
     {
       name: "INC-14 charts missing packages/console-client in client-build",

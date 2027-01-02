@@ -769,7 +769,9 @@ Static producers require their dedicated
 starting an S3 operation. That identity can access only `delivery-artifacts`.
 A site archive is stored as `<digest>.tar` or `<digest>.tar.zst`. The digest is
 always that of the uncompressed tar, which the executor checks before it uses
-any file. Producers write only `.tar` today.
+any file. Producers stream the tar through Zstandard into a `.tar.zst`
+archive, then download and decompress the stored object to verify the same
+digest. Previously published plain `.tar` archives remain valid for rollback.
 The executor uses distinct `DELIVERY_SITE_ACTIVATOR_ACCESS_KEY_ID` and
 `DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY` credentials to read archives and
 mutate the reviewed website bucket allowlist. S3 write permission includes

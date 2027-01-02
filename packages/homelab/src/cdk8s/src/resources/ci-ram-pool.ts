@@ -203,10 +203,10 @@ read_state() {
 # allocated is the freed space still holding memory, which Temporal's CI
 # maintenance coordinator trims.
 write_status() {
+  # A consumer waiting for post-trim bytes needs the start of this reading.
+  status_at="$(date +%s)"
   guid="-"
-  free="0"
-  resident="0"
-  alloc="0"
+  free="0" resident="0" alloc="0"
   if [ "$state" = "ONLINE" ]; then
     guid="$(${zpoolCommand} get -Hp -o value guid "$POOL")"
     free="$(${zfsCommand} get -Hp -o value available "$POOL")"
@@ -226,7 +226,7 @@ write_status() {
         ;;
     esac
   fi
-  printf '%s %s %s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$(date +%s)" "$resident" "$alloc" > "${statusPath}.tmp"
+  printf '%s %s %s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$status_at" "$resident" "$alloc" > "${statusPath}.tmp"
   mv "${statusPath}.tmp" "${statusPath}"
 }
 

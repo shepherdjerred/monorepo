@@ -997,21 +997,27 @@ completed. The `workspace-golden-ram` stream rides on it: while
 `woodpecker-ram-workspace-enabled`) is on and the NVMe candidate exists, an
 infra read proposes a RAM seed at the same source, with
 the selected NVMe snapshot and the live RAM pool GUID as its fingerprint. It is
-seeded again after each NVMe refresh and each reboot. Before submitting it, the
+seeded again after an NVMe refresh or a reboot. Before submitting it, the
 infra worker makes `woodpecker-workspace-golden-ram` belong to the live pool.
-It withdraws the selected RAM snapshot, waits for a fresh published route and a
+If the current RAM golden still serves clones or a newer NVMe refresh is due,
+the coordinator keeps it selected for one eligible turn. The memo records
+`ramSeedYieldedPoolGuid` so a stream of new clones or verified commits cannot
+postpone renewal indefinitely. The next turn uses the latest verified source
+and selected NVMe snapshot. A recreated claim skips this delay.
+
+The worker withdraws the selected RAM snapshot, waits for a fresh route and a
 production-binding server dry run to send new claims to NVMe, then waits for
 Pending and Bound claims using an old RAM snapshot to drain. It deletes old
 snapshots before the in-place copy, because retained blocks count against the
 RAM golden claim's 12Gi quota. It waits for a fresh pool reading with at least
 14Gi free before submitting the copy; deletion alone does not prove ZFS has
-released the blocks. A deferred seed leaves the NVMe fallback active
+released the blocks. A seed deferred after withdrawal keeps NVMe fallback active
 and does not spend a pipeline retry. After a successful copy, the infra worker
 snapshots the claim and selects it in `ci-workspace-golden-ram` with the GUID.
 A RAM claim, read or snapshot failure affects only the RAM stream. Patch
 `ci-maintenance-golden-ram-v1` keeps earlier coordinator histories replaying
-without the RAM activities; `ci-maintenance-golden-ram-renewal-v1` keeps their
-earlier seed behavior on replay.
+without the RAM activities. `ci-maintenance-golden-ram-renewal-v1` and
+`ci-maintenance-golden-ram-preflight-v1` preserve earlier seed behavior on replay.
 
 Every tick ends with a RAM pool trim check (patch `ci-maintenance-ram-trim-v1`,
 extended by `ci-maintenance-ram-trim-on-full-v1`). An infra activity reads
@@ -1021,7 +1027,12 @@ ConfigMap and `zpool status -t zfspv-pool-ram` through liskov's
 old, no trim is running or suspended, and drift (resident minus allocated) is
 at least 2 GiB above the residual the last trim on that pool GUID left — or at
 least 256 MiB above the residual while the route is `full` — a second activity
-runs `zpool trim zfspv-pool-ram` without waiting. The memo's `ramTrim` holds
+runs `zpool trim zfspv-pool-ram` without waiting. A separate read-only activity
+(`ci-maintenance-ram-trim-sample-v1`) has one minute to observe idle and the
+first same-pool measurement whose `statusAt` follows it. This captures the
+residual before another five minutes of CI writes can accumulate. A timeout
+or an older publisher without `statusAt` leaves the request for later ticks to
+settle without repeating the write. The memo's `ramTrim` holds
 the request and its residual, `ramTrimObservation` the latest outcome. A failed
 check or trim is recorded there and never fails the tick or another stream.
 

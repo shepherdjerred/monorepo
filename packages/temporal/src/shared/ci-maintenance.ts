@@ -60,6 +60,17 @@ export type MaintenanceCandidate = {
   fingerprint: string;
   frozen: boolean;
 };
+
+export type GoldenRamSeedPreparation =
+  | { status: "ready"; deleted: string[] }
+  | { status: "deferred"; reason: string; retainedSelection?: true };
+
+export type GoldenRamSeedPreflight = {
+  fingerprint: string;
+  allowDeferral: boolean;
+  refreshDue: boolean;
+};
+
 /**
  * The latest stuck-or-slow check of a request queued past
  * {@link QUEUED_AGE_OUT_MS}: `waiting` means older work in its agent pool is
@@ -114,6 +125,8 @@ export type MaintenanceState = {
    * the NVMe golden. Optional because earlier coordinator states predate it.
    */
   goldenRamSnapshot?: MaintenanceRequest | null;
+  /** One chance to drain in place per renewal, even if the NVMe source advances. */
+  ramSeedYieldedPoolGuid?: string;
   /**
    * Consecutive pre-work endings per stream since its last success or block.
    * Optional because earlier coordinator states predate it.

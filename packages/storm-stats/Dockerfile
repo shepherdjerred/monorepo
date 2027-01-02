@@ -28,19 +28,24 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 # Add each workspace dependency's directory to this COPY as the service gains
 # them. The build-only storm-theme is bundled into dist/client, assets included.
-FROM base AS build
+FROM base AS sources
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-stats'
+COPY --from=manifests /closure/workspaces/ ./
 COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/console-server packages/feature-flags packages/oxlint-config packages/loaded packages/errors-config packages/text ./
+
+FROM sources AS build
+RUN bun build --compile --aot --outfile=/out/storm-stats packages/storm-stats/src/index.ts
+
+FROM sources AS client-build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-RUN cd packages/storm-stats && bun run build \
-  && cd /app && bun build --compile --aot --outfile=/out/storm-stats packages/storm-stats/src/index.ts
+RUN cd packages/storm-stats && bun run build
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=build /out/storm-stats /usr/local/bin/storm-stats
-COPY --from=build /app/packages/storm-stats/dist/client/ /usr/share/storm-stats/client/
+COPY --from=client-build /app/packages/storm-stats/dist/client/ /usr/share/storm-stats/client/
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
 ENV VERSION=${VERSION} \

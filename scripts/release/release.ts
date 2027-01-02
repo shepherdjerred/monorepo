@@ -25,7 +25,11 @@ import {
   classifyAllPackageReleases,
   type PackageReleaseDecision,
 } from "../lib/npm-release-eligibility.ts";
-import { fetchReleaseTarget, openReleaseHistory } from "./release-history.ts";
+import {
+  fetchReleaseTarget,
+  openRefinerCheckout,
+  openReleaseHistory,
+} from "./release-history.ts";
 import { runReleaseRefiner } from "../lib/release-refiner.ts";
 import { runMain } from "../lib/transient.ts";
 import {
@@ -35,6 +39,7 @@ import {
 import { readMaintenancePr } from "../lib/maintenance-pr.ts";
 
 const MONOREPO_REPO = "shepherdjerred/monorepo";
+const repository = `https://github.com/${MONOREPO_REPO}.git`;
 
 function printReleaseDecisions(
   decisions: readonly PackageReleaseDecision[],
@@ -163,7 +168,7 @@ async function main(): Promise<void> {
       await runReleasePlease({
         phase: "release-pr",
         token: auth.token,
-        repoUrl: `https://github.com/${MONOREPO_REPO}.git`,
+        repoUrl: repository,
         targetBranch: "main",
         resolveTarget: () => resolveReleaseTarget(history.path, env),
         canUpdateDraft: async () => {
@@ -190,6 +195,13 @@ async function main(): Promise<void> {
       const provider = await runReleaseRefiner({
         root,
         prompt,
+        openCheckout: (expectedHead) =>
+          openRefinerCheckout({
+            history: history.path,
+            repository,
+            expectedHead,
+            env,
+          }),
         // auth.env carries GH_TOKEN + the GIT_ASKPASS helper the agent's
         // git clone/push needs (the old helper's withAskpass: true).
         env,
@@ -204,7 +216,7 @@ async function main(): Promise<void> {
       await runReleasePlease({
         phase: "github-release",
         token: auth.token,
-        repoUrl: `https://github.com/${MONOREPO_REPO}.git`,
+        repoUrl: repository,
         targetBranch: "main",
         resolveTarget: () => resolveReleaseTarget(history.path, env),
       });

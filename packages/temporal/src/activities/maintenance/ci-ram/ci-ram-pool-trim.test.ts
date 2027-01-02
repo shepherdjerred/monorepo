@@ -10,6 +10,7 @@ import {
   observeRamPoolTrim,
   parseTrimStatus,
   requestRamPoolTrim,
+  sampleRamPoolTrim,
   type CiRamPoolTrimDependencies,
 } from "./ci-ram-pool-trim.ts";
 
@@ -178,6 +179,90 @@ describe("observeRamPoolTrim", () => {
       "No Running and Ready zfs-zpool-collector pods",
     );
     expect(calls).toEqual([]);
+  });
+});
+
+async function noWait(): Promise<never> {
+  throw new Error("unexpected wait");
+}
+
+describe("sampleRamPoolTrim", () => {
+  const start = NOW.getTime() / 1000;
+
+  test("waits for idle and skips republished pre-trim bytes", async () => {
+    const { dependencies } = cluster(COMPLETED);
+    let elapsed = 0;
+    const statuses = [RUNNING, COMPLETED, COMPLETED];
+    dependencies.execInPod = async (_pod, command) => {
+      expect(command).toEqual(["zpool", "status", "-t", "zfspv-pool-ram"]);
+      return statuses.shift() ?? "";
+    };
+    dependencies.now = () => new Date(NOW.getTime() + elapsed);
+    dependencies.readRoute = async () => ({
+      ...ROUTE,
+      publishedAt: String(start + elapsed / 1000),
+      statusAt: String(start + (elapsed >= 6000 ? 5 : 2)),
+      residentBytes:
+        elapsed >= 6000
+          ? String(Number(ROUTE.allocBytes) + 123)
+          : ROUTE.residentBytes,
+    });
+    await expect(
+      sampleRamPoolTrim(dependencies, ROUTE.poolGuid, async (ms) => {
+        elapsed += ms;
+      }),
+    ).resolves.toEqual({
+      finishedAt: new Date(NOW.getTime() + 2000).toISOString(),
+      residualDriftBytes: 123,
+    });
+    expect(elapsed).toBe(6000);
+    expect(statuses).toHaveLength(0);
+  });
+
+  test.each([RUNNING, COMPLETED])(
+    "bounds a stuck trim or stale status (%#)",
+    async (trimOutput) => {
+      const { dependencies } = cluster(trimOutput);
+      dependencies.readRoute = async () => ({
+        ...ROUTE,
+        statusAt: ROUTE.publishedAt,
+      });
+      let elapsed = 0;
+      await expect(
+        sampleRamPoolTrim(dependencies, ROUTE.poolGuid, async (ms) => {
+          elapsed += ms;
+        }),
+      ).resolves.toBeNull();
+      expect(elapsed).toBe(40_000);
+    },
+  );
+
+  test("rejects a suspended trim, older publisher, changed pool, invalid or future sample", async () => {
+    const { dependencies } = cluster(SUSPENDED);
+    await expect(
+      sampleRamPoolTrim(dependencies, ROUTE.poolGuid, noWait),
+    ).resolves.toBeNull();
+    const fresh = {
+      ...ROUTE,
+      statusAt: String(start + 1),
+      publishedAt: String(start + 1),
+    };
+    for (const route of [
+      ROUTE,
+      { ...fresh, poolGuid: "other" },
+      { ...fresh, state: "absent" },
+      { ...fresh, allocBytes: "?" },
+      { ...fresh, statusAt: String(start + 3) },
+      { ...fresh, publishedAt: String(start + 10) },
+    ]) {
+      const { dependencies: sample } = cluster(COMPLETED);
+      sample.readRoute = async () => route;
+      let reads = 0;
+      sample.now = () => new Date(NOW.getTime() + 2000 * reads++);
+      await expect(
+        sampleRamPoolTrim(sample, ROUTE.poolGuid, noWait),
+      ).resolves.toBeNull();
+    }
   });
 });
 

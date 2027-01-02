@@ -66,8 +66,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 # ── deps: full install (dev deps) — feeds the dist builds below ─────────────
 FROM base-build AS deps
 COPY bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/streambot'
+COPY --from=manifests /closure/workspaces/ ./
 
 # ── build: the two dist-resolving fork deps ─────────────────────────────────
 # discord-video-stream and discord-stream-lifecycle both resolve their package
@@ -98,12 +99,13 @@ RUN cd packages/discord-user-gateway && bun run build \
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
 FROM base-build AS prod-deps
 COPY bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/streambot'
 # Bun can skip the .bin links between dependency-cycle members on a cold
 # install; complete them so the production tree reproduces.
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 
 # ── voice-models: pinned, checksum-verified local wake + VAD assets ─────────
 # Models are fetched only while building the immutable image. Runtime startup

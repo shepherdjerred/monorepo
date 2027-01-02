@@ -28,12 +28,13 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS bun
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/storm-forum'
 # Bun can skip the .bin links between dependency-cycle members on a cold
 # install; complete them so the production tree reproduces.
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 COPY packages/storm-theme /app/packages/storm-theme
 COPY packages/text /app/packages/text
 COPY packages/the-storm/public-status.json /app/packages/the-storm/public-status.json

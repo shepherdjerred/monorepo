@@ -28,20 +28,26 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/mail'
+COPY --from=manifests /closure/workspaces/ ./
 
-FROM deps AS build
+FROM deps AS sources
+COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/console-client packages/console-server packages/errors-config packages/oxlint-config packages/feature-flags packages/ops-model packages/loaded packages/prisma-migrator ./
+RUN cd packages/mail && CHECKPOINT_DISABLE=1 bun run generate
+
+FROM sources AS build
+RUN bun build --compile --aot --outfile=/out/mail packages/mail/src/index.ts
+
+FROM sources AS client-build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/console-client packages/console-server packages/errors-config packages/oxlint-config packages/feature-flags packages/ops-model packages/loaded packages/prisma-migrator ./
-RUN cd packages/mail && CHECKPOINT_DISABLE=1 bun run generate && bun run build
-RUN bun build --compile --aot --outfile=/out/mail packages/mail/src/index.ts
+RUN cd packages/mail && bun run build
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=build /out/mail /usr/local/bin/mail
 COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
-COPY --from=build /app/packages/mail/dist/client/ /usr/share/mail/client/
+COPY --from=client-build /app/packages/mail/dist/client/ /usr/share/mail/client/
 COPY --from=build /app/packages/mail/prisma/migrations/ /usr/share/mail/prisma/migrations/
 ARG VERSION=dev
 ENV VERSION=${VERSION} \

@@ -307,6 +307,88 @@ test("no RAM claim is touched while the pool is not ONLINE", async () => {
   }
 });
 
+const preflight = {
+  fingerprint: request.fingerprint,
+  allowDeferral: true,
+  refreshDue: false,
+};
+
+test("keep a serving selection while clones drain or a newer refresh is due, and reject stale seed inputs", async () => {
+  const old = "ci-workspace-golden-ram-old";
+  const { client, calls } = fakeCluster({
+    route: { state: "ready", poolGuid: POOL_A },
+    claim: { poolGuid: POOL_A, deleting: false },
+    nvme: NVME,
+    referenced: [old],
+  });
+  client.selectedSnapshot = async () => old;
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat, preflight),
+  ).resolves.toEqual({
+    status: "deferred",
+    reason: "RAM golden clones still active",
+    retainedSelection: true,
+  });
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat, {
+      ...preflight,
+      refreshDue: true,
+    }),
+  ).resolves.toEqual({
+    status: "deferred",
+    reason: "NVMe golden refresh is due",
+    retainedSelection: true,
+  });
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat, {
+      ...preflight,
+      fingerprint: `${NVME}@${POOL_B}`,
+    }),
+  ).resolves.toEqual({
+    status: "deferred",
+    reason: "NVMe golden snapshot or RAM pool changed before seed",
+  });
+  expect(calls).toEqual([]);
+});
+
+test.each([true, false])(
+  "a late clone blocks retirement even when preflight is clear or bypassed (%#)",
+  async (allowDeferral) => {
+    const old = "ci-workspace-golden-ram-old";
+    const route = { state: "ready", poolGuid: POOL_A };
+    const { client, calls } = fakeCluster({
+      route,
+      claim: { poolGuid: POOL_A, deleting: false },
+      nvme: NVME,
+      snapshots: [snapshot(old, 19)],
+    });
+    client.selectedSnapshot = async () => old;
+    client.clearSelectedSnapshot = async (selection) => {
+      calls.push(`clear ${selection}`);
+      route.state = "seeding";
+    };
+    client.referencedSnapshots = async () => {
+      calls.push(`references ${route.state}`);
+      return new Set([route.state === "ready" ? NVME : old]);
+    };
+    await expect(
+      prepareGoldenRamSeed(client, noWait, noHeartbeat, {
+        ...preflight,
+        allowDeferral,
+        refreshDue: !allowDeferral,
+      }),
+    ).resolves.toEqual({
+      status: "deferred",
+      reason: `RAM golden snapshot still used by ${old}`,
+    });
+    expect(calls).toEqual([
+      ...(allowDeferral ? ["references ready"] : []),
+      `clear ${old}`,
+      "references seeding",
+    ]);
+  },
+);
+
 test("a RAM seed withdraws its snapshot, proves admission fallback, then retires unreferenced snapshots", async () => {
   const old = "ci-workspace-golden-ram-old";
   const { client, calls } = fakeCluster({

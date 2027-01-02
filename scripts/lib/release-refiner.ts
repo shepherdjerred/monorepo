@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { retryOnceAfterOutputLimit } from "./release/output-limit-retry.ts";
 import {
+  inspectDraft,
   hasReadyReleasePr,
   listOpenReleasePrs,
   ReleaseRefinerResultSchema,
@@ -45,6 +46,10 @@ export type RefinerCommandRunner = (
 
 export type RunReleaseRefinerInput = {
   root: string;
+  openCheckout: (expectedHead: string) => Promise<{
+    path: string;
+    cleanup: () => Promise<void>;
+  }>;
   prompt: string;
   env: Record<string, string>;
   /** The `ci-release-refiner` llm-gateway virtual key and its attribution. */
@@ -244,6 +249,7 @@ async function verifiedCommand(
   const result = await execute(command, {
     cwd: input.root,
     capture: true,
+    echoCapturedStdout: false,
     env: input.env,
     unsetEnv: AGENT_CREDENTIAL_ENVIRONMENT,
   });
@@ -259,34 +265,42 @@ export async function runReleaseRefiner(
   const execute = input.execute ?? runAllowExit;
   const read = async (command: string[]): Promise<string> =>
     verifiedCommand(input, execute, command);
-  const openReleasePrs = await listOpenReleasePrs(read);
-  if (openReleasePrs.length === 0) {
-    return "none";
-  }
-  if (openReleasePrs.some((pr) => !pr.isDraft)) return "deferred";
-
-  // Starting over is safe: the prompt exits early on an already-refined PR, the
-  // publisher needs the exact expected head, and GitHub is re-read below. The
-  // prompt (refine-release-please.md) clones into /tmp/monorepo.
-  const resetClone = async (): Promise<string> =>
-    verifiedCommand(input, execute, ["rm", "-rf", "/tmp/monorepo"]);
-  const refine = async (): Promise<ReleaseRefinerResult> => {
-    const codex = await retryOnceAfterOutputLimit(
-      async () => (input.runCodex ?? runCodexSdk)(input),
-      resetClone,
-    );
-    return requireSuccessfulResult("Codex", codex.output);
+  // A previous attempt may have published before hitting the output limit.
+  // Re-read GitHub before each attempt and never reuse a dirty working tree.
+  const attempt = async (): Promise<ReleaseRefinerResult | RefinerProvider> => {
+    const [pr] = await listOpenReleasePrs(read);
+    if (pr === undefined) return "none";
+    if (!pr.isDraft) return "deferred";
+    const draft = await inspectDraft(read, pr);
+    if (draft === "deferred") return "deferred";
+    if (draft === "verified") {
+      console.log(
+        `Release PR #${String(pr.number)} already refined at ${pr.headRefOid}`,
+      );
+      return "none";
+    }
+    const checkout = await input.openCheckout(pr.headRefOid);
+    try {
+      const codex = await (input.runCodex ?? runCodexSdk)({
+        ...input,
+        env: { ...input.env, RELEASE_REFINER_CHECKOUT: checkout.path },
+      });
+      return requireSuccessfulResult("Codex", codex.output);
+    } finally {
+      await checkout.cleanup();
+    }
   };
 
-  let result = await refine();
+  let result = await retryOnceAfterOutputLimit(attempt);
+  if (typeof result === "string") return result;
   // The model sometimes reports that a human marked the PR ready when nobody
   // did. A second false report fails verification below.
   if (result.status === "deferred" && !(await hasReadyReleasePr(read))) {
     console.warn(
       "The refiner deferred, but the release PR is still a draft; starting over once.",
     );
-    await resetClone();
-    result = await refine();
+    result = await retryOnceAfterOutputLimit(attempt);
+    if (typeof result === "string") return result;
   }
   await verifyReleaseRefinerResult(read, result);
   return result.status === "deferred" ? "deferred" : "codex";

@@ -70,6 +70,7 @@ export function workspaceRouteBootGateScript(
     freeBytes: "",
     residentBytes: "",
     allocBytes: "",
+    statusAt: "",
   };
   const fixed = Object.entries(degraded)
     .map(([key, value]) => `"${key}":"${value}"`)

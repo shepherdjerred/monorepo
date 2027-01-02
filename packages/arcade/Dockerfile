@@ -33,12 +33,11 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@arcade/*'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json \
   packages/arcade/packages packages/config packages/feature-flags packages/oxlint-config packages/loaded \
   packages/discord-plays-core packages/discord-plays-web \
@@ -56,16 +55,19 @@ RUN cd packages/discord-plays-mario-kart/packages/common && bun run build
 RUN cd packages/discord-plays-mario-kart/packages/backend && bunx --trust prisma generate
 RUN cd packages/arcade/packages/common && bun run build
 RUN cd packages/oxlint-config && bun run build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 RUN cd packages/arcade/packages/frontend && bun run build
 
 FROM base AS prod-deps
 COPY bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter '@arcade/backend'
 # Bun can skip the .bin links between dependency-cycle members on a cold
 # install; complete them so the production tree reproduces.
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM ${SPAGHETTI_CONTEXT} AS native-spaghetti
 FROM ${DOLPHIN_CONTEXT} AS native-dolphin

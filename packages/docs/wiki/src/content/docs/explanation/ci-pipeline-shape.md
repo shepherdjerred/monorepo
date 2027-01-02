@@ -86,16 +86,27 @@ failure stops new checks and lets outstanding ones finish. The producer
 reports the first failure in target order. It writes the Starlight version
 tag and hands digests to Delivery only after all the checks pass.
 
-Preservation depends on reproducible application images.
-Each [install stage](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/Dockerfile)
-copies only its workspace closure's manifests, as projected by
-[`workspace-manifests.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/workspace-manifests.ts),
-together with a root `package.json`, `bun.lock` and patch set projected onto
-that closure by
-[`install-projection.ts`](https://github.com/shepherdjerred/monorepo/blob/f84a820ffb6ff4086c851a2ceb4fb88d493c834b/ci/scripts/images/install-projection/install-projection.ts).
-Changes outside those projected inputs leave the install and every later
-layer cached. The projection
-keeps only the packages those workspaces reach. The full lockfile also links
+Reinstalling dependencies writes a fresh copy of `node_modules` to the CI disk.
+To keep unrelated edits out of BuildKit's install cache key, the
+[manifest generator](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/images/workspace-manifests.ts)
+selects the image's workspaces and their transitive dependencies. The
+[install projection](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/images/install-projection/install-projection.ts)
+limits the root manifest, lockfile and patches to that selection.
+
+An install hook can call a helper in another workspace. If the root or
+any selected workspace has a hook, the projection keeps all their scripts.
+Otherwise it omits scripts, so editing a test command leaves the cached
+install intact. The
+[install stage](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/Dockerfile)
+then restores the original workspace manifests for builds and runtime.
+
+The [Delivery image](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/Dockerfile)
+builds its browser client and server separately from the same sources and
+generated Prisma client. A version change alone rebuilds the browser bundle
+with its release identifier and updates the runtime environment. BuildKit
+can reuse the compiled server.
+
+The full lockfile also links
 an optional peer that only another workspace installs, and Bun would prune
 such an entry from a projected lockfile. The projection therefore adds a
 generated anchor workspace that pins each of those packages at its
@@ -103,8 +114,9 @@ full-lockfile version; it is derived from `bun.lock` on every build, so a
 lockfile bump needs no hand-kept list. The extended tier's
 [`check-install-projection.ts drift`](https://github.com/shepherdjerred/monorepo/blob/f84a820ffb6ff4086c851a2ceb4fb88d493c834b/ci/scripts/images/install-projection/check-install-projection.ts)
 installs every image both ways and fails on any difference in installed
-packages or links. A cache miss must
-still rebuild the same bytes. Bun's isolated
+packages or links.
+
+A cache miss must still rebuild the same bytes. Bun's isolated
 linker can skip bin links between dependency-cycle members on a cold install,
 so
 [`complete-bin-links.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/complete-bin-links.ts)
@@ -661,15 +673,25 @@ while the handoff half kept working.
 
 ## Release refinement verifies the agent's result
 
-The [release refiner](https://github.com/shepherdjerred/monorepo/blob/main/scripts/lib/release-refiner.ts)
-constrains Codex's final response with a JSON schema derived from its validation
-contract. This prevents formatting errors, such as truncated commit SHAs, from
-turning completed edits into an unreadable success report.
+The release job can publish notes just before Codex hits its output limit. Before
+each attempt, the [release refiner](https://github.com/shepherdjerred/monorepo/blob/main/scripts/lib/release-refiner.ts)
+[checks the draft on GitHub](https://github.com/shepherdjerred/monorepo/blob/main/scripts/lib/release/refiner-verification.ts).
+It skips checkout and inference when the refiner commit, changed changelogs,
+manifest versions and PR body agree at the same head. Marking a PR ready
+freezes the notes for human review.
 
-Schema compliance alone cannot prove that an edit happened. The runner separately
-checks GitHub's pending release PR, exact head, commit author, changed CHANGELOGs,
-and package sections in the PR body. Missing or inconsistent evidence fails the
-release lane.
+When edits are needed, a
+[sparse checkout](https://github.com/shepherdjerred/monorepo/blob/main/scripts/release/release-history.ts)
+borrows the history already fetched for release eligibility. Each attempt
+starts with just the manifest and changelogs at the expected draft head.
+Git fetches older file contents on demand, so Codex can compare a package
+against its last release without writing the whole repository to disk.
+
+The [publisher](https://github.com/shepherdjerred/monorepo/blob/main/scripts/lib/publish-release-refinement.ts)
+checks draft status and uses an exact Git lease to protect concurrent edits.
+A JSON schema catches malformed results such as truncated commit IDs.
+The runner independently verifies the reported commit, author, changed files
+and PR body on GitHub before accepting success.
 
 ## Release refinement has its own authentication boundary
 

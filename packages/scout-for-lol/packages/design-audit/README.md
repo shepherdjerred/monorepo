@@ -81,6 +81,11 @@ Woodpecker runs the audit in the pinned `ci-playwright` image
   desktop and mobile. The public and docs workflows proxy session requests to
   the seeded backend. The app workflows also start the SPA.
 
+Preparation uses the same surface selection as the audit. Each shard installs
+and builds prerequisites for its selected sites and the shared backend.
+Both combined public and docs shards prepare both sites. With no selection,
+the nightly and local runs still prepare all three surfaces.
+
 The unsharded public-only CI check runs two Playwright workers in its existing
 pod. Its golden routes read anonymous session state and use separate browser
 contexts. Combined public and docs shards, app shards, nightly checks and

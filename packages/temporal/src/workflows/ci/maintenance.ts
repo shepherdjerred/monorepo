@@ -16,7 +16,6 @@ import type { StuckMaintenanceOutcome } from "#activities/maintenance/ci-mainten
 import type { CiMaintenanceHealthActivities } from "#activities/ops/ci-maintenance/ci-maintenance-health.ts";
 import type { CiWorkspaceGoldenActivities } from "#activities/maintenance/ci-workspace-golden.ts";
 import type { CiWorkspaceGoldenRamActivities } from "#activities/maintenance/ci-ram/ci-workspace-golden-ram.ts";
-import type { CiRamPoolTrimActivities } from "#activities/maintenance/ci-ram/ci-ram-pool-trim.ts";
 import {
   abandonGoldenRamSnapshot,
   initialMaintenanceState,
@@ -26,6 +25,7 @@ import {
   recordGoldenSnapshot,
   recordMaintenanceObservation,
   type CiMaintenanceKind,
+  type GoldenRamSeedPreparation,
   type MaintenanceCandidate,
   type MaintenanceObservation,
   type MaintenancePolicy,
@@ -36,8 +36,8 @@ import {
   clearBlockedMaintenanceStream,
   unblockAdvancedMaintenanceStreams,
 } from "@shepherdjerred/ops-model/temporal/ci-maintenance-retries.ts";
-import { evaluateRamPoolTrim } from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { trimRamPool } from "./maintenance-ram-trim.ts";
 
 /**
  * Bounds pre-work retries, ages out requests stuck in Woodpecker's queue, and
@@ -60,17 +60,9 @@ const CI_MAINTENANCE_INSPECTION_TRACKING_PATCH =
 export const GOLDEN_RAM_PATCH = "ci-maintenance-golden-ram-v1";
 /** Withdraws the old RAM golden before a reseed to keep its 12Gi quota safe. */
 export const GOLDEN_RAM_RENEWAL_PATCH = "ci-maintenance-golden-ram-renewal-v1";
-/**
- * Ends every tick with the RAM pool trim check: observe liskov's RAM pool and
- * request a `zpool trim` when its drift warrants one. Executions recorded
- * before it replay without its activities.
- */
-export const RAM_TRIM_PATCH = "ci-maintenance-ram-trim-v1";
-/**
- * Lowers the trim drift delta above residual from 2 GiB to 256 MiB while the
- * RAM route is `full`, so an over-reservation pool reclaims new drift promptly.
- */
-export const RAM_TRIM_ON_FULL_PATCH = "ci-maintenance-ram-trim-on-full-v1";
+/** Keep the old selection through one busy renewal opportunity. */
+export const GOLDEN_RAM_PREFLIGHT_PATCH =
+  "ci-maintenance-golden-ram-preflight-v1";
 /**
  * Automatically unblocks a stream blocked on a failed source fingerprint once
  * `origin/main` advances to a new fingerprint, bounded per stream so persistent
@@ -132,17 +124,6 @@ const goldenRamClaim = proxyActivities<CiWorkspaceGoldenRamActivities>({
   startToCloseTimeout: "5 minutes",
   heartbeatTimeout: "1 minute",
   retry: { maximumAttempts: 1 },
-});
-// Each attempt is a route ConfigMap read or a `zpool status` and at most one
-// `zpool trim` exec, all quick. The trim request reads the trim state before
-// it trims, so a retry after a lost response finds its own trim running
-// instead of starting another. The schedule-to-close bound keeps a missing
-// infra poller from holding the tick.
-const ramTrim = proxyActivities<CiRamPoolTrimActivities>({
-  taskQueue: TASK_QUEUES.INFRA,
-  startToCloseTimeout: "1 minute",
-  scheduleToCloseTimeout: "3 minutes",
-  retry: { maximumAttempts: 2, initialInterval: "10 seconds" },
 });
 export const maintenanceTick = defineSignal("maintenanceTick");
 export const maintenanceRetry =
@@ -261,10 +242,28 @@ async function withGoldenRamCandidate(
   }
 }
 
-async function ramSeedDeferral(): Promise<string | undefined> {
+async function prepareRamSeed(
+  state: MaintenanceState,
+  candidate: MaintenanceCandidate,
+  refreshDue: boolean,
+): Promise<GoldenRamSeedPreparation | undefined> {
+  const claim = await goldenRamClaim.ensureCiWorkspaceGoldenRamClaim();
   if (!patched(GOLDEN_RAM_RENEWAL_PATCH)) return undefined;
-  const prepared = await goldenRamClaim.prepareCiWorkspaceGoldenRamSeed();
-  return prepared.status === "deferred" ? prepared.reason : undefined;
+  if (!patched(GOLDEN_RAM_PREFLIGHT_PATCH))
+    return goldenRamClaim.prepareCiWorkspaceGoldenRamSeed();
+  // Reinspect every tick. Keep only the GUID, never a stale seed request. A
+  // new NVMe snapshot cannot restart this bound while clones keep arriving.
+  const prepared = await goldenRamClaim.prepareCiWorkspaceGoldenRamSeed({
+    fingerprint: candidate.fingerprint,
+    allowDeferral:
+      claim.action === "kept" &&
+      state.ramSeedYieldedPoolGuid !== claim.poolGuid,
+    refreshDue,
+  });
+  if (prepared.status === "ready") delete state.ramSeedYieldedPoolGuid;
+  else if (prepared.retainedSelection === true)
+    state.ramSeedYieldedPoolGuid = claim.poolGuid;
+  return prepared;
 }
 
 /**
@@ -281,17 +280,20 @@ async function submittableCandidate(
   if (candidate?.kind !== "workspace-golden-ram") return candidate;
   if (patched(GOLDEN_RAM_PATCH)) {
     try {
-      await goldenRamClaim.ensureCiWorkspaceGoldenRamClaim();
-      const reason = await ramSeedDeferral();
-      if (reason !== undefined) {
-        state.observation = `RAM golden workspace seed deferred: ${reason}`;
-        return nextMaintenanceCandidate(
-          state,
-          candidates.filter((other) => other.kind !== "workspace-golden-ram"),
-          policy,
-        );
-      }
-      return candidate;
+      const refresh = nextMaintenanceCandidate(
+        state,
+        candidates.filter((other) => other.kind === "workspace-golden"),
+        policy,
+      );
+      const prepared = await prepareRamSeed(
+        state,
+        candidate,
+        refresh !== undefined,
+      );
+      if (prepared?.status !== "deferred") return candidate;
+      state.observation = `RAM golden workspace seed deferred: ${prepared.reason}`;
+      if (refresh !== undefined && prepared.retainedSelection === true)
+        return refresh;
     } catch {
       state.observation =
         "RAM golden workspace claim is not ready; other maintenance continues";
@@ -302,53 +304,6 @@ async function submittableCandidate(
     candidates.filter((other) => other.kind !== "workspace-golden-ram"),
     policy,
   );
-}
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
-/**
- * Trims liskov's RAM pool when its drift warrants it (evaluateRamPoolTrim).
- * The request is recorded before the trim activity runs; one that fails or
- * finds an operator's suspended trim is dropped again, so the next tick
- * decides afresh. Nothing here fails the tick or touches the
- * maintenance streams' state.
- */
-async function trimRamPool(state: MaintenanceState): Promise<void> {
-  if (!patched(RAM_TRIM_PATCH)) return;
-  let evaluation: ReturnType<typeof evaluateRamPoolTrim>;
-  try {
-    evaluation = evaluateRamPoolTrim(
-      state.ramTrim,
-      await ramTrim.observeCiRamPoolTrim(),
-      { trimOnFull: patched(RAM_TRIM_ON_FULL_PATCH) },
-    );
-  } catch (error: unknown) {
-    state.ramTrimObservation = `RAM pool trim check failed (${errorMessage(error)}); other maintenance continues`;
-    return;
-  }
-  state.ramTrim = evaluation.record;
-  state.ramTrimObservation = evaluation.observation;
-  const trim = evaluation.trim;
-  if (trim === undefined) return;
-  const previous = state.ramTrim;
-  state.ramTrim = {
-    poolGuid: trim.poolGuid,
-    requestedAt: new Date().toISOString(),
-  };
-  try {
-    const outcome = await ramTrim.requestCiRamPoolTrim(trim);
-    if (outcome === "suspended") {
-      state.ramTrim = previous;
-      state.ramTrimObservation =
-        "The RAM pool's zpool trim is suspended; an operator resumes or cancels it";
-      return;
-    }
-    state.ramTrimObservation = `${evaluation.observation}; ${outcome === "started" ? "requested zpool trim" : "a zpool trim was already running"}`;
-  } catch (error: unknown) {
-    state.ramTrim = previous;
-    state.ramTrimObservation = `RAM pool trim request failed (${errorMessage(error)}); checking again next tick`;
-  }
 }
 
 export async function runCiMaintenanceTick(): Promise<void> {

@@ -57,14 +57,14 @@ export async function publishStaticSiteArchive(input: {
 }): Promise<void> {
   const scratch = await mkdtemp(path.join(tmpdir(), "static-site-publish-"));
   try {
-    const archive = path.join(scratch, "site.tar");
+    const archive = path.join(scratch, "site.tar.zst");
     const { digest } = await createStaticArchive(input.source, archive);
-    const uri = staticArchiveUri(input.bucket, digest);
+    const { compressed: uri } = staticArchiveUris(input.bucket, digest);
     await publishImmutableArchive({
       uri,
       digest,
       file: archive,
-      readback: path.join(scratch, "readback.tar"),
+      readback: path.join(scratch, "readback.tar.zst"),
     });
     const artifact = ArtifactInputSchema.parse({
       id: `ci/${requireEnv("CI_REPO_ID")}/${requireEnv("CI_PIPELINE_NUMBER")}/site/${input.bucket}`,

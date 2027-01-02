@@ -22,21 +22,24 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/support'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS build
+COPY --parents tsconfig.base.json packages/support packages/agent-identity packages/loaded packages/oxlint-config packages/config packages/feature-flags packages/flags packages/errors-config packages/console-ui packages/console-client packages/console-server packages/ops-model ./
+RUN cd packages/support && bun run generate
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/support packages/agent-identity packages/loaded packages/oxlint-config packages/config packages/feature-flags packages/flags packages/errors-config packages/console-ui packages/console-client packages/console-server packages/ops-model ./
-RUN cd packages/support && bun run generate && bun run build
+RUN cd packages/support && bun run build
 
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/support'
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM base AS runtime
 RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \

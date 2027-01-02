@@ -4,7 +4,10 @@ import path from "node:path";
 import { withCiObjectStoreRetry } from "../ci/ci-object-store-retry.ts";
 import { runAllowExit, requireEnv } from "../run.ts";
 import { SEAWEEDFS_AWS_ENV, SEAWEEDFS_ENDPOINT } from "../seaweedfs.ts";
-import { staticArchiveDigest } from "../static-site-archive.ts";
+import {
+  decompressStaticArchive,
+  staticArchiveDigest,
+} from "../static-site-archive.ts";
 import { TransientError } from "../transient-error.ts";
 
 const ARCHIVE_SUFFIXES = [".json", ".tar", ".tgz", ".tar.gz"] as const;
@@ -21,6 +24,13 @@ export function immutableArchiveKey(uri: string, digest: string): string {
   const key = /^s3:\/\/delivery-artifacts\/(.+)$/u.exec(uri)?.[1];
   if (key === undefined || !/^sha256:[a-f0-9]{64}$/u.test(digest))
     throw new Error("Invalid immutable archive target");
+  if (
+    /^sites\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\/[a-f0-9]{64}\.tar\.zst$/u.test(
+      key,
+    ) &&
+    key.endsWith(`/${digest.slice(7)}.tar.zst`)
+  )
+    return key;
   if (
     !ARCHIVE_SUFFIXES.some((suffix) =>
       key.endsWith(`/${digest.slice(7)}${suffix}`),
@@ -188,8 +198,12 @@ export async function publishImmutableArchive(input: {
       throw new TransientError(message);
     throw new Error(message);
   });
-  const digest = await staticArchiveDigest(input.readback);
-  if (digest !== input.digest)
+  if (key.endsWith(".tar.zst")) {
+    await decompressStaticArchive({
+      archive: input.readback,
+      expectedDigest: input.digest,
+    });
+  } else if ((await staticArchiveDigest(input.readback)) !== input.digest)
     throw new Error("Published archive failed immutable byte readback");
   if (publication?.exitCode !== 0)
     await refreshReusedArchive(

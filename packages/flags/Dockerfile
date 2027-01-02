@@ -28,8 +28,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/flags'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS build
 COPY --parents tsconfig.base.json packages/flags packages/feature-flags packages/oxlint-config packages/console-ui packages/console-client packages/console-server packages/errors-config packages/llm-models packages/ops-model packages/loaded packages/prisma-migrator ./

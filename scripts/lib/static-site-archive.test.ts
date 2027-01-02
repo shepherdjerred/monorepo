@@ -184,6 +184,40 @@ async function compressedArchive(change: (bytes: Uint8Array) => Uint8Array) {
 }
 
 describe("compressed static archives", () => {
+  test("streams reproducible site objects with the plain tar identity", async () => {
+    const root = await scratch();
+    const source = path.join(root, "site");
+    const page = "<p>repeatable content</p>".repeat(20_000);
+    await Bun.write(path.join(source, "index.html"), page);
+    const plain = path.join(root, "site.tar");
+    const first = path.join(root, "site.tar.zst");
+    const second = path.join(root, "second.tar.zst");
+    const expected = await createStaticArchive(source, plain);
+    expect(await createStaticArchive(source, first)).toEqual(expected);
+    expect(await createStaticArchive(source, second)).toEqual(expected);
+    expect(Bun.file(first).size).toBeLessThan(Bun.file(plain).size);
+    expect(await Bun.file(first).bytes()).toEqual(
+      await Bun.file(second).bytes(),
+    );
+    await decompressStaticArchive({
+      archive: first,
+      expectedDigest: expected.digest,
+    });
+    await expect(
+      decompressStaticArchive({
+        archive: first,
+        expectedDigest: `sha256:${"0".repeat(64)}`,
+      }),
+    ).rejects.toThrow("not the selected artifact");
+    const output = path.join(root, "decoded.tar");
+    await decompressStaticArchive({
+      archive: first,
+      output,
+      expectedDigest: expected.digest,
+    });
+    expect(await staticArchiveDigest(output)).toBe(expected.digest);
+  });
+
   test("restores the exact tar its digest names", async () => {
     const input = await compressedArchive((bytes) => bytes);
     await decompressStaticArchive({
@@ -384,6 +418,20 @@ else if (args[0] === 's3') await copyFile(process.env.FIXTURE_OBJECT, args[3]);
     ]);
     expect(calls[0]?.args).toContain("--if-none-match");
     expect(calls[0]?.args).toContain("*");
+    const metadata = z
+      .object({ uri: z.string(), digest: z.string() })
+      .parse(
+        await Bun.file(
+          path.join(root, "metadata", "wiki-sjer-red.json"),
+        ).json(),
+      );
+    expect(staticArchiveFormat(metadata.uri, metadata.digest)).toBe(
+      "compressed",
+    );
+    await decompressStaticArchive({
+      archive: env.FIXTURE_OBJECT,
+      expectedDigest: metadata.digest,
+    });
   },
 );
 

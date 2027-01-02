@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   publishStaticSiteArchive,
-  staticArchiveUri,
+  staticArchiveUris,
   staticSiteComponent,
 } from "./static-site-publication.ts";
 
@@ -55,7 +55,7 @@ describe("static site archive publication", () => {
       id: "ci/1/42/site/sjer-red",
       component: "archive:sjer-red",
       kind: "archive",
-      uri: staticArchiveUri("sjer-red", upload?.digest ?? ""),
+      uri: staticArchiveUris("sjer-red", upload?.digest ?? "").compressed,
       digest: upload?.digest,
       version: "build-42",
     });

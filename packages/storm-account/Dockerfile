@@ -21,21 +21,26 @@ COPY --parents \
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/storm-account'
 
-FROM base AS build
+FROM base AS sources
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-account'
+COPY --from=manifests /closure/workspaces/ ./
 COPY --parents tsconfig.base.json \
   packages/storm-account packages/storm-theme packages/errors-config packages/config packages/console-server packages/feature-flags packages/loaded packages/text \
   packages/the-storm/contracts/player-settings.json ./
+
+FROM sources AS build
+RUN bun build --compile --aot --outfile=/out/storm-account packages/storm-account/src/server/index.ts
+
+FROM sources AS client-build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 RUN cd packages/storm-account && bun run build:client
-RUN bun build --compile --aot --outfile=/out/storm-account packages/storm-account/src/server/index.ts
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=build /out/storm-account /usr/local/bin/storm-account
-COPY --from=build /app/packages/storm-account/dist/client/ /usr/share/storm-account/client/
+COPY --from=client-build /app/packages/storm-account/dist/client/ /usr/share/storm-account/client/
 ARG VERSION=dev
 ENV VERSION=${VERSION} \
     STORM_ACCOUNT_CLIENT_ROOT=/usr/share/storm-account/client \

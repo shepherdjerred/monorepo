@@ -39,8 +39,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 # ── deps: full install (dev deps) — feeds the prisma generate below ─────────
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter 'starlight-karma-bot'
+COPY --from=manifests /closure/workspaces/ ./
 
 # ── build: generate the Prisma client (output is gitignored, produced here) ──
 FROM deps AS build
@@ -53,12 +54,13 @@ RUN cd packages/starlight-karma-bot && bun run generate
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter 'starlight-karma-bot'
 # Bun can skip the .bin links between dependency-cycle members on a cold
 # install; complete them so the production tree reproduces.
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 
 # ── runtime: COPY-only — no install, no build tooling, no network ───────────
 FROM base AS runtime

@@ -12,6 +12,13 @@ import {
 import type { RunResult } from "./run.ts";
 
 const refinedCommitSha = "0123456789abcdef0123456789abcdef01234567";
+const draft = {
+  number: 1720,
+  isDraft: true,
+  headRefName: "release-please--branches--main",
+  headRefOid: "1".repeat(40),
+  isCrossRepository: false,
+};
 const refinedEnvelope = JSON.stringify({
   result: {
     status: "refined",
@@ -34,13 +41,13 @@ test("a human-ready release PR is frozen before invoking the refiner", async () 
   expect(result.calls).toHaveLength(1);
 });
 const pendingReleasePrList: RunResult = {
-  stdout: JSON.stringify([{ number: 1720, isDraft: true }]),
+  stdout: JSON.stringify([draft]),
   stderr: "",
   exitCode: 0,
 };
 const readyReleasePrList: RunResult = {
   ...pendingReleasePrList,
-  stdout: JSON.stringify([{ number: 1720, isDraft: false }]),
+  stdout: JSON.stringify([{ ...draft, isDraft: false }]),
 };
 const noOpenReleasePrList: RunResult = {
   stdout: "[]",
@@ -49,10 +56,9 @@ const noOpenReleasePrList: RunResult = {
 };
 const releasePr: RunResult = {
   stdout: JSON.stringify({
-    number: 1720,
+    ...draft,
     state: "OPEN",
     baseRefName: "main",
-    headRefName: "release-please--branches--main",
     headRefOid: refinedCommitSha,
     labels: [{ name: "autorelease: pending" }],
     body: [
@@ -78,7 +84,15 @@ const refinerCommit: RunResult = {
   stderr: "",
   exitCode: 0,
 };
-const emptySuccess: RunResult = { stdout: "", stderr: "", exitCode: 0 };
+const refinedDraft = {
+  ...pendingReleasePrList,
+  stdout: JSON.stringify([{ ...draft, headRefOid: refinedCommitSha }]),
+};
+const manifest = { ...releasePr, stdout: '{"packages/webring":"2.0.0"}' };
+const changelog = {
+  ...releasePr,
+  stdout: "# Changelog\n\n## [2.0.0](compare)",
+};
 // The exact error from Woodpecker pipelines 30694 and 30791.
 const outputLimitError = new Error(
   "Incomplete response returned, reason: max_output_tokens",
@@ -103,9 +117,11 @@ type HarnessInput = {
 function harness(options: HarnessInput = {}): {
   input: RunReleaseRefinerInput;
   calls: RecordedCall[];
+  cleaned: string[];
   agentCalls: number;
 } {
   const calls: RecordedCall[] = [];
+  const cleaned: string[] = [];
   const commandResults = [...(options.commandResults ?? [])];
   let preflightHandled = false;
   const execute: RefinerCommandRunner = (command, runOptions) => {
@@ -118,6 +134,21 @@ function harness(options: HarnessInput = {}): {
       preflightHandled = true;
       return Promise.resolve(options.preflight ?? pendingReleasePrList);
     }
+    if (
+      command[2] === `repos/shepherdjerred/monorepo/commits/${draft.headRefOid}`
+    ) {
+      return Promise.resolve({
+        ...refinerCommit,
+        stdout: JSON.stringify({
+          sha: draft.headRefOid,
+          commit: {
+            author: { name: "release-please", email: "bot@example.com" },
+            message: "release",
+          },
+          files: [],
+        }),
+      });
+    }
     const result = commandResults.shift();
     if (result === undefined) {
       throw new Error("test runner received an unexpected command");
@@ -127,6 +158,17 @@ function harness(options: HarnessInput = {}): {
   const state = { agentCalls: 0 };
   const input: RunReleaseRefinerInput = {
     root: "/workspace",
+    openCheckout: (head) => {
+      expect([draft.headRefOid, refinedCommitSha]).toContain(head);
+      const path = `/checkout-${String(cleaned.length)}`;
+      return Promise.resolve({
+        path,
+        cleanup: () => {
+          cleaned.push(path);
+          return Promise.resolve();
+        },
+      });
+    },
     prompt: "refine the release notes",
     env: { GH_TOKEN: "github-token", GIT_ASKPASS: "/tmp/askpass" },
     gateway: {
@@ -137,6 +179,9 @@ function harness(options: HarnessInput = {}): {
     execute,
     runCodex: (received) => {
       expect(received.gateway.apiKey).toBe("gateway-key");
+      expect(received.env["RELEASE_REFINER_CHECKOUT"]).toBe(
+        `/checkout-${String(state.agentCalls)}`,
+      );
       state.agentCalls += 1;
       if (options.agentError !== undefined) throw options.agentError;
       const firstError = options.firstAgentErrors?.[state.agentCalls - 1];
@@ -152,6 +197,7 @@ function harness(options: HarnessInput = {}): {
   return {
     input,
     calls,
+    cleaned,
     get agentCalls() {
       return state.agentCalls;
     },
@@ -223,7 +269,7 @@ describe("release refiner provider selection", () => {
         },
       }),
     });
-    expect(testHarness.calls).toHaveLength(3);
+    expect(testHarness.calls).toHaveLength(4);
   });
 
   test("skips inference when release-please produced no pending PR", async () => {
@@ -234,12 +280,84 @@ describe("release refiner provider selection", () => {
     expect(testHarness.calls).toHaveLength(1);
   });
 
+  test("skips checkout and inference for a verified draft, even after an interrupted publication", async () => {
+    const reads = [refinerCommit, manifest, changelog, releasePr];
+    const fresh = harness({ preflight: refinedDraft, commandResults: reads });
+    expect(await runReleaseRefiner(fresh.input)).toBe("none");
+    expect(fresh.agentCalls).toBe(0);
+    expect(fresh.cleaned).toEqual([]);
+    expect(fresh.calls[3]?.command[2]).toBe(
+      `repos/shepherdjerred/monorepo/contents/packages/webring/CHANGELOG.md?ref=${refinedCommitSha}`,
+    );
+    const retry = harness({
+      firstAgentErrors: [outputLimitError],
+      commandResults: [refinedDraft, ...reads],
+    });
+    expect(await runReleaseRefiner(retry.input)).toBe("none");
+    expect(retry.agentCalls).toBe(1);
+    expect(retry.cleaned).toEqual(["/checkout-0"]);
+  });
+
+  test("a previous version below a stale first heading cannot satisfy the fast path", async () => {
+    const stale = { ...changelog, stdout: "## [1.0.0]\n## [2.0.0]" };
+    const run = harness({
+      preflight: refinedDraft,
+      commandResults: [
+        refinerCommit,
+        manifest,
+        stale,
+        releasePr,
+        refinerCommit,
+      ],
+    });
+    expect(await runReleaseRefiner(run.input)).toBe("codex");
+    expect(run.agentCalls).toBe(1);
+  });
+
+  test.each([
+    {
+      change: "moved head",
+      stdout: releasePr.stdout.replace(refinedCommitSha, draft.headRefOid),
+      error: "open pending release PR head",
+    },
+    {
+      change: "unpublished body",
+      stdout: releasePr.stdout.replace(
+        "Release notes hand-refined",
+        "generated",
+      ),
+      error: "does not match the refined version",
+    },
+    {
+      change: "stale body",
+      stdout: releasePr.stdout.replace("2.0.0", "1.0.0"),
+      error: "does not match the refined version",
+    },
+  ])(
+    "rejects a $change during the final draft check",
+    async ({ stdout, error }) => {
+      const run = harness({
+        preflight: refinedDraft,
+        commandResults: [
+          refinerCommit,
+          manifest,
+          changelog,
+          { ...releasePr, stdout },
+        ],
+      });
+      await expect(runReleaseRefiner(run.input)).rejects.toThrow(error);
+      expect(run.agentCalls).toBe(0);
+      expect(run.cleaned).toEqual([]);
+    },
+  );
+
   test("uses only Codex SDK and independently verifies its result", async () => {
     const testHarness = harness({ commandResults: [releasePr, refinerCommit] });
 
     expect(await runReleaseRefiner(testHarness.input)).toBe("codex");
     expect(testHarness.agentCalls).toBe(1);
     expect(testHarness.calls.map((call) => call.command[0])).toEqual([
+      "gh",
       "gh",
       "gh",
       "gh",
@@ -258,7 +376,7 @@ describe("release refiner provider selection", () => {
     });
 
     expect(await runReleaseRefiner(testHarness.input)).toBe("codex");
-    expect(testHarness.calls).toHaveLength(2);
+    expect(testHarness.calls).toHaveLength(3);
   });
 });
 
@@ -275,26 +393,25 @@ describe("release refiner failure handling", () => {
   test("starts over once, from a clean clone, after an output-limit stop", async () => {
     const testHarness = harness({
       firstAgentErrors: [outputLimitError],
-      commandResults: [emptySuccess, releasePr, refinerCommit],
+      commandResults: [pendingReleasePrList, releasePr, refinerCommit],
     });
 
     expect(await runReleaseRefiner(testHarness.input)).toBe("codex");
     expect(testHarness.agentCalls).toBe(2);
-    expect(testHarness.calls[1]?.command.join(" ")).toBe(
-      "rm -rf /tmp/monorepo",
-    );
+    expect(testHarness.cleaned).toEqual(["/checkout-0", "/checkout-1"]);
   });
 
   test("fails closed when the second run also hits the output limit", async () => {
     const testHarness = harness({
       agentError: outputLimitError,
-      commandResults: [emptySuccess],
+      commandResults: [pendingReleasePrList],
     });
 
     await expect(runReleaseRefiner(testHarness.input)).rejects.toThrow(
       "max_output_tokens",
     );
     expect(testHarness.agentCalls).toBe(2);
+    expect(testHarness.cleaned).toEqual(["/checkout-0", "/checkout-1"]);
   });
 
   test("starts over once, from a clean clone, when it defers on a draft", async () => {
@@ -302,16 +419,14 @@ describe("release refiner failure handling", () => {
       firstAgentOutputs: [deferredEnvelope],
       commandResults: [
         pendingReleasePrList,
-        emptySuccess,
+        pendingReleasePrList,
         releasePr,
         refinerCommit,
       ],
     });
     expect(await runReleaseRefiner(testHarness.input)).toBe("codex");
     expect(testHarness.agentCalls).toBe(2);
-    expect(testHarness.calls[2]?.command.join(" ")).toBe(
-      "rm -rf /tmp/monorepo",
-    );
+    expect(testHarness.cleaned).toEqual(["/checkout-0", "/checkout-1"]);
   });
 
   test("fails closed when it defers on a draft twice", async () => {
@@ -319,7 +434,7 @@ describe("release refiner failure handling", () => {
       agentOutcome: { kind: "completed", output: deferredEnvelope },
       commandResults: [
         pendingReleasePrList,
-        emptySuccess,
+        pendingReleasePrList,
         pendingReleasePrList,
       ],
     });
@@ -383,7 +498,7 @@ describe("release refiner failure handling", () => {
       await expect(runReleaseRefiner(testHarness.input)).rejects.toThrow(
         "without a valid success envelope",
       );
-      expect(testHarness.calls).toHaveLength(1);
+      expect(testHarness.calls).toHaveLength(2);
     },
   );
 });
@@ -404,10 +519,9 @@ describe("release refiner remote verification", () => {
     const mismatchedReleasePr = {
       ...releasePr,
       stdout: JSON.stringify({
-        number: 1720,
+        ...draft,
         state: "OPEN",
         baseRefName: "main",
-        headRefName: "release-please--branches--main",
         headRefOid: "abcdef0123456789abcdef0123456789abcdef01",
         labels: [{ name: "autorelease: pending" }],
         body: "<details><summary>webring: 2.0.0</summary>",

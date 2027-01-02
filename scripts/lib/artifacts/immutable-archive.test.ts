@@ -3,6 +3,7 @@ import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { zstdCompressSync } from "node:zlib";
 import { immutableArchiveKey } from "./immutable-archive.ts";
 
 const endpointError =
@@ -14,6 +15,26 @@ const uploadServerError =
   "aws: [ERROR]: An error occurred (InternalError) when calling the PutObject operation (reached max retries: 2): We encountered an internal error, please try again.";
 
 test.each([
+  {
+    name: "a lost site upload response with matching decompressed bytes",
+    compressed: true,
+    uploadExit: 75,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 0,
+    readbackError: "",
+    expectedDelays: [],
+  },
+  {
+    name: "a conflicting site archive with valid compression but wrong contents",
+    compressed: true,
+    uploadExit: 254,
+    remoteBytes: "different bytes",
+    readbackFailures: 0,
+    readbackError: "",
+    expectedDelays: [],
+    ageDays: 8,
+    failure: "not the selected artifact",
+  },
   {
     name: "a store restart that failed the upload and its readback",
     uploadExit: 0,
@@ -172,8 +193,10 @@ test.each([
       state,
       `${new Date(Date.now() - (fixture.ageDays ?? 0) * 86_400_000).toISOString()}\t${fixture.etag ?? '"e"'}\n`,
     );
-    await Bun.write(source, "reviewed bytes");
-    await Bun.write(remote, fixture.remoteBytes);
+    const encode = (value: string) =>
+      fixture.compressed === true ? zstdCompressSync(value) : value;
+    await Bun.write(source, encode("reviewed bytes"));
+    await Bun.write(remote, encode(fixture.remoteBytes));
     const aws = path.join(root, "aws");
     await Bun.write(
       aws,
@@ -215,11 +238,15 @@ cp "$FIXTURE_REMOTE" "$4"
 `,
     );
     await chmod(aws, 0o755);
+    const hex = createHash("sha256").update("reviewed bytes").digest("hex");
     const input = {
       file: source,
       readback: path.join(root, "readback.json"),
-      digest: `sha256:${createHash("sha256").update("reviewed bytes").digest("hex")}`,
-      uri: `s3://delivery-artifacts/example/${createHash("sha256").update("reviewed bytes").digest("hex")}.json`,
+      digest: `sha256:${hex}`,
+      uri:
+        fixture.compressed === true
+          ? `s3://delivery-artifacts/sites/example/${hex}.tar.zst`
+          : `s3://delivery-artifacts/example/${hex}.json`,
     };
     const child = Bun.spawn(
       [
@@ -288,6 +315,19 @@ cp "$FIXTURE_REMOTE" "$4"
 test("an archive key ends in its exact content digest, including a Git source's commit tarball", () => {
   const hex = "a".repeat(64);
   const digest = `sha256:${hex}`;
+  expect(
+    immutableArchiveKey(
+      `s3://delivery-artifacts/sites/wiki-sjer-red/${hex}.tar.zst`,
+      digest,
+    ),
+  ).toBe(`sites/wiki-sjer-red/${hex}.tar.zst`);
+  for (const wrong of [
+    `tofu/wiki-sjer-red/${hex}`,
+    `sites/wiki-sjer-red/${"b".repeat(64)}`,
+  ])
+    expect(() =>
+      immutableArchiveKey(`s3://delivery-artifacts/${wrong}.tar.zst`, digest),
+    ).toThrow("exact content digest");
   for (const suffix of [".json", ".tar", ".tgz", ".tar.gz"])
     expect(
       immutableArchiveKey(

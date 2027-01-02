@@ -5,9 +5,38 @@ import {
   AUDIT_SURFACES,
   auditCiBackendArgs,
   auditCiWorkerArgs,
+  auditPreparation,
   parseAuditSelection,
   selectedAuditRoutes,
 } from "./selection.ts";
+
+test.each([
+  [undefined, ["frontend", "docs-site", "app"]],
+  ["public,docs", ["frontend", "docs-site"]],
+  ["docs", ["docs-site"]],
+  ["public", ["frontend"]],
+  ["app", ["app"]],
+] as const)(
+  "prepares just the servers for %s and their dependencies",
+  (requested, sites) => {
+    const { surfaces } = parseAuditSelection({
+      SCOUT_DESIGN_AUDIT_SURFACES: requested,
+    });
+    const servers = [...sites, "backend"].map(
+      (name) => `@scout-for-lol/${name}`,
+    );
+    expect(auditPreparation(surfaces)).toEqual({
+      install: [
+        "@shepherdjerred/monorepo",
+        "@shepherdjerred/root-scripts",
+        "@scout-for-lol/design-audit",
+        ...servers,
+        "scout-for-lol",
+      ],
+      prerequisites: servers.map((name) => `${name}^...`),
+    });
+  },
+);
 
 describe("parseAuditSelection", () => {
   test("selects the complete audit when nothing is set", () => {

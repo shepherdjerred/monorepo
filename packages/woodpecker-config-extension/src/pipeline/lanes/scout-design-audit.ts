@@ -82,7 +82,7 @@ export function designAuditCommands(
     // crowd Playwright's test output past Woodpecker's 5,641-line log cap.
     'prepare_log="$(mktemp /tmp/scout-design-audit-prepare.XXXXXX)"',
     "prepare_status=0",
-    `bun --no-install ${AUDIT_PACKAGE}/scripts/prepare-ci.ts >"$prepare_log" 2>&1 || prepare_status=$?`,
+    `${[...settings, `bun --no-install ${AUDIT_PACKAGE}/scripts/prepare-ci.ts`].join(" ")} >"$prepare_log" 2>&1 || prepare_status=$?`,
     'if [ "$prepare_status" -ne 0 ]; then cat "$prepare_log"; rm -f "$prepare_log"; exit "$prepare_status"; fi',
     'echo "scout-design-audit: prerequisites ready ($(wc -l < "$prepare_log" | tr -d " ") lines suppressed)"',
     'rm -f "$prepare_log"',

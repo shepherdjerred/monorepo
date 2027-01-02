@@ -3,6 +3,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import {
   initialMaintenanceState,
+  type GoldenRamSeedPreflight,
   type MaintenanceCandidate,
   type MaintenanceObservation,
   type MaintenanceRequest,
@@ -11,10 +12,13 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   AUTO_UNBLOCK_ON_NEW_FINGERPRINT_PATCH,
   GOLDEN_RAM_PATCH,
+  GOLDEN_RAM_PREFLIGHT_PATCH,
   GOLDEN_RAM_RENEWAL_PATCH,
+} from "./maintenance.ts";
+import {
   RAM_TRIM_ON_FULL_PATCH,
   RAM_TRIM_PATCH,
-} from "./maintenance.ts";
+} from "./maintenance-ram-trim.ts";
 import {
   idleRamPoolTrim,
   patchIds,
@@ -202,6 +206,7 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
           AUTO_UNBLOCK_ON_NEW_FINGERPRINT_PATCH,
           GOLDEN_RAM_PATCH,
           GOLDEN_RAM_RENEWAL_PATCH,
+          GOLDEN_RAM_PREFLIGHT_PATCH,
           RAM_TRIM_PATCH,
           RAM_TRIM_ON_FULL_PATCH,
         ]);
@@ -297,74 +302,141 @@ test("a RAM claim that cannot be made ready yields the tick to the NVMe golden r
   }
 }, 120_000);
 
-test("a RAM seed waiting for old clone references defers without consuming a work retry", async () => {
-  const environment = await TestWorkflowEnvironment.createTimeSkipping();
-  const submitted: MaintenanceRequest[] = [];
-  const repo = {
-    inspectCiMaintenance: (): MaintenanceObservation => ({
+test.each([
+  { reason: "NVMe golden refresh is due", retainedSelection: true },
+  {
+    reason: "RAM golden snapshot still used by a Bound claim",
+    retainedSelection: false,
+  },
+])(
+  "a deferred RAM seed coalesces the latest verified source without spending a retry ($reason)",
+  async ({ reason, retainedSelection }) => {
+    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const submitted: MaintenanceRequest[] = [];
+    const preflights: GoldenRamSeedPreflight[] = [];
+    const observation: MaintenanceObservation = {
       enabled: true,
       busy: false,
       pending: null,
       candidates: [{ ...nvmeCandidate, fingerprint: "golden-v2" }],
-    }),
-    submitCiMaintenance: (request: MaintenanceRequest) => {
-      submitted.push(request);
-      return 70;
-    },
-  };
-  const infra = {
-    ...idleRamPoolTrim,
-    inspectCiWorkspaceGoldenRam: () => ramCandidate(POOL_A),
-    ensureCiWorkspaceGoldenRamClaim: () => ({
-      poolGuid: POOL_A,
-      action: "kept",
-    }),
-    prepareCiWorkspaceGoldenRamSeed: () => ({
-      status: "deferred",
-      reason: "RAM golden snapshot still used by a Bound claim",
-    }),
-  };
-  try {
-    await withWorkers(
-      environment,
-      { workflowsPath: WORKFLOWS, repo, infra },
-      async () => {
-        const handle = await environment.client.workflow.start(
-          "runCiMaintenanceCoordinator",
-          {
-            workflowId: `maintenance-golden-ram-renewal-${crypto.randomUUID()}`,
-            taskQueue: TASK_QUEUES.WORKFLOWS,
-            args: [
-              {
-                ...initialMaintenanceState(),
-                lastKind: "workspace-golden",
-              },
-            ],
-          },
-        );
-        try {
-          await vi.waitFor(() => expect(submitted).toHaveLength(1), {
-            timeout: 20_000,
-          });
-          expect(submitted[0]?.kind).toBe("workspace-golden");
-          await vi.waitFor(async () => {
-            const execution = await handle.describe();
-            const memo = execution.memo?.["ciMaintenance"];
-            expect(memo).toMatchObject({
-              observation:
-                "RAM golden workspace seed deferred: RAM golden snapshot still used by a Bound claim",
-            });
-          });
-          await Worker.runReplayHistory(
-            { workflowBundle: await workflowBundleFor(WORKFLOWS) },
-            await handle.fetchHistory(),
-          );
-        } finally {
-          await handle.terminate("Test complete");
-        }
+    };
+    const repo = {
+      inspectCiMaintenance: () => structuredClone(observation),
+      submitCiMaintenance: (request: MaintenanceRequest) => {
+        submitted.push(request);
+        return 70;
       },
-    );
-  } finally {
-    await environment.teardown();
-  }
-}, 120_000);
+    };
+    const nextSnapshot = "ci-workspace-golden-cccccccccccc-33333333";
+    let ram = ramCandidate(POOL_A);
+    const infra = {
+      ...idleRamPoolTrim,
+      publishCiWorkspaceGoldenSnapshot: () => {
+        ram = { ...ram, fingerprint: `${nextSnapshot}@${POOL_A}` };
+        return { snapshot: nextSnapshot, deleted: [] };
+      },
+      inspectCiWorkspaceGoldenRam: () => ram,
+      ensureCiWorkspaceGoldenRamClaim: () => ({
+        poolGuid: POOL_A,
+        action: "kept",
+      }),
+      prepareCiWorkspaceGoldenRamSeed: (preflight: GoldenRamSeedPreflight) => {
+        preflights.push(preflight);
+        return preflights.length === 1
+          ? {
+              status: "deferred",
+              reason,
+              ...(retainedSelection ? { retainedSelection: true } : {}),
+            }
+          : { status: "ready", deleted: [] };
+      },
+    };
+    try {
+      await withWorkers(
+        environment,
+        { workflowsPath: WORKFLOWS, repo, infra },
+        async () => {
+          const handle = await environment.client.workflow.start(
+            "runCiMaintenanceCoordinator",
+            {
+              workflowId: `maintenance-golden-ram-renewal-${crypto.randomUUID()}`,
+              taskQueue: TASK_QUEUES.WORKFLOWS,
+              args: [
+                {
+                  ...initialMaintenanceState(),
+                  lastKind: "workspace-golden",
+                },
+              ],
+            },
+          );
+          try {
+            await vi.waitFor(() => expect(submitted).toHaveLength(1), {
+              timeout: 20_000,
+            });
+            expect(submitted[0]?.kind).toBe("workspace-golden");
+            await vi.waitFor(async () => {
+              const execution = await handle.describe();
+              const memo = execution.memo?.["ciMaintenance"];
+              expect(memo).toMatchObject({
+                observation: `RAM golden workspace seed deferred: ${reason}`,
+              });
+              if (retainedSelection)
+                expect(memo).toHaveProperty("ramSeedYieldedPoolGuid", POOL_A);
+              else expect(memo).not.toHaveProperty("ramSeedYieldedPoolGuid");
+              expect(memo).not.toHaveProperty(
+                "workRetries.workspace-golden-ram",
+              );
+            });
+            // New inputs arrive while the refresh is running. The next turn
+            // must still reseed the latest selection and cannot yield forever.
+            const newerSource = "d".repeat(40);
+            observation.pending = {
+              number: 70,
+              source: SOURCE,
+              status: "success",
+              deferred: false,
+            };
+            observation.candidates = [
+              {
+                ...nvmeCandidate,
+                source: newerSource,
+                fingerprint: "golden-v3",
+              },
+            ];
+            ram = { ...ram, source: newerSource };
+            await handle.signal("maintenanceTick");
+            await vi.waitFor(() => expect(submitted).toHaveLength(2), {
+              timeout: 20_000,
+            });
+            expect(submitted[1]).toMatchObject({
+              kind: "workspace-golden-ram",
+              source: newerSource,
+              fingerprint: `${nextSnapshot}@${POOL_A}`,
+            });
+            expect(preflights).toEqual([
+              {
+                allowDeferral: true,
+                refreshDue: true,
+                fingerprint: ramCandidate(POOL_A).fingerprint,
+              },
+              {
+                allowDeferral: !retainedSelection,
+                refreshDue: true,
+                fingerprint: `${nextSnapshot}@${POOL_A}`,
+              },
+            ]);
+            await Worker.runReplayHistory(
+              { workflowBundle: await workflowBundleFor(WORKFLOWS) },
+              await handle.fetchHistory(),
+            );
+          } finally {
+            await handle.terminate("Test complete");
+          }
+        },
+      );
+    } finally {
+      await environment.teardown();
+    }
+  },
+  120_000,
+);

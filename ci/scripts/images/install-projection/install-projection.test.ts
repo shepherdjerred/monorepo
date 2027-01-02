@@ -126,10 +126,23 @@ const project = (lockfile = LOCKFILE, workspaceDirs = APP) =>
   projectInstallInputs({
     rootManifest: ROOT_MANIFEST,
     lockfile,
-    workspaceDirs,
+    workspaceManifests: new Map(workspaceDirs.map((dir) => [dir, "{}"])),
   });
 
 describe("projectInstallInputs", () => {
+  test("validates each workspace even when another has an install hook", () => {
+    expect(() =>
+      projectInstallInputs({
+        rootManifest: ROOT_MANIFEST,
+        lockfile: LOCKFILE,
+        workspaceManifests: new Map([
+          ["packages/app", '{"scripts":{"install":"bun run setup"}}'],
+          ["packages/lib", '{"scripts":{"test":false}}'],
+        ]),
+      }),
+    ).toThrow("packages/lib/package.json script test must be a string");
+  });
+
   test("keeps only the closure's workspaces, packages, overrides and patches", () => {
     const projection = project();
     const lock = lockObject(projection.lockfile);
@@ -165,7 +178,7 @@ describe("projectInstallInputs", () => {
     expect(JSON.parse(projection.manifest)).toEqual({
       name: "root",
       private: true,
-      scripts: { postinstall: "echo linked" },
+      scripts: { postinstall: "echo linked", verify: "bun verify.ts" },
       workspaces: [...APP, OPTIONAL_PEER_ANCHOR_DIR],
       overrides: { deep: "1.0.0" },
       trustedDependencies: ["patched"],
