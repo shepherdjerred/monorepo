@@ -1,7 +1,7 @@
 /* The worlds pages only. Shared styles are in next/styles/. */
 .statsWorldCards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(165px, 100%), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -126,7 +126,7 @@ p.stormPanel.statsWorldsNote {
 
 .statsWorldPlots {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
   gap: 4px 16px;
   overflow-wrap: anywhere;
 }
