@@ -177,6 +177,13 @@
   }
 }
 
+/* The row glides to the current section, for those who don't mind motion. */
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .statsSideNav {
+    scroll-behavior: smooth;
+  }
+}
+
 /* A player or an item: its picture and its name on one line. */
 .statsEntity {
   display: inline-flex;
