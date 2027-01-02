@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { IsoTimestampSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  IsoTimestampSchema,
+  PlayerUuidSchema,
+  SkinHashFieldSchema,
+} from "@shepherdjerred/storm-stats/shared/contract.ts";
 
 /**
  * Who a player fights and plays with. Both lists name only pairs who have each
@@ -12,9 +16,9 @@ export const PlayerPageRivalsSchema = z.strictObject({
   /** Search and Destroy, most fought first. */
   rivals: z.array(
     z.strictObject({
-      uuid: z.string(),
+      uuid: PlayerUuidSchema,
       name: z.string(),
-      skinHash: z.string().nullable(),
+      skinHash: SkinHashFieldSchema,
       /** Times the viewed player defeated them. */
       wins: z.number().int().nonnegative(),
       /** Times they defeated the viewed player. */
@@ -24,9 +28,9 @@ export const PlayerPageRivalsSchema = z.strictObject({
   /** The last 30 days, most hours first. */
   playsMost: z.array(
     z.strictObject({
-      uuid: z.string(),
+      uuid: PlayerUuidSchema,
       name: z.string(),
-      skinHash: z.string().nullable(),
+      skinHash: SkinHashFieldSchema,
       hours: z.number().int().positive(),
     }),
   ),

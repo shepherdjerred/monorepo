@@ -56,7 +56,10 @@ function listed<T>(
       return score === undefined ? [] : [{ ...person, score }];
     })
     .toSorted(
-      (a, b) => compare(a.score, b.score) || a.name.localeCompare(b.name),
+      (a, b) =>
+        compare(a.score, b.score) ||
+        a.name.localeCompare(b.name) ||
+        a.uuid.localeCompare(b.uuid),
     );
   return topPlayers(db, people, SHOWN);
 }
