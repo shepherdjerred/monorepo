@@ -13,8 +13,8 @@ import {
   formatCalendarDayLabel,
   formatCount,
   formatInt,
-  formatShardTier,
 } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatShardTier } from "@shepherdjerred/storm-stats/web/format-names.ts";
 import { Column, Head, Name, Row } from "./parts.tsx";
 
 type First = OverviewFirstsResponse["firsts"][number];

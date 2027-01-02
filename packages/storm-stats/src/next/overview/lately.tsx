@@ -5,11 +5,13 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import type { OverviewLatelyResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import {
-  formatArenaInSentence,
   formatCalendarDayLabel,
   formatCount,
-  formatShardTier,
 } from "@shepherdjerred/storm-stats/web/format.ts";
+import {
+  formatArenaInSentence,
+  formatShardTier,
+} from "@shepherdjerred/storm-stats/web/format-names.ts";
 import { Head, Name } from "./parts.tsx";
 
 type Item = OverviewLatelyResponse["items"][number];

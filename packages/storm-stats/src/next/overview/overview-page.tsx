@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
@@ -17,36 +18,19 @@ import {
   OverviewNowResponseSchema,
   OverviewSpotlightResponseSchema,
   OverviewWeekResponseSchema,
-  type OverviewWeekResponse,
 } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import {
+  HIGHLIGHTS_API_PATH,
+  HighlightsResponseSchema,
+} from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import { EventPanels } from "./event-panel.tsx";
+import { Highlights, WeekNumbers } from "./highlights.tsx";
 import { Lately } from "./lately.tsx";
 import { Firsts, Leaders } from "./records.tsx";
 import { FindPlayer, OnlineNow, ServerFacts } from "./sidebar.tsx";
 import { Spotlight } from "./spotlight.tsx";
 import "./overview.css";
-
-function WeekNumbers({ data }: { readonly data: OverviewWeekResponse }) {
-  if (data.players === 0) return null;
-  return (
-    <Panel variant="minor" title="The last 7 days">
-      <p className="overviewWeek">
-        <span>
-          <b>{formatInt(data.players)}</b> players
-        </span>
-        <span>
-          <b>{formatInt(data.newPlayers)}</b> new{" "}
-          {data.newPlayers === 1 ? "face" : "faces"}
-        </span>
-        <span>
-          <b>{formatInt(data.hours)}</b> hours played
-        </span>
-      </p>
-    </Panel>
-  );
-}
 
 export function OverviewPage(): ReactNode {
   const now = useApiQuery(OVERVIEW_NOW_API_PATH, OverviewNowResponseSchema);
@@ -71,14 +55,32 @@ export function OverviewPage(): ReactNode {
     OVERVIEW_LATELY_API_PATH,
     OverviewLatelyResponseSchema,
   );
+  const highlights = useApiQuery(HIGHLIGHTS_API_PATH, HighlightsResponseSchema);
+  const told = Loaded.getOrElse(highlights.state, undefined)?.highlights.length;
+  const weekNumbers = Loaded.getOrElse(week.state, undefined);
+  // The highlights head the page. Without any, the usual title panel does.
+  const headed = told !== undefined && told > 0;
   return (
     <>
-      <PageHeader title="Overview" />
+      {headed || highlights.state.status === "loading" ? (
+        <h1 className="stormVisuallyHidden">Overview</h1>
+      ) : (
+        <PageHeader title="Overview" />
+      )}
       <div className="overviewLayout">
         <div className="overviewMain">
-          <QueryRegion query={week} label="Loading this week">
-            {(data) => <WeekNumbers data={data} />}
+          <QueryRegion query={highlights} label="Loading highlights">
+            {(data) => <Highlights data={data} week={weekNumbers} />}
           </QueryRegion>
+          {headed ||
+          weekNumbers === undefined ||
+          weekNumbers.players === 0 ? null : (
+            <Panel variant="minor" title="The last 7 days">
+              <p className="overviewWeek">
+                <WeekNumbers data={weekNumbers} />
+              </p>
+            </Panel>
+          )}
           <QueryRegion query={event} label="Loading events">
             {(data) => <EventPanels data={data} />}
           </QueryRegion>
