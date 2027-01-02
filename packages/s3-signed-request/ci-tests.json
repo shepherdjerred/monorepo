@@ -5,6 +5,17 @@
     {
       "runner": "vitest",
       "args": ["test"]
+    },
+    {
+      "runner": "command",
+      "name": "mutation",
+      "tier": "extended",
+      "command": [
+        "bun",
+        "../../scripts/ci/mutation/index.ts",
+        "--config",
+        "stryker.config.json"
+      ]
     }
   ]
 }
