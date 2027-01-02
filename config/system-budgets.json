@@ -774,11 +774,11 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 85504,
-        "modules": 635,
-        "transitivePairs": 8887,
-        "edgesPerModule": 3.03,
-        "exports": 2146,
+        "sourceLines": 85275,
+        "modules": 633,
+        "transitivePairs": 8884,
+        "edgesPerModule": 3.04,
+        "exports": 2143,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
