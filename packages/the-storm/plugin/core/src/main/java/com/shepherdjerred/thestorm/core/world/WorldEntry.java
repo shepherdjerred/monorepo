@@ -23,6 +23,11 @@ public final class WorldEntry {
   public interface Rule {
     /** Why the player named {@code player} may not be in this world, or empty to admit them. */
     Optional<Refusal> refusal(String player);
+
+    /** Whether the world has opened to players at large, even if each still has to earn entry. */
+    default boolean open() {
+      return false;
+    }
   }
 
   /**
@@ -49,6 +54,15 @@ public final class WorldEntry {
   public Optional<Refusal> refusal(String player, String world) {
     var rule = rules.get(world);
     return rule == null ? Optional.empty() : rule.refusal(player);
+  }
+
+  /**
+   * Whether the world named {@code world} has opened to players at large. A refused player can earn
+   * entry to an open world, but can only wait for one that is not open.
+   */
+  public boolean open(String world) {
+    var rule = rules.get(world);
+    return rule == null || rule.open();
   }
 
   /** Declares where players who may not stay in a world are sent. */

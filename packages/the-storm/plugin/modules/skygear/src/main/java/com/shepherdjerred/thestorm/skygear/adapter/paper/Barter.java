@@ -96,23 +96,26 @@ final class Barter {
     return due == 0;
   }
 
+  /** Tops up the stacks there are, then puts what is left into free slots. */
   private static boolean add(List<@Nullable ItemStack> slots, ItemStack goods) {
-    for (var slot = 0; slot < slots.size(); slot++) {
+    var most = goods.getMaxStackSize();
+    var left = goods.getAmount();
+    for (var slot = 0; slot < slots.size() && left > 0; slot++) {
       var item = slots.get(slot);
-      if (item != null
-          && item.isSimilar(goods)
-          && item.getAmount() + goods.getAmount() <= goods.getMaxStackSize()) {
-        slots.set(slot, item.asQuantity(item.getAmount() + goods.getAmount()));
-        return true;
+      if (item != null && item.isSimilar(goods) && item.getAmount() < most) {
+        var put = Math.min(left, most - item.getAmount());
+        slots.set(slot, item.asQuantity(item.getAmount() + put));
+        left -= put;
       }
     }
-    for (var slot = 0; slot < slots.size(); slot++) {
+    for (var slot = 0; slot < slots.size() && left > 0; slot++) {
       var item = slots.get(slot);
       if (item == null || item.isEmpty()) {
-        slots.set(slot, goods);
-        return true;
+        var put = Math.min(left, most);
+        slots.set(slot, goods.asQuantity(put));
+        left -= put;
       }
     }
-    return false;
+    return left == 0;
   }
 }

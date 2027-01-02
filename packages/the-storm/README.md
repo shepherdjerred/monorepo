@@ -1230,6 +1230,8 @@ Skylands modules hand out parts through `skygear.app.SkyMaterials`.
   tracks that, as it does for shard drops.
 - **Trades** open through the NPC action `skygear.trade`. One click is one trade,
   paid from the inventory all at once or not at all.
+  Until Skylands opens, the Skywright trades only with players who may enter it, as
+  `core.world.WorldEntry` says. Afterwards everyone can trade.
 - **Bridges and vents** have serial numbers. The `skygear_deployments` table says
   whether a number stands or is owed to its owner, and each chunk notes the blocks
   it holds. Chunks are made to agree with the table when they load, so a crash can
@@ -1262,7 +1264,7 @@ in the strict `skyplay.json` and its messages in `copy/skyplay.yml`.
 ## NPCs and the town watch
 
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`
-and combat settings from `npcs.yml`. Spawn Town has 58 NPCs. Each stands at a
+and combat settings from `npcs.yml`. Spawn Town has 59 NPCs. Each stands at a
 station matched to its trade or quest, at least five blocks from any other,
 outside every player shop parcel, and only Anna greets players in the Welcome
 Plaza. The captain stays at his post. Ten foot watches and three mounted

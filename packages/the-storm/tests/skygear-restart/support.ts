@@ -5,8 +5,10 @@ import {
 import { publishedPort } from "@shepherdjerred/mc-harness/providers/docker/paper-container.ts";
 import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
+import { expect } from "vitest";
 import { z } from "zod";
 import { connectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
+import { brainControlUrl } from "#e2e/harness/fake-brain.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
 import { ClearCountOutputSchema } from "#e2e/harness/rcon-output.ts";
 import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
@@ -135,6 +137,24 @@ export async function openTrades(rcon: RconClient, bot: Bot): Promise<void> {
   await opened;
 }
 
+/** Leaves the player with the price of a first grappling hook and two Skyglass more. */
+export async function fund(rcon: RconClient, player: string): Promise<void> {
+  await rcon.command(`minecraft:clear ${player}`);
+  await rcon.command(`skygear give ${player} skyglass 10`);
+  await rcon.command(`minecraft:give ${player} minecraft:iron_ingot 6`);
+  await rcon.command(`minecraft:give ${player} minecraft:string 8`);
+}
+
+/** In the open trades, checks the free charm and buys a first grappling hook. */
+export async function buyHook(rcon: RconClient, bot: Bot): Promise<void> {
+  const player = bot.username;
+  await expect.poll(() => carried(rcon, player, "wind_charm")).toBe(1);
+  // The third trade.
+  await bot.clickWindow(12, 0, 0);
+  await expect.poll(() => carried(rcon, player, "grappling_hook_1")).toBe(1);
+  expect(await carried(rcon, player, "skyglass")).toBe(2);
+}
+
 export async function health(
   rcon: RconClient,
   player: string,
@@ -197,13 +217,13 @@ export async function standInSkylands(
   );
   await inSkylands(rcon, "fill 993 250 993 1004 250 1007 minecraft:stone");
   await inSkylands(rcon, "fill 1017 250 993 1023 250 1007 minecraft:stone");
-  await inSkylands(rcon, `minecraft:tp ${bot.username} 1000.5 251 1000.5`);
-  await waitUntil(
-    "the player stands in Skylands",
-    () =>
-      bot.entity.position.distanceTo(new Vec3(1000.5, 251, 1000.5)) < 0.5 &&
-      bot.entity.onGround,
-  );
+  // The server keeps a player in place until their saved state is ready, so a first try can fail.
+  const bank = new Vec3(1000.5, 251, 1000.5);
+  await waitUntil("the player stands in Skylands", async () => {
+    if (bot.entity.position.distanceTo(bank) < 0.5) return bot.entity.onGround;
+    await inSkylands(rcon, `minecraft:tp ${bot.username} 1000.5 251 1000.5`);
+    return false;
+  });
 }
 
 /** Moves the saved Skylands aside, as the server does when its world is replaced. */
@@ -244,4 +264,25 @@ export async function skyglassAt(
     .number()
     .int()
     .parse(/(?<count>\d+)b?$/u.exec(reply.trim())?.groups?.["count"]);
+}
+
+/** Opens Skylands to everyone, or to nobody. The server reads this every ten seconds. */
+export async function setSkylandsAccess(
+  port: number,
+  open: boolean,
+): Promise<void> {
+  const url = brainControlUrl(port, "/v1/__control/skylands");
+  const body = JSON.stringify({ access: { open, players: [] } });
+  const response = await fetch(url, { method: "POST", body });
+  expect(response.ok).toBe(true);
+}
+
+export async function inOverworld(
+  rcon: RconClient,
+  player: string,
+): Promise<boolean> {
+  return passes(
+    rcon,
+    `in minecraft:overworld if entity @a[name=${player},distance=0..]`,
+  );
 }

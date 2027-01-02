@@ -263,4 +263,35 @@ export const SERVICES = [
       W.boots(s, C.spruce, 4);
     },
   ),
+  look(
+    "skywright",
+    "Sky-blue flying coat, white scarf, glass goggles, Skyglass shard on a cord",
+    {
+      model: "slim",
+      tone: "brown",
+      eyes: "grey",
+      hair: "white",
+      style: "short",
+      freckles: true,
+    },
+    (s) => {
+      W.trousers(s, leather(hex("5a4632")));
+      W.shirt(s, cloth(C.linen), 10, 1);
+      W.coat(s, cloth(hex("6f9dbd")), {
+        gap: 2,
+        skirt: 5,
+        sleeve: 9,
+        lapel: hex("4f7893"),
+      });
+      W.scarf(s, knit(hex("f0ece0")), 5);
+      s.art(["body", "over", "front"], [3, 3], ["gG", "Gg", ".G"], {
+        g: hex("d8fbff"),
+        G: hex("7fdbe6"),
+      });
+      W.belt(s, C.bark, C.brass, 9);
+      W.gloves(s, C.hide, 3);
+      H.goggles(s, C.brass, hex("bdf3f7"), 1);
+      W.boots(s, C.spruce, 5, C.tan);
+    },
+  ),
 ];
