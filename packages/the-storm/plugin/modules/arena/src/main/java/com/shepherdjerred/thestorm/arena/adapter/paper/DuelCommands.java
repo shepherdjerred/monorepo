@@ -31,16 +31,47 @@ final class DuelCommands {
             .then(Commands.literal("ready").executes(player(p -> lobby.ready(p, true))))
             .then(Commands.literal("unready").executes(player(p -> lobby.ready(p, false))))
             .then(Commands.literal("leave").executes(player(lobby::leave)));
+    for (var action : java.util.List.of("stats", "history", "top", "compare")) {
+      var choice = Commands.literal(action);
+      if (!action.equals("compare"))
+        choice.executes(player(p -> lobby.records(p, action, p.getName())));
+      if (action.equals("stats") || action.equals("compare"))
+        choice.then(
+            Commands.argument("player", StringArgumentType.word())
+                .executes(ctx ->
+                    player(p ->
+                            lobby.records(p, action, StringArgumentType.getString(ctx, "player")))
+                        .run(ctx)));
+      root.then(choice);
+    }
     var status = Commands.literal("status").executes(player(p -> lobby.status(p, lobby.home(p))));
     var spectate =
         Commands.literal("spectate")
-            .requires(source -> source.getSender().hasPermission(ArenaPermissions.SPECTATE));
+            .requires(source -> source.getSender().hasPermission(ArenaPermissions.SPECTATE))
+            .executes(player(lobby.spectators()::choose))
+            .then(
+                Commands.argument("target", StringArgumentType.greedyString())
+                    .suggests((ctx, builder) -> {
+                      if (ctx.getSource().getSender() instanceof Player viewer) {
+                        lobby
+                            .spectators()
+                            .targets(viewer)
+                            .filter(name ->
+                                name.toLowerCase(Locale.ROOT)
+                                    .startsWith(builder.getRemainingLowerCase()))
+                            .forEach(builder::suggest);
+                      }
+                      return builder.buildFuture();
+                    })
+                    .executes(ctx ->
+                        player(viewer ->
+                                lobby
+                                    .spectators()
+                                    .spectate(viewer, StringArgumentType.getString(ctx, "target")))
+                            .run(ctx)));
     for (var site : DuelCourt.sites()) {
       root.then(Commands.literal(site.id()).executes(player(p -> lobby.menu(p, site.id()))));
       status.then(Commands.literal(site.id()).executes(player(p -> lobby.status(p, site.id()))));
-      spectate.then(
-          Commands.literal(site.id())
-              .executes(player(p -> lobby.spectators().spectate(p, site.id()))));
     }
     commands.register(root.then(status).then(spectate).build());
   }
@@ -64,7 +95,8 @@ final class DuelCommands {
     var host = Commands.literal("host");
     for (var size : Duel.Size.values()) {
       var option = Commands.literal(sizeName(size));
-      for (var gear : Duel.Gear.values()) {
+      // Custom kits require the host's reviewed inventory, never an empty default.
+      for (var gear : java.util.List.of(Duel.Gear.FAIR, Duel.Gear.BYO)) {
         var rules = DuelRules.defaults(size, gear);
         var loadout = courts(lobby, gear.name().toLowerCase(Locale.ROOT), rules);
         for (var visibility : DuelMenuSetting.VISIBILITY.choices()) {
@@ -149,7 +181,7 @@ final class DuelCommands {
         action.accept(player);
         return Command.SINGLE_SUCCESS;
       }
-      Texts.error(command.getSource().getSender(), ArenaCopy.commandPlayersOnly());
+      DuelTexts.error(command.getSource().getSender(), ArenaCopy.commandPlayersOnly());
       return 0;
     };
   }

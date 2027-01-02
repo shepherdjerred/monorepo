@@ -135,7 +135,12 @@ final class DuelCombatListener implements Listener {
         && duels.fighting(player.getUniqueId())
         && event.getFinalDamage() >= player.getHealth()) {
       event.setCancelled(true);
-      duels.forPlayer(player.getUniqueId()).orElseThrow().defeat(player);
+      DuelMetrics.damage(duels.forPlayer(player.getUniqueId()).orElseThrow(), player, event);
+      var killer = event.getDamageSource().getCausingEntity();
+      duels
+          .forPlayer(player.getUniqueId())
+          .orElseThrow()
+          .defeat(player, killer instanceof Player attacker ? attacker : null);
     }
   }
 
@@ -161,6 +166,20 @@ final class DuelCombatListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   void chargePush(EntityPushedByEntityAttackEvent event) {
+    if (event.getCause() == io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.EXPLOSION
+        && event.getPushedBy() instanceof Player shooter
+        && event.getEntity() instanceof Player victim
+        && (duels.active(shooter.getUniqueId()) || duels.active(victim.getUniqueId()))) {
+      var id = shooter.getUniqueId();
+      if (duels
+          .forPlayer(id)
+          .filter(match ->
+              match.fighting(id)
+                  && (shooter.equals(victim) || match.canHit(id, victim.getUniqueId()))
+                  && match.shots().windImpact(id, match, Places.at(victim)))
+          .isEmpty()) event.setCancelled(true);
+      return;
+    }
     if (event.getPushedBy() instanceof WindCharge charge && !permitted(charge, event.getEntity()))
       event.setCancelled(true);
   }

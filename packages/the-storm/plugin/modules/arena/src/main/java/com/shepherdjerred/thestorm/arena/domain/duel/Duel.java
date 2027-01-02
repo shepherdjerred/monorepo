@@ -31,7 +31,8 @@ public final class Duel {
 
   public enum Gear {
     BYO,
-    FAIR
+    FAIR,
+    CUSTOM
   }
 
   public enum Team {
@@ -229,11 +230,17 @@ public final class Duel {
     return phase == Phase.FIGHTING && awaitingRespawn.remove(player);
   }
 
+  /** A player can leave the celebration early without changing the outcome. */
+  public void release(UUID player) {
+    if (phase != Phase.FINISHED) throw new IllegalStateException("match still in progress");
+    players.remove(player);
+    lives.remove(player);
+    awaitingRespawn.remove(player);
+  }
+
   /** A departure forfeits all further rounds. An empty team forfeits the whole match. */
   public boolean leave(UUID player) {
-    if (phase == Phase.FINISHED) {
-      return false;
-    }
+    if (phase == Phase.FINISHED) return false;
     var team = players.remove(player);
     if (team == null) {
       return false;

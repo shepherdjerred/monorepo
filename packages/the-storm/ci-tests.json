@@ -28,6 +28,13 @@
       "args": ["-p", "plugin", ":war:simulationTest"]
     },
     {
+      "runner": "gradle",
+      "group": "jvm",
+      "tier": "extended",
+      "name": "arena-simulation",
+      "args": ["-p", "plugin", ":arena:simulationTest"]
+    },
+    {
       "runner": "vitest",
       "group": "tools",
       "args": [

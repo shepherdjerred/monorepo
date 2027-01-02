@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.arena.adapter.content.ContentFiles;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqArenaStatsRead;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqClassRunStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqCrystalRewardStore;
+import com.shepherdjerred.thestorm.arena.adapter.db.JooqDuelHistory;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqLeaderboardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqRewardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqSnapshotStore;
@@ -21,8 +22,10 @@ import com.shepherdjerred.thestorm.arena.app.ArenaIds;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.arena.app.ArenaRuns;
+import com.shepherdjerred.thestorm.arena.app.DuelResults;
 import com.shepherdjerred.thestorm.arena.app.RewardPayer;
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
+import com.shepherdjerred.thestorm.arena.app.store.DuelHistory;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
@@ -125,6 +128,9 @@ public final class ArenaModule implements StormModule {
                     .error("Arena crystal rewards remain pending after startup recovery", failure);
               }
             });
+    var history = new JooqDuelHistory(database);
+    context.services().provide(DuelHistory.class, history);
+    context.services().provide(DuelResults.class, history);
     var app =
         new ArenaPaper.App(
             new JooqSnapshotStore(database),
@@ -135,6 +141,7 @@ public final class ArenaModule implements StormModule {
             new JooqSurvivalProgress(database),
             rollout,
             new com.shepherdjerred.thestorm.arena.adapter.db.JooqSettlementStore(database),
+            new com.shepherdjerred.thestorm.arena.adapter.db.JooqDuelPresets(database),
             context.services().find(GameAnnouncements.class));
     var started =
         ArenaPaper.start(

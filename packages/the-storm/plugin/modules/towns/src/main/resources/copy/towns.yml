@@ -390,6 +390,7 @@ area:
   noun_town: "Town"
   noun_camp: "Camp"
   noun_region: "Protected area"
+  noun_arena: "Arena"
   noun_parcel: "Plot"
   noun_heritage: "Heritage site"
   noun_wilderness: "Unclaimed land"

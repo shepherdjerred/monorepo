@@ -4,35 +4,39 @@ import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel.Phase;
 import com.shepherdjerred.thestorm.arena.domain.duel.DuelRules;
-import com.shepherdjerred.thestorm.core.world.ArenaSessions;
+import com.shepherdjerred.thestorm.arena.domain.duel.DuelTally;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
 /** One court, one lobby, and no inventory swap until all players have accepted the same rules. */
-final class Duels {
+final class Duels extends DuelAccess {
   private final PaperContext context;
   private final DuelMatches matches;
-  private final DuelCourt court;
-  private final DuelPlayers players;
   private final Map<UUID, Instant> respawns = new HashMap<>();
+  private DuelTally stats;
+
+  DuelTally stats() {
+    return stats;
+  }
+
   private final DuelShots shots = new DuelShots();
+  private final DuelPresentation presentation;
   private @Nullable DuelLobby lobby;
-  private @Nullable Duel match;
   private Instant deadline = Instant.MIN;
   private boolean transitioning;
 
   Duels(PaperContext context, DuelCourt court, DuelGear gear, DuelMatches matches) {
+    super(context, court, gear, matches);
     this.context = context;
+    stats = new DuelTally(context.time());
     this.matches = matches;
-    this.court = court;
-    players = new DuelPlayers(context, court, gear, matches);
+    presentation = new DuelPresentation(context, matches, court.id());
   }
 
   String id() {
@@ -47,51 +51,12 @@ final class Duels {
     return Optional.ofNullable(match);
   }
 
-  boolean enrolled(UUID player) {
-    return match != null && match.contains(player);
-  }
-
-  boolean running() {
-    return match != null && match.phase() != Phase.LOBBY;
-  }
-
-  boolean fighting(UUID id) {
-    return match != null && match.alive(id) && players.inside(id);
-  }
-
-  boolean runningAt(Location location) {
-    return running() && court.contains(location);
+  boolean celebrating() {
+    return transitioning;
   }
 
   DuelCourt site() {
     return court;
-  }
-
-  boolean entering(UUID id, Location destination) {
-    return players.entering(id, destination);
-  }
-
-  boolean canHit(UUID attacker, UUID victim) {
-    return match != null
-        && match.canHit(attacker, victim)
-        && players.inside(attacker)
-        && players.inside(victim);
-  }
-
-  boolean allies(UUID id, UUID other) {
-    var game = match;
-    return game != null
-        && fighting(id)
-        && fighting(other)
-        && game.players().get(id) == game.players().get(other);
-  }
-
-  Optional<ArenaSessions.Duel> session(UUID id) {
-    var game = match;
-    if (game == null || game.phase() == Phase.LOBBY || !game.contains(id)) return Optional.empty();
-    var rules = game.rules();
-    return Optional.of(
-        new ArenaSessions.Duel(players.life(id), fighting(id), rules.skills(), rules.spells()));
   }
 
   DuelShots shots() {
@@ -100,10 +65,11 @@ final class Duels {
 
   boolean open(Player host, DuelRules rules) {
     if (match != null) {
-      Texts.error(host, ArenaCopy.duelBusy());
+      DuelTexts.error(host, ArenaCopy.duelBusy());
       return false;
     }
     if (!admit(host)) return false;
+    stats = new DuelTally(context.time());
     match = new Duel(host.getUniqueId(), rules);
     deadline = context.time().instant().plus(Duration.ofMinutes(5));
     return true;
@@ -164,6 +130,7 @@ final class Duels {
                           finish(game, ArenaCopy.gameSnapshotFailed());
                         } else if (players.saved(id, saved.orElseThrow())) {
                           game.countdown();
+                          stats.roster(game, member -> players.requirePlayer(member).getName());
                           countdown(game);
                         }
                       }));
@@ -175,27 +142,29 @@ final class Duels {
     respawns.clear();
     for (var id : game.players().keySet()) players.spawn(players.requirePlayer(id), game);
     deadline = context.time().instant().plusSeconds(5);
+    presentation.countdown(game);
     players.updateHud(game, deadline, respawns);
   }
 
   private void fight(Duel game) {
     game.fight();
+    stats.fight(game);
     deadline = context.time().instant().plus(Duration.ofMinutes(game.rules().minutes()));
-    game.players()
-        .forEach((id, team) ->
-            Texts.info(players.requirePlayer(id), ArenaCopy.duelStart(DuelLobby.teamName(team))));
+    presentation.fight(game);
   }
 
   /** Cancel lethal damage immediately. Let the attack finish before changing either inventory. */
-  void defeat(Player player) {
+  void defeat(Player player, @Nullable Player killer) {
     var game = match;
     var id = player.getUniqueId();
     if (game == null || !game.alive(id)) return;
+    var losingTeam = game.players().get(id);
+    stats.death(id, killer == null ? id : killer.getUniqueId(), court.point(Places.at(player)));
     game.defeat(id);
-    players.announce(game, ArenaCopy.duelDefeated(player.getName()));
+    presentation.defeat(player, killer, game);
     shots.remove(id);
     if (game.phase() != Phase.FIGHTING) {
-      transition(game);
+      transition(game, opposite(losingTeam), false);
       return;
     }
     var round = game.round();
@@ -209,7 +178,7 @@ final class Duels {
                     return;
                   players.watch(player);
                   if (game.lives(id) == 0) {
-                    Texts.info(player, ArenaCopy.duelWatching());
+                    DuelTexts.info(player, ArenaCopy.duelWatching());
                   } else {
                     respawns.put(
                         id, context.time().instant().plusSeconds(game.rules().respawnSeconds()));
@@ -221,31 +190,45 @@ final class Duels {
   private void respawn(Duel game, UUID id) {
     if (!context.time().instant().isBefore(respawns.get(id))) {
       respawns.remove(id);
-      if (game.respawn(id)) players.spawn(players.requirePlayer(id), game);
+      if (game.respawn(id)) {
+        var player = players.requirePlayer(id);
+        players.spawn(player, game);
+        stats.respawn(id, court.point(Places.at(player)));
+      }
     }
   }
 
-  private void transition(Duel game) {
+  private static Duel.Team opposite(Duel.@Nullable Team team) {
+    return team == Duel.Team.RED ? Duel.Team.BLUE : Duel.Team.RED;
+  }
+
+  private void transition(Duel game, Duel.@Nullable Team winner, boolean timeout) {
     if (transitioning) return;
     transitioning = true;
-    context
-        .scheduler()
-        .runOnMainThread(() ->
-            guarded(
-                game,
-                () -> {
-                  transitioning = false;
-                  if (game.phase() == Phase.FINISHED) complete(game);
-                  else countdown(game);
-                }));
+    respawns.clear();
+    shots.clear();
+    deadline = context.time().instant().plusSeconds(game.phase() == Phase.FINISHED ? 5 : 3);
+    stats.roundEnd(
+        game, winner == null ? "draw" : winner.name().toLowerCase(java.util.Locale.ROOT), false);
+    presentation.celebrate(game, winner, timeout);
   }
 
   void tick() {
     var game = match;
-    if (game != null && !transitioning) guarded(game, () -> pulse(game));
+    if (game != null) guarded(game, () -> pulse(game));
   }
 
   private void pulse(Duel game) {
+    if (transitioning) {
+      if (context.time().instant().isBefore(deadline)) {
+        presentation.intermission(game, deadline);
+        return;
+      }
+      transitioning = false;
+      if (game.phase() == Phase.FINISHED) complete(game);
+      else countdown(game);
+      return;
+    }
     if (!context.time().instant().isBefore(deadline)) {
       switch (game.phase()) {
         case LOBBY -> finish(game, ArenaCopy.duelLobbyExpired());
@@ -253,9 +236,8 @@ final class Duels {
         case COUNTDOWN -> fight(game);
         case FIGHTING -> {
           game.timeout();
-          players.announce(game, ArenaCopy.duelDraw());
-          if (game.phase() == Phase.FINISHED) finish(game, ArenaCopy.duelExpired());
-          else countdown(game);
+          transition(game, null, true);
+          return;
         }
         case FINISHED -> complete(game);
       }
@@ -270,13 +252,25 @@ final class Duels {
     var game = match;
     if (game == null || !game.contains(id)) return;
     var phase = game.phase();
+    var departingTeam = game.players().get(id);
+    if (phase == Phase.FINISHED) {
+      game.release(id);
+      players.restore(id);
+      return;
+    }
+    var exiting = context.server().getPlayer(id);
+    if (exiting != null) stats.leave(id, court.point(Places.at(exiting)));
     game.leave(id);
+    if (game.phase() == Phase.FINISHED && game.winner().isPresent())
+      stats.roundEnd(
+          game, game.winner().orElseThrow().name().toLowerCase(java.util.Locale.ROOT), true);
     respawns.remove(id);
     shots.remove(id);
     players.restore(id);
     if (game.phase() == Phase.FINISHED) complete(game);
     else if (game.phase() == Phase.LOBBY && lobby != null) lobby.departed(this, id);
-    else if (phase == Phase.FIGHTING && game.phase() == Phase.COUNTDOWN) transition(game);
+    else if (phase == Phase.FIGHTING && game.phase() == Phase.COUNTDOWN)
+      transition(game, opposite(departingTeam), false);
   }
 
   private void complete(Duel game) {
@@ -284,7 +278,8 @@ final class Duels {
         game,
         game.winner()
             .map(team -> ArenaCopy.duelWon(DuelLobby.teamName(team), DuelLobby.title(id())))
-            .orElseGet(ArenaCopy::duelCancelled));
+            .orElseGet(() ->
+                presentation.started() ? ArenaCopy.duelExpired() : ArenaCopy.duelCancelled()));
   }
 
   void stop() {
@@ -297,6 +292,31 @@ final class Duels {
 
   private void finish(Duel game, String message) {
     if (match != game) return;
+    var leader =
+        stats
+            .leader()
+            .map(p ->
+                ArenaCopy.historyLeader(
+                    p.name(), Math.round(p.stats().getOrDefault("damageDealt", 0.0))));
+    stats
+        .report(id(), game)
+        .ifPresent(report ->
+            context
+                .history()
+                .ifPresent(store -> {
+                  var matchId =
+                      new UUID(
+                          (context.random().nextLong() & 0xffffffffffff0fffL) | 0x4000L,
+                          (context.random().nextLong() & 0x3fffffffffffffffL) | Long.MIN_VALUE);
+                  var _ =
+                      store
+                          .record(matchId, report)
+                          .whenComplete((_, failure) -> {
+                            if (failure != null)
+                              context.logger().error("Could not save duel {}", matchId, failure);
+                          });
+                }));
+    presentation.finish(game, message, leader);
     game.cancel();
     match = null;
     matches.spectators().end(game);

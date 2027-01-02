@@ -45,6 +45,12 @@ final class DuelMagic {
     return services.find(ArenaSessions.class).flatMap(sessions -> sessions.duel(player));
   }
 
+  void cast(UUID player, SpellKind spell) {
+    services
+        .find(ArenaSessions.class)
+        .ifPresent(sessions -> sessions.combatAction(player, true, spell.name()));
+  }
+
   boolean participating(UUID player) {
     return life(player).isPresent();
   }

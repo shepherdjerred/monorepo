@@ -37,6 +37,14 @@ final class SkillArenas {
         .flatMap(sessions -> sessions.duel(player));
   }
 
+  void recordActivation(UUID player, String ability) {
+    runtime
+        .context()
+        .services()
+        .find(ArenaSessions.class)
+        .ifPresent(sessions -> sessions.combatAction(player, false, ability));
+  }
+
   boolean duelSkills(UUID player) {
     return duel(player)
             .filter(ArenaSessions.Duel::fighting)

@@ -34,6 +34,16 @@ final class DuelShots {
     return shooter.equals(owners.get(projectile));
   }
 
+  boolean windImpact(UUID owner, Duels court, org.bukkit.Location target) {
+    return owners.entrySet().stream()
+        .anyMatch(entry ->
+            entry.getValue().equals(owner)
+                && entry.getKey() instanceof org.bukkit.entity.WindCharge shot
+                && shot.isValid()
+                && court.runningAt(shot.getLocation())
+                && shot.getLocation().distanceSquared(target) <= 16);
+  }
+
   void tick(Duels duels) {
     discard(shot -> !shot.isValid() || !duels.runningAt(shot.getLocation()));
   }

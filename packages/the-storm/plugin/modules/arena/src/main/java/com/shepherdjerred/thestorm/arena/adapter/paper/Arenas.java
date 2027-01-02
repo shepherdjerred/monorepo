@@ -82,6 +82,16 @@ public final class Arenas implements ArenaPresence {
   }
 
   @Override
+  public void combatAction(UUID player, boolean spell, String ability) {
+    duelFor(player)
+        .filter(d -> d.fighting(player))
+        .ifPresent(d -> {
+          d.stats().count(player, spell ? "spells" : "skills", 1);
+          d.stats().count(player, (spell ? "spell_" : "skill_") + ability, 1);
+        });
+  }
+
+  @Override
   public boolean canHit(UUID attacker, UUID victim) {
     return duelFor(attacker).filter(match -> match.canHit(attacker, victim)).isPresent();
   }
@@ -97,13 +107,13 @@ public final class Arenas implements ArenaPresence {
 
   boolean leaveDuel(Player player) {
     if (duels.filter(matches -> matches.spectators().leave(player.getUniqueId())).isPresent()) {
-      Texts.info(player, ArenaCopy.duelLeft());
+      DuelTexts.info(player, ArenaCopy.duelLeft());
       return true;
     }
     return duelFor(player.getUniqueId())
         .map(d -> {
           d.withdraw(player.getUniqueId());
-          Texts.info(player, ArenaCopy.duelLeft());
+          DuelTexts.info(player, ArenaCopy.duelLeft());
           return true;
         })
         .orElse(false);
@@ -191,6 +201,7 @@ public final class Arenas implements ArenaPresence {
     if (ready) {
       duels.ifPresent(DuelMatches::tick);
       runners.values().forEach(ArenaRunner::tick);
+      runners.values().forEach(SpectatorListener::updateMobViewers);
       publicGames.replace(
           PublicGameDirectory.Kind.ARENA,
           runners.values().stream()

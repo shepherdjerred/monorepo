@@ -15,7 +15,31 @@ import java.util.stream.IntStream;
 public record DuelRules(Lobby lobby, Round round, Combat combat) {
   private static final Map<String, List<String>> OPTIONS = buildOptions();
 
-  public record Lobby(Size size, Gear gear, Visibility visibility, FairKit kit) {}
+  public record Equipment(FairKit kit, Map<Integer, DuelItem> custom) {
+    public Equipment {
+      custom = Map.copyOf(custom);
+      if (custom.keySet().stream().anyMatch(slot -> slot < 0 || slot > 40)) {
+        throw new IllegalArgumentException("Invalid custom gear slot");
+      }
+    }
+  }
+
+  public record Lobby(Size size, Gear gear, Visibility visibility, Equipment equipment) {
+    public Lobby {
+      var hasCustomKit = !equipment.custom().isEmpty();
+      if ((gear == Gear.CUSTOM) != hasCustomKit) {
+        throw new IllegalArgumentException("Custom gear requires a nonempty loadout");
+      }
+    }
+
+    public Lobby(Size size, Gear gear, Visibility visibility, FairKit kit) {
+      this(size, gear, visibility, new Equipment(kit, Map.of()));
+    }
+
+    public Map<Integer, DuelItem> custom() {
+      return equipment.custom();
+    }
+  }
 
   public record Round(int wins, int lives, int minutes, int respawnSeconds) {
     public Round {
@@ -30,8 +54,8 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
       boolean friendlyFire, boolean regeneration, boolean skills, boolean spells) {}
 
   public DuelRules {
-    if (lobby.gear() == Gear.FAIR && (combat.skills() || combat.spells())) {
-      throw new IllegalArgumentException("Fair kits cannot use skills or spells");
+    if (lobby.gear() != Gear.BYO && (combat.skills() || combat.spells())) {
+      throw new IllegalArgumentException("Only BYO supports skills or spells");
     }
   }
 
@@ -84,7 +108,7 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
   }
 
   public FairKit kit() {
-    return lobby.kit();
+    return lobby.equipment().kit();
   }
 
   public Visibility visibility() {
@@ -128,7 +152,8 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
     check(key, value);
     return switch (key) {
       case "size" ->
-          new DuelRules(new Lobby(parseSize(value), gear(), visibility(), kit()), round, combat);
+          new DuelRules(
+              new Lobby(parseSize(value), gear(), visibility(), lobby.equipment()), round, combat);
       case "gear" -> changeGear(Gear.valueOf(value.toUpperCase(Locale.ROOT)));
       case "kit" -> {
         if (gear() != Gear.FAIR) throw new IllegalArgumentException("Only Fair duels use presets");
@@ -137,7 +162,11 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
       }
       case "visibility" ->
           new DuelRules(
-              new Lobby(size(), gear(), Visibility.valueOf(value.toUpperCase(Locale.ROOT)), kit()),
+              new Lobby(
+                  size(),
+                  gear(),
+                  Visibility.valueOf(value.toUpperCase(Locale.ROOT)),
+                  lobby.equipment()),
               round,
               combat);
       case "wins", "lives", "minutes", "respawn" ->
@@ -146,6 +175,13 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
           new DuelRules(lobby, round, changeCombat(key, toggle(value)));
       default -> throw new IllegalArgumentException("Unknown duel rule: " + key);
     };
+  }
+
+  public DuelRules withKit(Map<Integer, DuelItem> items) {
+    return new DuelRules(
+        new Lobby(size(), Gear.CUSTOM, visibility(), new Equipment(kit(), items)),
+        round,
+        new Combat(friendlyFire(), regeneration(), false, false));
   }
 
   private DuelRules changeGear(Gear next) {

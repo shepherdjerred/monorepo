@@ -12,7 +12,7 @@ dependencies {
 }
 
 // The content tests parse the arena config and content the server ships.
-tasks.test {
+tasks.withType<Test>().configureEach {
   inputs
       .file(rootProject.file("../server/owned/plugins/TheStorm/towns.yml"))
       .withPropertyName("shippedTowns")
@@ -25,4 +25,14 @@ tasks.test {
       .dir(rootProject.file("../server/owned/plugins/TheStorm/arena"))
       .withPropertyName("shippedContent")
       .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+tasks.register<Test>("simulationTest") {
+  description = "Runs complete duel scenarios with inventory restoration and history."
+  group = "verification"
+  testClassesDirs = sourceSets["test"].output.classesDirs
+  classpath = sourceSets["test"].runtimeClasspath
+  useJUnitPlatform { includeTags("simulation") }
+  jvmArgs("--enable-native-access=ALL-UNNAMED")
+  maxHeapSize = "512m"
 }

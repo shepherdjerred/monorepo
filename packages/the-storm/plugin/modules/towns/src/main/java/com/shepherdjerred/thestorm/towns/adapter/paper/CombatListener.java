@@ -293,18 +293,7 @@ final class CombatListener implements Listener {
   void onKnockback(EntityKnockbackEvent event) {
     var victim = event.getEntity();
     if (victim instanceof Player player && guard.land(victim).preventsPlayerDamage()) {
-      if (event instanceof EntityPushedByEntityAttackEvent wind
-          && wind.getPushedBy() instanceof org.bukkit.entity.WindCharge charge
-          && charge.getShooter() instanceof Player shooter
-          && shooter.equals(player)
-          && guard.arenaMovement(player, charge.getLocation())) return;
-      if (!(event instanceof EntityPushedByEntityAttackEvent pushed)
-          || guard
-              .culprit(pushed.getPushedBy())
-              .filter(found -> guard.arenaFight(found, player))
-              .isEmpty()) {
-        event.setCancelled(true);
-      }
+      if (!permitsArenaKnockback(event, player)) event.setCancelled(true);
       return;
     }
     if (event instanceof EntityPushedByEntityAttackEvent pushed) {
@@ -319,6 +308,20 @@ final class CombatListener implements Listener {
       var land = guard.land(victim);
       event.setCancelled(!Guard.flows(WorldEffect.EXPLOSION, land, land));
     }
+  }
+
+  private boolean permitsArenaKnockback(EntityKnockbackEvent event, Player player) {
+    if (!(event instanceof EntityPushedByEntityAttackEvent push)) return false;
+    var source = push.getPushedBy();
+    // Paper can attribute an explosion to its shooter instead of the wind charge.
+    if (event.getCause() == EntityKnockbackEvent.Cause.EXPLOSION
+        && player.equals(source)
+        && guard.arenaMovement(player, event.getEntity().getLocation())) return true;
+    if (source instanceof org.bukkit.entity.WindCharge charge
+        && charge.getShooter() instanceof Player shooter
+        && shooter.equals(player)
+        && guard.arenaMovement(player, charge.getLocation())) return true;
+    return guard.culprit(source).filter(found -> guard.arenaFight(found, player)).isPresent();
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

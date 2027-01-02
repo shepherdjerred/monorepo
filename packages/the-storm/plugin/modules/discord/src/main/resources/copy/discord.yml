@@ -127,3 +127,6 @@ host_presence:
   left: "_{player} left the server_"
   forwarded_global: "**[Global] {player}**: {message}"
   forwarded_dm: "**[DM -> {host}] {player}**: {message}"
+duel:
+  start: "⚔️ **Duel started** • {match}\nWatch with `/duel spectate {court}`"
+  result: "🏆 **Duel result** • {result}"

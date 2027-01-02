@@ -157,7 +157,8 @@ final class AreaNotices implements Listener {
     if (transition.isEmpty()) {
       return;
     }
-    var mode = parts.modes().read(player);
+    var arena = previous.kind() == Area.Kind.ARENA || area.kind() == Area.Kind.ARENA;
+    var mode = parts.modes().read(player, arena ? AreaMessageMode.TITLE : AreaMessageMode.DEFAULT);
     if (mode != AreaMessageMode.OFF
         && throttle.shouldTell(id, previous, area, parts.time().millis())) {
       show(player, transition.get(), mode);

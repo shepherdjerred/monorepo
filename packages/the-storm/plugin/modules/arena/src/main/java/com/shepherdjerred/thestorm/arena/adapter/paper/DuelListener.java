@@ -70,6 +70,7 @@ final class DuelListener implements Listener {
     var match = duels.forPlayer(id).filter(Duels::running);
     if (match.isPresent()) {
       var court = match.orElseThrow();
+      if (court.viewing(id)) return; // SpectatorListener confines both kinds of camera.
       if (!court.fighting(id) || !court.runningAt(event.getTo())) event.setCancelled(true);
     } else if (floorAt(event.getTo()) && !floorAt(event.getFrom())) {
       event.setCancelled(true);
@@ -87,14 +88,16 @@ final class DuelListener implements Listener {
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
   void command(PlayerCommandPreprocessEvent event) {
     var id = event.getPlayer().getUniqueId();
-    if (duels.watching(id) || !duels.active(id)) return;
+    if (duels.watching(id)
+        || !duels.active(id)
+        || duels.forPlayer(id).filter(d -> d.viewing(id)).isPresent()) return;
     var command = event.getMessage().strip().toLowerCase(java.util.Locale.ROOT);
     if (command.startsWith("/")) command = command.substring(1);
     if (command.equals("duel leave")
         || command.equals("arena leave")
         || command.equals("duel status")) return;
     event.setCancelled(true);
-    Texts.error(event.getPlayer(), ArenaCopy.duelLocked());
+    DuelTexts.error(event.getPlayer(), ArenaCopy.duelLocked());
   }
 
   /** No crafting grid, bundles ejected into the world or external inventory transfers. */
@@ -129,6 +132,15 @@ final class DuelListener implements Listener {
     if (!duels.active(id)) return;
     event.setUseInteractedBlock(Event.Result.DENY);
     var item = event.getItem();
+    if (item != null
+        && event.getAction().isRightClick()
+        && equipped(event.getPlayer())
+        && (SurvivalItems.armorSlot(item.getType()).isPresent()
+            || (item.getType() == Material.WIND_CHARGE && duels.fighting(id)))) {
+      // Right clicks on protected blocks normally suppress the item action as well.
+      event.setUseItemInHand(Event.Result.ALLOW);
+      return;
+    }
     if (!duels.fighting(id) || (item != null && !usable(item.getType()))) {
       event.setUseItemInHand(Event.Result.DENY);
     }
@@ -204,6 +216,7 @@ final class DuelListener implements Listener {
     var id = player.getUniqueId();
     return duels
         .forPlayer(id)
+        .filter(match -> !match.celebrating())
         .filter(match ->
             match.fighting(id)
                 || (match.site().contains(player.getLocation())
@@ -244,7 +257,9 @@ final class DuelListener implements Listener {
 
   @EventHandler(ignoreCancelled = true)
   void preventSpawn(CreatureSpawnEvent event) {
-    if (courtArea(event.getLocation())) event.setCancelled(true);
+    if (courtArea(event.getLocation())
+        && event.getEntity() instanceof Mob mob
+        && !mob.hasMetadata("NPC")) event.setCancelled(true);
   }
 
   @EventHandler(ignoreCancelled = true)

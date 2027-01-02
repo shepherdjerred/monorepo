@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.arena.adapter.db;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_BEST_WAVES;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_CLASS_RUNS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_CRYSTAL_REWARDS;
+import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_DUEL_PRESETS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_PENDING_REWARDS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_SNAPSHOTS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_SURVIVAL_CREDITS;
@@ -31,9 +32,13 @@ public final class JooqPlayerReset {
         player,
         "arena",
         dsl -> {
+          dsl.execute(
+              "DELETE FROM arena_duel_history WHERE match_id IN (SELECT match_id FROM arena_duel_roster WHERE player = ?)",
+              id);
           dsl.deleteFrom(ARENA_SNAPSHOTS).where(ARENA_SNAPSHOTS.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_BEST_WAVES).where(ARENA_BEST_WAVES.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_CLASS_RUNS).where(ARENA_CLASS_RUNS.PLAYER.eq(id)).execute();
+          dsl.deleteFrom(ARENA_DUEL_PRESETS).where(ARENA_DUEL_PRESETS.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_VAULT_CLAIMS).where(ARENA_VAULT_CLAIMS.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_CRYSTAL_REWARDS)
               .where(ARENA_CRYSTAL_REWARDS.PLAYER.eq(id))

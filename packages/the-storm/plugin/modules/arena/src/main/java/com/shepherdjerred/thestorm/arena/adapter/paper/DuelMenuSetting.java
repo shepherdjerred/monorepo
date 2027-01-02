@@ -5,8 +5,11 @@ import static java.util.Objects.requireNonNull;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel;
 import com.shepherdjerred.thestorm.arena.domain.duel.DuelRules;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import java.util.List;
 import java.util.Locale;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 
 /** The command and the inventory cycle through the same legal values for each rule. */
@@ -41,7 +44,7 @@ enum DuelMenuSetting {
   boolean locked(DuelRules rules) {
     return this == KIT
         ? rules.gear() != Duel.Gear.FAIR
-        : (this == SKILLS || this == SPELLS) && rules.gear() == Duel.Gear.FAIR;
+        : (this == SKILLS || this == SPELLS) && rules.gear() != Duel.Gear.BYO;
   }
 
   List<String> choices() {
@@ -49,6 +52,7 @@ enum DuelMenuSetting {
   }
 
   String next(DuelRules rules, boolean backwards) {
+    if (this == GEAR && rules.gear() == Duel.Gear.CUSTOM) return backwards ? "byo" : "fair";
     var options = choices();
     var index = options.indexOf(value(rules));
     if (index < 0) throw new IllegalStateException("Unsupported duel rule: " + key());
@@ -83,6 +87,7 @@ enum DuelMenuSetting {
     return switch (raw) {
       case "fair" -> ArenaCopy.duelMenuGearFair();
       case "byo" -> ArenaCopy.duelMenuGearByo();
+      case "custom" -> ArenaCopy.wizardCustom();
       case "public" -> ArenaCopy.duelMenuPublic();
       case "private" -> ArenaCopy.duelMenuPrivate();
       case "on" -> ArenaCopy.duelMenuEnabled();
@@ -93,5 +98,16 @@ enum DuelMenuSetting {
 
   String summary(DuelRules rules) {
     return ArenaCopy.duelMenuSetting(label, display(rules));
+  }
+
+  void showChange(PaperContext context, Duel match) {
+    var notice =
+        Component.text(ArenaCopy.duelChanged(label, display(match.rules())), HouseStyle.BRAND);
+    for (var id : match.players().keySet()) {
+      var member = context.server().getPlayer(id);
+      if (member != null && DuelMenu.shown(member.getOpenInventory()) == null) {
+        context.hud().actionBars().show(member, ActionBarChannel.Source.ARENA_HINT, notice);
+      }
+    }
   }
 }

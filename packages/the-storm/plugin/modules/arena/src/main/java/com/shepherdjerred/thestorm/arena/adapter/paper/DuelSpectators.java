@@ -2,11 +2,14 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -45,14 +48,52 @@ final class DuelSpectators {
             .isPresent();
   }
 
-  void spectate(Player player, String id) {
-    var court = matches.byId(id).orElseThrow();
-    if (!watchable(player, court)) {
-      Texts.error(player, ArenaCopy.duelSpectatorUnavailable());
+  private Stream<String> targets(Player viewer, Duels court) {
+    return Stream.concat(
+        Stream.of(court.id(), DuelLobby.title(court.id())),
+        court.current().orElseThrow().players().keySet().stream()
+            .map(id -> viewer.getServer().getPlayer(id))
+            .filter(Objects::nonNull)
+            .filter(viewer::canSee)
+            .map(Player::getName));
+  }
+
+  Stream<String> targets(Player viewer) {
+    return matches.all().stream()
+        .filter(court -> watchable(viewer, court))
+        .flatMap(court -> targets(viewer, court));
+  }
+
+  void choose(Player player) {
+    var visible = matches.all().stream().filter(court -> watchable(player, court)).toList();
+    if (visible.isEmpty()) {
+      DuelTexts.error(player, ArenaCopy.duelSpectatorUnavailable());
+    } else if (visible.size() == 1) {
+      spectate(player, visible.getFirst().id());
+    } else {
+      for (var court : visible) {
+        DuelTexts.info(
+            player,
+            GameAnnouncements.button(
+                ArenaCopy.playWatchAt(DuelLobby.title(court.id())),
+                "/duel spectate " + court.id()));
+      }
+    }
+  }
+
+  void spectate(Player player, String target) {
+    var resolved =
+        matches.all().stream()
+            .filter(court -> watchable(player, court))
+            .filter(court -> targets(player, court).anyMatch(target.strip()::equalsIgnoreCase))
+            .findFirst();
+    if (resolved.isEmpty()) {
+      DuelTexts.error(player, ArenaCopy.duelSpectatorUnavailable());
       return;
     }
+    var court = resolved.orElseThrow();
     if (matches.forPlayer(player.getUniqueId()).isPresent()) {
-      Texts.error(player, ArenaCopy.duelLocked());
+      DuelTexts.error(player, ArenaCopy.duelLocked());
       return;
     }
     if (court.admit(player)) {
@@ -74,7 +115,7 @@ final class DuelSpectators {
               if (!Objects.equals(viewers.get(id), watch)) return;
               if (!stored) {
                 viewers.remove(id);
-                Texts.error(player, ArenaCopy.gameSnapshotFailed());
+                DuelTexts.error(player, ArenaCopy.gameSnapshotFailed());
                 return;
               }
               if (!watch.current() || !player.isOnline() || player.isDead()) {
@@ -84,16 +125,41 @@ final class DuelSpectators {
               player.setGameMode(GameMode.SPECTATOR);
               if (!player.teleport(watch.seat().clone()) || !watch.contains(Places.at(player))) {
                 leave(id);
-                Texts.error(player, ArenaCopy.duelUnavailable());
+                DuelTexts.error(player, ArenaCopy.duelUnavailable());
                 return;
               }
-              Texts.info(player, ArenaCopy.duelSpectatorEntered(DuelLobby.title(court.id())));
+              court.stats().watch(id);
+              showWatching(watch);
             });
+  }
+
+  boolean showWatching(Player player) {
+    var current = watch(player.getUniqueId());
+    current.ifPresent(DuelSpectators::showWatching);
+    return current.isPresent();
+  }
+
+  static void showWatching(Watch watch) {
+    DuelTexts.info(
+        watch.player(),
+        GameAnnouncements.line(
+            ArenaCopy.duelSpectatorEntered(DuelLobby.title(watch.court().id())),
+            ArenaCopy.playLeave(),
+            "/duel leave"));
+  }
+
+  void each(Duel game, Consumer<Player> action) {
+    for (var watch : viewers.values()) {
+      var player = watch.player();
+      if (watch.match() == game && player.isOnline() && player.getGameMode() == GameMode.SPECTATOR)
+        action.accept(player);
+    }
   }
 
   boolean leave(UUID id) {
     var watch = viewers.remove(id);
     if (watch == null) return false;
+    watch.court().stats().unwatch(id);
     var player = watch.player();
     if (player.isOnline()) matches.snapshots().restore(player);
     return true;

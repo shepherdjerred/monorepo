@@ -186,6 +186,7 @@ final class CastFlow {
               cast.life(),
               () -> {
                 cast.effect().apply();
+                tools.guard().duels().cast(cast.caster().getUniqueId(), cast.kind());
                 return true;
               });
       return;

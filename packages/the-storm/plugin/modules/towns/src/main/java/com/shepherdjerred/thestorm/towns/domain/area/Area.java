@@ -28,6 +28,7 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
     TOWN,
     CAMP,
     REGION,
+    ARENA,
     PARCEL,
     HERITAGE,
     WILDERNESS
@@ -59,6 +60,12 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
    * @param spawnSites heritage site ids that are the server spawn
    */
   public static Optional<Area> of(Land land, Function<UUID, Town> towns, Set<String> spawnSites) {
+    // The Spawn heritage overlay spans several separately named courts.
+    if (land.underlyingLand() instanceof Land.RegionLand(var arena)
+        && arena.profile() == RegionProfile.ARENA) {
+      return Optional.of(
+          new Area(Kind.ARENA, "region:" + arena.id(), arena.name(), Optional.empty()));
+    }
     return switch (land) {
       case Land.Wilderness _ -> Optional.of(WILDERNESS);
       case Land.WorkLand _ -> Optional.empty();
@@ -109,7 +116,7 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
     return switch (kind) {
       case TOWN -> TownsCopy.areaLabelTown(name);
       case CAMP -> TownsCopy.areaLabelCamp(name);
-      case SPAWN, REGION, PARCEL, HERITAGE, WILDERNESS -> name;
+      case SPAWN, REGION, ARENA, PARCEL, HERITAGE, WILDERNESS -> name;
     };
   }
 
@@ -120,6 +127,7 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
       case TOWN -> TownsCopy.areaNounTown();
       case CAMP -> TownsCopy.areaNounCamp();
       case REGION -> TownsCopy.areaNounRegion();
+      case ARENA -> TownsCopy.areaNounArena();
       case PARCEL -> TownsCopy.areaNounParcel();
       case HERITAGE -> TownsCopy.areaNounHeritage();
       case WILDERNESS -> TownsCopy.areaNounWilderness();

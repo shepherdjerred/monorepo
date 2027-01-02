@@ -14,6 +14,9 @@ public interface ArenaSessions {
     return Optional.empty();
   }
 
+  /** Successful combat ability activations in the currently equipped duel life. */
+  default void combatAction(UUID player, boolean spell, String ability) {}
+
   default boolean canHit(UUID attacker, UUID victim) {
     return false;
   }

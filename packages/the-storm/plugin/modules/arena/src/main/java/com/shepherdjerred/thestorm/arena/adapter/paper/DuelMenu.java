@@ -33,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 final class DuelMenu implements InventoryHolder {
   private enum Page {
     BROWSE,
+    DRAFT,
     ROSTER,
     INVITE,
     KITS
@@ -49,17 +50,19 @@ final class DuelMenu implements InventoryHolder {
   private final Inventory inventory;
   private final Map<Integer, Consumer<Boolean>> actions = new HashMap<>();
 
+  private record Screen(Page page, String title) {}
+
   private DuelMenu(DuelLobby lobby, Player owner, String arena, Page page) {
-    this(lobby, owner, arena, page, "");
+    this(lobby, owner, arena, new Screen(page, ""));
   }
 
-  private DuelMenu(DuelLobby lobby, Player owner, String arena, Page page, String kitTitle) {
+  private DuelMenu(DuelLobby lobby, Player owner, String arena, Screen screen) {
     this.lobby = lobby;
     this.owner = owner;
     this.arena = arena;
-    this.page = page;
+    page = screen.page();
     match =
-        (page == Page.BROWSE || page == Page.KITS)
+        (page == Page.BROWSE || page == Page.KITS || page == Page.DRAFT)
             ? Optional.empty()
             : lobby.court(arena).current();
     rules = match.map(Duel::rules);
@@ -69,10 +72,13 @@ final class DuelMenu implements InventoryHolder {
           case BROWSE -> ArenaCopy.duelMenuBrowse();
           case ROSTER -> ArenaCopy.duelMenuTitle(DuelLobby.title(arena));
           case INVITE -> ArenaCopy.duelMenuInvite();
-          case KITS -> kitTitle;
+          case KITS, DRAFT -> screen.title();
         };
     inventory =
-        owner.getServer().createInventory(this, match.isEmpty() ? 36 : 54, Component.text(title));
+        owner
+            .getServer()
+            .createInventory(
+                this, match.isEmpty() && page != Page.DRAFT ? 36 : 54, Component.text(title));
   }
 
   @Override
@@ -91,11 +97,13 @@ final class DuelMenu implements InventoryHolder {
   }
 
   private void refresh(Duels changed) {
-    if (page == Page.KITS && !changed.running()) return;
     if (changed.enrolled(owner.getUniqueId())) {
       if (changed.running()) owner.closeInventory();
       else lobby.menu(owner, changed.id());
-    } else if (match.isEmpty()) {
+      return;
+    }
+    if (page == Page.DRAFT || (page == Page.KITS && !changed.running())) return;
+    if (match.isEmpty()) {
       create(lobby, owner, arena);
     } else if (arena.equals(changed.id())) {
       if (changed.running()
@@ -133,8 +141,15 @@ final class DuelMenu implements InventoryHolder {
       view.inventory.setItem(13, icon(Material.BARRIER, GRAY, ArenaCopy.duelFullHouse()));
     } else {
       view.selection(slot, DuelLobby.RANDOM, ArenaCopy.duelMenuRandom());
-      view.formats(10, "public");
-      view.formats(19, "private");
+      view.button(
+          13,
+          icon(
+              Material.IRON_SWORD,
+              GREEN,
+              ArenaCopy.wizardConfigure(),
+              ArenaCopy.duelMenuVenue(DuelLobby.title(selected)),
+              ArenaCopy.duelMenuHostHint()),
+          _ -> new DuelWizard(lobby, player, selected).format());
       view.inventory.setItem(
           31,
           icon(
@@ -143,11 +158,19 @@ final class DuelMenu implements InventoryHolder {
               ArenaCopy.duelMenuVenue(DuelLobby.title(selected)),
               ArenaCopy.duelMenuHostHint()));
     }
+    view.button(
+        27,
+        icon(Material.CHEST, GOLD, ArenaCopy.wizardPresets()),
+        _ -> new DuelWizard(lobby, player, selected).presets());
+    view.button(
+        29,
+        icon(Material.WRITABLE_BOOK, AQUA, ArenaCopy.wizardRecords()),
+        _ -> lobby.records(player, "stats", player.getName()));
     view.previewButton(35);
     player.openInventory(view.inventory);
   }
 
-  private static Material mapIcon(String id) {
+  static Material mapIcon(String id) {
     return switch (id) {
       case "the-pit" -> Material.CHISELED_STONE_BRICKS;
       case DuelLobby.DEFAULT -> Material.CUT_COPPER;
@@ -214,42 +237,6 @@ final class DuelMenu implements InventoryHolder {
     }
   }
 
-  private void formats(int slot, String visibility) {
-    var open = visibility.equals("public");
-    var access = open ? ArenaCopy.duelMenuPublicHint() : ArenaCopy.duelMenuPrivateHint();
-    inventory.setItem(
-        slot - 1,
-        icon(
-            open ? Material.BELL : Material.TRIPWIRE_HOOK,
-            GOLD,
-            open ? ArenaCopy.duelMenuPublic() : ArenaCopy.duelMenuPrivate(),
-            access));
-    for (var size : Duel.Size.values()) {
-      for (var gear : new Duel.Gear[] {Duel.Gear.FAIR, Duel.Gear.BYO}) {
-        var preset = DuelRules.defaults(size, gear).with("visibility", visibility);
-        boolean fair = gear == Duel.Gear.FAIR;
-        var label =
-            ArenaCopy.duelMenuCreate(
-                DuelCommands.sizeName(size), DuelMenuSetting.GEAR.display(preset));
-        var item =
-            icon(
-                presetIcon(size, fair),
-                open ? AQUA : GOLD,
-                label,
-                ArenaCopy.duelMenuVenue(DuelLobby.title(arena)),
-                access,
-                fair ? ArenaCopy.duelMenuFairHint() : ArenaCopy.duelMenuByoHint());
-        button(slot, item, _ -> lobby.host(owner, preset, arena));
-        slot += 2;
-      }
-    }
-  }
-
-  private static Material presetIcon(Duel.Size size, boolean fair) {
-    if (size == Duel.Size.ONE) return fair ? Material.IRON_SWORD : Material.DIAMOND_SWORD;
-    return fair ? Material.IRON_AXE : Material.DIAMOND_AXE;
-  }
-
   static void roster(DuelLobby lobby, Player player, String arena, Duel duel) {
     var view = new DuelMenu(lobby, player, arena, Page.ROSTER);
     var host = duel.host().equals(player.getUniqueId());
@@ -268,7 +255,12 @@ final class DuelMenu implements InventoryHolder {
       view.button(
           45, icon(Material.ARROW, GOLD, ArenaCopy.duelMenuBrowseBack()), _ -> lobby.menu(player));
     for (var setting : DuelMenuSetting.values()) view.rule(setting, duel.rules(), host);
-    view.previewButton(53);
+    if (duel.gear() == Duel.Gear.CUSTOM) {
+      view.button(
+          53,
+          icon(Material.BOOK, AQUA, ArenaCopy.wizardInspect()),
+          _ -> DuelWizard.inspect(lobby, player, arena, duel));
+    } else view.previewButton(53);
     view.button(
         49,
         icon(Material.COMPASS, AQUA, ArenaCopy.duelMenuRefresh()),
@@ -374,7 +366,7 @@ final class DuelMenu implements InventoryHolder {
   }
 
   private void kitList() {
-    var view = new DuelMenu(lobby, owner, arena, Page.KITS, ArenaCopy.duelMenuKits());
+    var view = new DuelMenu(lobby, owner, arena, new Screen(Page.KITS, ArenaCopy.duelMenuKits()));
     var slots = new int[] {2, 3, 4, 5, 6, 11, 12, 13, 14, 15};
     var index = 0;
     for (var kit : FairKit.values()) {
@@ -398,7 +390,10 @@ final class DuelMenu implements InventoryHolder {
   private void kitPreview(FairKit kit) {
     var view =
         new DuelMenu(
-            lobby, owner, arena, Page.KITS, ArenaCopy.duelMenuKitTitle(FairEquipment.label(kit)));
+            lobby,
+            owner,
+            arena,
+            new Screen(Page.KITS, ArenaCopy.duelMenuKitTitle(FairEquipment.label(kit))));
     var kitItems = FairEquipment.of(kit);
     var slot = 2;
     for (var armor : kitItems.armor()) view.inventory.setItem(slot++, armor);
@@ -438,12 +433,20 @@ final class DuelMenu implements InventoryHolder {
     owner.openInventory(view.inventory);
   }
 
-  private void button(int slot, ItemStack icon, Consumer<Boolean> action) {
+  static DuelMenu draft(DuelLobby lobby, Player owner, String title) {
+    return new DuelMenu(lobby, owner, DuelLobby.DEFAULT, new Screen(Page.DRAFT, title));
+  }
+
+  void open() {
+    owner.openInventory(inventory);
+  }
+
+  void button(int slot, ItemStack icon, Consumer<Boolean> action) {
     inventory.setItem(slot, icon);
     actions.put(slot, action);
   }
 
-  private static ItemStack icon(Material type, NamedTextColor color, String title, String... lore) {
+  static ItemStack icon(Material type, NamedTextColor color, String title, String... lore) {
     var icon = ItemStack.of(type);
     icon.editMeta(meta -> {
       meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);

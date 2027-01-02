@@ -35,6 +35,7 @@ final class DuelPlayers {
   private final DuelGear gear;
   private @Nullable UUID moving;
   private @Nullable Location target;
+  private long lastCount;
 
   DuelPlayers(PaperContext context, DuelCourt court, DuelGear gear, DuelMatches matches) {
     this.context = context;
@@ -50,6 +51,30 @@ final class DuelPlayers {
 
   void updateHud(Duel game, Instant deadline, Map<UUID, Instant> respawns) {
     var seconds = remaining(deadline);
+    if (game.phase() == Duel.Phase.COUNTDOWN && seconds != lastCount && seconds <= 3) {
+      game.players()
+          .forEach((id, team) -> DuelPresentation.count(requirePlayer(id), team, seconds));
+    }
+    lastCount = seconds;
+    matches
+        .spectators()
+        .each(
+            game,
+            viewer ->
+                context
+                    .hud()
+                    .actionBars()
+                    .show(
+                        viewer,
+                        ActionBarChannel.Source.ARENA,
+                        Component.text(
+                            ArenaCopy.playWatching(
+                                DuelLobby.title(court.id()),
+                                game.score(Duel.Team.RED),
+                                game.score(Duel.Team.BLUE),
+                                seconds),
+                            com.shepherdjerred.thestorm.core.text.HouseStyle.BRAND),
+                        Duration.ofMillis(500)));
     for (var id : game.players().keySet()) {
       var label =
           game.phase() == Duel.Phase.COUNTDOWN
@@ -61,6 +86,8 @@ final class DuelPlayers {
                   seconds,
                   game.lives(id));
       if (respawns.containsKey(id)) label = ArenaCopy.duelRespawn(remaining(respawns.get(id)));
+      else if (game.phase() == Duel.Phase.FIGHTING && game.lives(id) == 0)
+        label = ArenaCopy.playOut();
       context
           .hud()
           .actionBars()
@@ -88,7 +115,7 @@ final class DuelPlayers {
   void announce(Duel game, String message) {
     for (var id : game.players().keySet()) {
       var player = context.server().getPlayer(id);
-      if (player != null) Texts.info(player, message);
+      if (player != null) DuelTexts.info(player, message);
     }
   }
 
@@ -136,7 +163,7 @@ final class DuelPlayers {
     var id = player.getUniqueId();
     lives.remove(id);
     reset(player);
-    PlayerStates.wipe(player, GameMode.ADVENTURE);
+    PlayerStates.wipe(player, GameMode.SPECTATOR);
     move(player, court.stand(requireNonNull(entries.get(id)).spawn()));
   }
 
