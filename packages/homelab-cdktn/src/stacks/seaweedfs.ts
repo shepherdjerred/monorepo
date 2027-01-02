@@ -156,6 +156,8 @@ export class SeaweedfsStack extends HomelabStack {
     // than letting Tofu try to CreateBucket over it. It is a no-op once the
     // bucket is in state.
     this.site("stocks.sjer.red", { adopt: true });
+    // A failed deployment left the bucket present without adopting it into state.
+    this.bucket("mailbox-raw", { adopt: true });
     // Shared landing and campaign pages (packages/landing-pages).
     this.site("public.ts-mc.net");
     this.site("wiki.sjer.red");
