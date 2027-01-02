@@ -788,11 +788,11 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 216513,
+        "sourceLines": 215166,
         "modules": 1316,
-        "transitivePairs": 142459,
-        "edgesPerModule": 3.89,
-        "exports": 5467,
+        "transitivePairs": 141642,
+        "edgesPerModule": 3.88,
+        "exports": 5406,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17

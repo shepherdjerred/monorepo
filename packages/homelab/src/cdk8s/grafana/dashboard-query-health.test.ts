@@ -189,22 +189,18 @@ describe("dashboard query health", () => {
     expect(dashboardJson).toContain(") < 8 or min(up{");
   });
 
-  test("AI provider health renders zero while provider issues are quiet", () => {
-    expect(dashboardJson).toContain(
-      String.raw`ai_provider_issue_active{app=~\"$app\",provider=~\"$provider\",kind=~\"$kind\",source=~\"$source\"})) or on() vector(0)`,
-    );
-    expect(dashboardJson).toContain(
-      String.raw`ai_provider_errors_total{app=~\"$app\",provider=~\"$provider\",kind=~\"$kind\",source=~\"$source\"}[24h])) or on() vector(0)`,
-    );
+  test("AI provider health shows LLM runtime and spend, and no retired metrics", () => {
     expect(dashboardJson).toContain("llm_request_duration_seconds_bucket");
     expect(dashboardJson).toContain("llm_structured_output_attempts_total");
     expect(dashboardJson).toContain("llm_billed_cost_usd");
     expect(dashboardJson).toContain(
       "llm_billed_reconciliation_last_success_timestamp_seconds",
     );
-    // The router, its Broadcast webhook, and retired Brim/external-push AI
-    // metrics are gone; their metric families are never emitted again, so
+    // Scout's provider issue metrics, the router, its Broadcast webhook, and
+    // retired Brim/external-push AI metrics are gone; their metric families are never emitted again, so
     // panels on them would read zero forever.
+    expect(dashboardJson).not.toContain("ai_provider_issue_active");
+    expect(dashboardJson).not.toContain("ai_provider_errors_total");
     expect(dashboardJson).not.toContain("llm_router_attempts_total");
     expect(dashboardJson).not.toContain("ai_usage_");
     expect(dashboardJson).not.toContain("ai_subscription_");

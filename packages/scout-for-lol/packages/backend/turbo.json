@@ -275,7 +275,6 @@
         "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
         "$TURBO_ROOT$/vitest.config.ts",
         "!scripts/**/*.test.ts",
-        "!src/alerts/**/*.test.ts",
         "!src/analytics/product-analytics.test.ts",
         "!src/architecture-boundaries.test.ts",
         "!src/bugsink-filters.test.ts",
