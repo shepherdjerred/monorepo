@@ -2,7 +2,10 @@ import { registerMapPictureReads } from "@shepherdjerred/storm-stats/server/map-
 import type { Hono } from "hono";
 import { DuelQuerySchema } from "@shepherdjerred/storm-stats/shared/ingest/duels.ts";
 import { MinigamesQuerySchema } from "@shepherdjerred/storm-stats/shared/minigames.ts";
-import { IsoTimestampSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  IsoTimestampSchema,
+  type ViewerRole,
+} from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { ServerHealthWindowSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import type { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 
@@ -10,6 +13,7 @@ export function registerDomainReads(
   app: Hono,
   store: StormStatsStore,
   nowFn: () => Date,
+  viewer: ViewerRole,
 ) {
   registerMapPictureReads(app, store.mapPictures);
   app.get("/api/v1/minigames/duels", (c) => {
@@ -39,14 +43,14 @@ export function registerDomainReads(
       c.req.query("window"),
     );
     const window = parsedWindow.success ? parsedWindow.data : "24h";
-    return c.json(store.getServerHealth(window, nowFn()), 200);
+    return c.json(store.getServerHealth(window, nowFn(), viewer), 200);
   });
 
   app.get("/api/v1/server-health/sample", (c) => {
     const at = IsoTimestampSchema.safeParse(c.req.query("at"));
     if (!at.success)
       return c.json({ error: "A valid sample time is required." }, 400);
-    const result = store.getServerHealthSample(at.data);
+    const result = store.getServerHealthSample(at.data, viewer);
     return result === null
       ? c.json({ error: "This server sample is unavailable." }, 404)
       : c.json(result, 200);

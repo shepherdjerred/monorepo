@@ -71,7 +71,7 @@ test("pin detail is exact, public, weighted by measured session and isolated fro
     addSession(db, [null], "kick");
     addSession(db, [3000], "shutdown", OWNER_PLAYER_UUID);
     const result = ServerHealthSampleSchema.parse(
-      queryServerHealthSample(db, time),
+      queryServerHealthSample(db, time, "staff"),
     );
     expect(result).toMatchObject({
       sample: { capturedAt: time, worlds: sample.worlds },
@@ -267,5 +267,80 @@ test("health sample endpoint validates timestamps and respects the public pause"
     expect(await publicApp.request(href)).toMatchObject({ status: 503 });
   } finally {
     store.close();
+  }
+});
+
+test.each([
+  [4, false],
+  [5, true],
+])(
+  "with %i players online, the public is told where they are: %s",
+  async (online, told) => {
+    const { store, publicApp, staffApp, setRedesignEnabled } =
+      openSeededTestApps(new Date(time));
+    setRedesignEnabled(true);
+    const at = "2026-11-22T19:59:30.000Z";
+    store.read((db) => {
+      db.run("DELETE FROM server_health_samples");
+      applyServerHealthSample(
+        db,
+        at,
+        online,
+        buildDemoHealthSnapshot(Date.parse(at), online, () => 0.5, true),
+      );
+    });
+    for (const [app, sees] of [
+      [publicApp, told],
+      [staffApp, true],
+    ] as const) {
+      const health = ServerHealthResponseSchema.parse(
+        await requestJson(app, "/api/v1/server-health"),
+      );
+      const moment = ServerHealthSampleSchema.parse(
+        await requestJson(app, `/api/v1/server-health/sample?at=${at}`),
+      );
+      expect(moment.onlinePlayers).toBe(online);
+      for (const detail of [health.latest, moment.sample]) {
+        if (detail === null) throw new Error("Missing the reading");
+        expect(detail.worlds.length > 0).toBe(sees);
+        expect(detail.activeRwfMatches !== undefined).toBe(sees);
+        expect(detail.activeArenaRuns !== undefined).toBe(sees);
+        expect(detail.activeBots).toBeDefined();
+      }
+    }
+    store.close();
+  },
+);
+
+test("the public gets no ping figure measured from one player", () => {
+  const db = new Database(":memory:");
+  try {
+    initializeSchema(db);
+    const player = crypto.randomUUID();
+    addSession(db, [250], "disconnect", player);
+    addSession(db, [350], "disconnect", player);
+    applyServerHealthSample(
+      db,
+      time,
+      1,
+      buildDemoHealthSnapshot(Date.parse(time), 1, () => 0.5, true),
+    );
+    const none = { pingP50: null, pingP95: null, pingMax: null };
+    expect(queryServerHealthSample(db, time)).toMatchObject({
+      ...none,
+      pingP99: null,
+      highLatencySessions: null,
+      measuredSessions: 2,
+    });
+    const [hidden] = queryServerHealth(db, "24h", time).connections.buckets;
+    expect(hidden).toMatchObject({ ...none, measuredPlayers: 1 });
+    const staff = queryServerHealth(db, "24h", time, "staff").connections;
+    expect(staff.buckets[0]).toMatchObject({ pingP50: 300, pingMax: 350 });
+    expect(queryServerHealthSample(db, time, "staff")).toMatchObject({
+      highLatencySessions: 2,
+      pingMax: 350,
+    });
+  } finally {
+    db.close();
   }
 });

@@ -308,12 +308,13 @@ export class StormStatsStore {
   getServerHealth(
     window: ServerHealthWindow = "24h",
     now?: Date | string,
+    viewer?: ViewerRole,
   ): ServerHealthResponse {
-    return queryServerHealth(this.#db, window, resolveNowIso(now));
+    return queryServerHealth(this.#db, window, resolveNowIso(now), viewer);
   }
 
-  getServerHealthSample(at: string) {
-    return queryServerHealthSample(this.#db, at);
+  getServerHealthSample(at: string, viewer?: ViewerRole) {
+    return queryServerHealthSample(this.#db, at, viewer);
   }
 
   getWorldChanges(
