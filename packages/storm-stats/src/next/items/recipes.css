@@ -1,0 +1,42 @@
+/* The recipes panel on an item's page. */
+
+.itemsRecipes,
+.itemsRecipes ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.itemsRecipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+}
+
+.itemsRecipes p {
+  margin-block: 0 6px;
+}
+
+.itemsRecipes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.itemsRecipes ul li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.itemsRecipes ul a {
+  min-block-size: 24px;
+}
+
+/* "or" sits level with the two names. */
+.itemsRecipes ul li > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}

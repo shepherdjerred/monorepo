@@ -21,6 +21,7 @@ import {
   WORLD_IDS,
   WORLDS_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
+import { ITEM_RECIPES_API_PATH } from "@shepherdjerred/storm-stats/shared/next/items/recipes.ts";
 import { EVENTS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/events.ts";
 import { currentOrNextOccurrence } from "@shepherdjerred/storm-stats/shared/next/events-dates.ts";
 import { EVENT_CONTENT } from "./events/content.ts";
@@ -95,6 +96,10 @@ function addresses(path: string): readonly Record<string, string>[] {
     }));
   if (path === GAMES_API.survival)
     return [{ id: "settlement" }, { id: "rustworks" }];
+  if (path === `${ITEM_RECIPES_API_PATH}/:id`)
+    return column("SELECT DISTINCT item AS value FROM item_recipes").map(
+      (id) => ({ id }),
+    );
   if (path === LEADERBOARDS_API) return BOARD_IDS.map((board) => ({ board }));
   if (path === "/api/v1/towns/:name")
     return column(
