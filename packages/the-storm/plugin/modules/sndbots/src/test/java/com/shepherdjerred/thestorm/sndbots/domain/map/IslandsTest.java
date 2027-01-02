@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
@@ -55,5 +56,19 @@ final class IslandsTest {
   @Test
   void ofGroundItDoesNotKnowTheMapSaysNothing() {
     assertThat(new Islands(halves()).apart(WEST, EAST.plus(0, 5, 0))).isFalse();
+  }
+
+  @Test
+  void theNearestGroundOnTheLargestOfThemIsFound() {
+    var islands = new Islands(halves());
+    var large = islands.ashore(WEST, 40, cell -> true).orElseThrow();
+    var other = islands.ashore(EAST, 40, cell -> true).orElseThrow();
+    assertThat(large.x() < SyntheticMap.WALL_X).isEqualTo(other.x() < SyntheticMap.WALL_X);
+    var home = large.feet().distance(WEST) < 1 ? WEST : EAST;
+    var here = islands.ashore(home, 40, cell -> true).orElseThrow();
+    assertThat(here).isEqualTo(BlockPos.of(home));
+    assertThat(islands.ashore(home, 40, cell -> !cell.equals(here)).orElseThrow().feet())
+        .satisfies(next -> assertThat(next.distance(here.feet())).isBetween(0.9, 1.5));
+    assertThat(islands.ashore(home, 40, cell -> false)).isEmpty();
   }
 }

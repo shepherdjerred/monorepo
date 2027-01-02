@@ -24,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * Leads a battle's bots over the ground as it is, where the map their tactics plan on shows it as
@@ -57,6 +58,7 @@ public final class Pilots implements Wayfinder {
   private final Map<CombatantId, Led> bots = new ConcurrentHashMap<>();
   private final Map<CombatantId, Toil> toils = new ConcurrentHashMap<>();
   private final Byways byways = new Byways();
+  private final Stands stands = new Stands();
   private final Charts charts;
   private final LongAdder led = new LongAdder();
   private final LongAdder kept = new LongAdder();
@@ -65,7 +67,7 @@ public final class Pilots implements Wayfinder {
   private record Sent(Errand errand, boolean home) {}
 
   /** A bot's pilot and what it has given up, for the life it was given them in. */
-  private record Led(int life, Pilot pilot, Doubt doubt) {}
+  private record Led(int life, Pilot pilot, Doubt doubt, Chase chase) {}
 
   /**
    * @param blocks the ground now
@@ -92,8 +94,9 @@ public final class Pilots implements Wayfinder {
   public Thought lead(Thought thought, Situation situation) {
     var decision = thought.decision();
     var bot = bot(decision);
+    charts.look(blocks.get());
     var pilot = bot.pilot();
-    var sent = errand(thought, situation);
+    var sent = errand(bot.chase(), thought, situation);
     if (sent.isEmpty()) pilot.rest();
     var going = sent.map(to -> go(bot, to, thought, situation)).orElse(thought);
     publish(
@@ -106,39 +109,55 @@ public final class Pilots implements Wayfinder {
   /**
    * The way to where a bot is sent. If that cannot be walked to it goes to its post instead, and
    * only for that may it dig: nobody tunnels after an enemy. One that goes along with a player
-   * stays as near them as it can, and digs only if it is the one who is shut in.
+   * stays as near them as it can, and digs only if it is itself shut in, wherever they are.
    */
   private Thought go(Led bot, Sent sent, Thought thought, Situation situation) {
     var pilot = bot.pilot();
     var decision = thought.decision();
     var post = post(situation).map(Errand::new);
     var onFoot = scene(decision, situation, false);
-    var digs =
-        leader(situation).isEmpty()
-            || (pilot.shutIn(sent.errand(), onFoot, Pockets.SMALL)
-                && !charts.pocketed(sent.errand().end(), onFoot.blocks(), onFoot.tick()));
+    var follows = leader(situation).isPresent();
+    var digs = !follows || pilot.shutIn(sent.errand(), onFoot, Pockets.SMALL);
+    UnaryOperator<Errand> home =
+        errand -> {
+          if (!follows) return errand;
+          return digs ? out(errand, onFoot) : near(pilot, errand, onFoot);
+        };
     if (sent.home() || post.isEmpty()) {
       var scene = scene(decision, situation, digs && sent.home());
-      return by(
-          pilot.lead(digs ? sent.errand() : near(pilot, sent.errand(), onFoot), scene), thought);
+      return by(pilot.lead(home.apply(sent.errand()), scene), thought);
     }
     var end = sent.errand().end();
-    var home = scene(decision, situation, digs);
-    if (bot.doubt().about(end, situation.self().pos(), situation.now()))
-      return by(pilot.lead(post.orElseThrow(), home), thought);
+    var atHome = scene(decision, situation, digs);
+    if (bot.doubt().about(end, onFoot))
+      return by(pilot.lead(home.apply(post.orElseThrow()), atHome), thought);
     if (!gone(pilot, sent.errand(), onFoot)) {
       var way = pilot.lead(sent.errand(), onFoot);
       if (!gone(pilot, sent.errand(), onFoot)) return by(way, thought);
       pilot.rest();
     }
-    bot.doubt().lose(end, situation.now());
-    var back = digs ? post.orElseThrow() : near(pilot, post.orElseThrow(), onFoot);
-    return by(pilot.lead(back, home), thought.cutOff(end, situation.now()));
+    bot.doubt().lose(end, onFoot.blocks(), onFoot.tick());
+    return by(
+        pilot.lead(home.apply(post.orElseThrow()), atHome), thought.cutOff(end, situation.now()));
   }
 
-  /** {@code errand}, or as near as the bot can get to it, for one that is not to dig. */
-  private static Errand near(Pilot pilot, Errand errand, Pilot.Scene scene) {
-    return pilot.nearest(errand, scene).orElse(errand);
+  /** {@code errand}, or a place to wait as near it as a bot can get that is not to dig. */
+  private Errand near(Pilot pilot, Errand errand, Pilot.Scene scene) {
+    var around = pilot.around(errand, scene);
+    return around
+        .flatMap(reach -> reach.nearest(errand.end()))
+        .map(cell -> stands.take(scene.self().id(), cell, around.orElseThrow(), scene.tick()))
+        .map(cell -> new Errand(cell.feet()))
+        .orElse(errand);
+  }
+
+  /**
+   * Where a bot that is shut in digs to: {@code errand}, unless that is somewhere small and shut
+   * too, such as the top of a pillar. Then it is the open ground by it, and the bot is out.
+   */
+  private Errand out(Errand errand, Pilot.Scene scene) {
+    if (!charts.pocketed(errand.end(), scene.blocks(), scene.tick())) return errand;
+    return charts.open(errand.end(), scene.blocks(), scene.tick()).map(Errand::new).orElse(errand);
   }
 
   /** Whether {@code errand} cannot be walked to, as far as anybody knows. */
@@ -190,7 +209,8 @@ public final class Pilots implements Wayfinder {
         (id, before) ->
             before != null && before.life() == decision.lifeEpoch()
                 ? before
-                : new Led(decision.lifeEpoch(), new Pilot(id.value(), charts), new Doubt()));
+                : new Led(
+                    decision.lifeEpoch(), new Pilot(id.value(), charts), new Doubt(), new Chase()));
   }
 
   /** The living player the bot goes along with, if it does. */
@@ -209,12 +229,13 @@ public final class Pilots implements Wayfinder {
   }
 
   /**
-   * Where a bot is being sent. One whose tactics are at a loss on their map is sent to its post:
-   * the steps they have it take to get back onto the map lead nowhere once the ground has changed.
-   * Of a way they planned only the end counts: the points on it are from the map as it was, and may
-   * be where nobody can get to now, or a long way round.
+   * Where a bot is being sent. One whose tactics are at a loss on their map goes on after the enemy
+   * it was after, if they are near, and otherwise to its post: the steps they have it take to get
+   * back onto the map lead nowhere once the ground has changed. Of a way they planned only the end
+   * counts: the points on it are from the map as it was, and may be where nobody can get to now, or
+   * a long way round.
    */
-  private static Optional<Sent> errand(Thought thought, Situation situation) {
+  private static Optional<Sent> errand(Chase chase, Thought thought, Situation situation) {
     var decision = thought.decision();
     var lost =
         decision.option() == Option.RECOVER
@@ -222,11 +243,17 @@ public final class Pilots implements Wayfinder {
             || thought.trace().movement().recovery() != DecisionTrace.Recovery.NONE;
     var post = post(situation);
     var near = leader(situation).isPresent() ? BY_THEM : THERE;
-    if (lost) return post.map(Errand::new).map(errand -> new Sent(errand, true));
-    return Optional.of(decision.waypoints())
-        .filter(way -> !way.isEmpty())
-        .map(way -> way.getLast().pos())
-        .map(end ->
-            new Sent(new Errand(end), post.filter(at -> at.distance(end) <= near).isPresent()));
+    if (lost)
+      return chase
+          .on(situation)
+          .map(enemy -> new Sent(new Errand(enemy), false))
+          .or(() -> post.map(Errand::new).map(errand -> new Sent(errand, true)));
+    var goal =
+        Optional.of(decision.waypoints())
+            .filter(way -> !way.isEmpty())
+            .map(way -> way.getLast().pos());
+    goal.ifPresent(end -> chase.sent(decision.option(), end, situation.now()));
+    return goal.map(
+        end -> new Sent(new Errand(end), post.filter(at -> at.distance(end) <= near).isPresent()));
   }
 }

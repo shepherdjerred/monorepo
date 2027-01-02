@@ -52,4 +52,16 @@ final class PocketsTest {
     for (var y = 1; y < 4; y++) ground.set(new BlockPos(29, y, 32), Block.AIR);
     assertThat(holds(INSIDE, 2)).isFalse();
   }
+
+  @Test
+  void onlyGroundNearOneThatHasChangedSinceMayBeAWayIn() {
+    var before = ground.publish().revision();
+    ground.set(new BlockPos(2, 1, 2), Block.SOLID);
+    assertThat(holds(INSIDE, 1)).isTrue();
+    assertThat(pockets.disturbed(INSIDE, ground.publish(), before)).isFalse();
+    ground.set(new BlockPos(32, 5, 29), Block.AIR);
+    assertThat(holds(INSIDE, 2)).isTrue();
+    assertThat(pockets.disturbed(INSIDE, ground.publish(), before)).isTrue();
+    assertThat(pockets.disturbed(INSIDE, ground.publish(), ground.publish().revision())).isFalse();
+  }
 }

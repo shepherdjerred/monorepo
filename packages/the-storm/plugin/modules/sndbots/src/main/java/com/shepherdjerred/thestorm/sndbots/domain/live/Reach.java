@@ -117,6 +117,22 @@ public final class Reach {
     return met;
   }
 
+  /** The cells it came to. There may be very many. */
+  public List<BlockPos> cells() {
+    var all = new ArrayList<BlockPos>();
+    for (var cube : cubes.keySet())
+      for (var n = 0; n < Cube.SIZE * Cube.SIZE * Cube.SIZE; n++) {
+        var cell = within(cube, n);
+        if (contains(cell.x(), cell.y(), cell.z())) all.add(cell);
+      }
+    return all;
+  }
+
+  /** The cell of {@code cube} that is at {@code index}. */
+  private static BlockPos within(Cube cube, int index) {
+    return cube.low().offset(index & MASK, index >> (2 * Cube.BITS), (index >> Cube.BITS) & MASK);
+  }
+
   /** How many cells it came to. */
   public int count() {
     return count;
@@ -152,15 +168,16 @@ public final class Reach {
     return false;
   }
 
-  /** The cell nearest to {@code place} that costs no health to get to, if there is one. */
-  public Optional<BlockPos> nearest(BlockPos place) {
+  /** The cell nearest to a body at {@code feet} that costs no health to get to, if any does. */
+  public Optional<BlockPos> nearest(Vec3 feet) {
+    var place = Starts.base(feet);
     var best = Optional.<BlockPos>empty();
     var least = Long.MAX_VALUE;
     for (var cube : cubes.keySet()) {
       var low = cube.low();
       if (squared(place, low, Cube.SIZE - 1) >= least) continue;
       for (var n = 0; n < Cube.SIZE * Cube.SIZE * Cube.SIZE; n++) {
-        var cell = low.offset(n & MASK, n >> (2 * Cube.BITS), (n >> Cube.BITS) & MASK);
+        var cell = within(cube, n);
         var far = squared(place, cell, 0);
         if (far >= least || known(cell.x(), cell.y(), cell.z()) != 1) continue;
         best = Optional.of(cell);

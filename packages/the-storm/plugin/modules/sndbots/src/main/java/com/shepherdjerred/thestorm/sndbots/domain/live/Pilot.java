@@ -176,18 +176,12 @@ public final class Pilot {
 
   /** Whether that is known, and there are no more than {@code cells} that it can walk to. */
   public boolean shutIn(Errand errand, Scene scene, int cells) {
-    return charts
-        .cutOff(scene, toTheEnd(errand, scene))
-        .filter(around -> around.count() <= cells)
-        .isPresent();
+    return around(errand, scene).filter(around -> around.count() <= cells).isPresent();
   }
 
-  /** If it is known that {@code errand} cannot be walked to, the nearest to it that can be. */
-  public Optional<Errand> nearest(Errand errand, Scene scene) {
-    return charts
-        .cutOff(scene, toTheEnd(errand, scene))
-        .flatMap(around -> around.nearest(Starts.base(errand.end())))
-        .map(cell -> new Errand(cell.feet()));
+  /** If it is known that {@code errand} cannot be walked to, everywhere that can be. */
+  public Optional<Reach> around(Errand errand, Scene scene) {
+    return charts.cutOff(scene, toTheEnd(errand, scene));
   }
 
   private boolean digging() {

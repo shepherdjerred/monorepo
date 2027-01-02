@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.live.Flood;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Goal;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Reach;
 import com.shepherdjerred.thestorm.sndbots.domain.live.SearchRequest;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Stretch;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -28,7 +29,22 @@ final class Pockets {
   /** Nowhere is the goal, so that a flood goes everywhere. */
   private static final Goal.Place NOWHERE = (x, y, z) -> false;
 
-  private final Deque<Reach> pockets = new ArrayDeque<>();
+  /** How far from a pocket a change of the ground may open a way into it: a leap, and some. */
+  private static final int BESIDE = 6;
+
+  /** One of them, and the box it is in. */
+  private record Pocket(Reach reach, Stretch box) {
+    /** Whether the ground about it, and at any height above it, changed after {@code revision}. */
+    boolean disturbed(BlockView blocks, long revision) {
+      var top = blocks.bounds().origin().y() + blocks.bounds().sizeY();
+      return blocks.changedSince(
+          revision,
+          box.low().offset(-BESIDE, -BESIDE, -BESIDE),
+          new BlockPos(box.high().x() + BESIDE, top, box.high().z() + BESIDE));
+    }
+  }
+
+  private final Deque<Pocket> pockets = new ArrayDeque<>();
   private final Map<BlockPos, Long> open =
       new LinkedHashMap<>() {
         private static final long serialVersionUID = 1;
@@ -44,10 +60,20 @@ final class Pockets {
     return looked;
   }
 
+  /**
+   * Whether the ground about the one that a body at {@code feet} is in, if it was found to be in
+   * one, changed after {@code revision}. There may be a way in since.
+   */
+  synchronized boolean disturbed(Vec3 feet, BlockView blocks, long revision) {
+    return pockets.stream()
+        .filter(pocket -> pocket.reach().speaksFor(feet, 0))
+        .anyMatch(pocket -> pocket.disturbed(blocks, revision));
+  }
+
   /** Whether a body at {@code feet} is in one at {@code tick}. */
   synchronized boolean hold(Vec3 feet, BlockView blocks, long tick) {
-    pockets.removeIf(pocket -> !pocket.holds(blocks));
-    if (pockets.stream().anyMatch(pocket -> pocket.speaksFor(feet, 0))) return true;
+    pockets.removeIf(pocket -> !pocket.reach().holds(blocks));
+    if (pockets.stream().anyMatch(pocket -> pocket.reach().speaksFor(feet, 0))) return true;
     var cell = BlockPos.of(feet);
     if (open.getOrDefault(cell, tick) > tick) return false;
     var flood = new Flood(blocks);
@@ -55,7 +81,7 @@ final class Pockets {
     var whole = flood.goOn(SMALL);
     looked += flood.looked();
     if (whole && flood.reach().count() > 0) {
-      pockets.addFirst(flood.reach());
+      pockets.addFirst(new Pocket(flood.reach(), Stretch.of(flood.reach().cells())));
       if (pockets.size() > KEPT) pockets.removeLast();
       return true;
     }

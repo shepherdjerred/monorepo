@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Claim;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Goal;
@@ -11,12 +12,15 @@ import com.shepherdjerred.thestorm.sndbots.domain.live.Recheck;
 import com.shepherdjerred.thestorm.sndbots.domain.live.SearchRequest;
 import com.shepherdjerred.thestorm.sndbots.domain.live.ShortRange;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellCode;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Footing;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Islands;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -27,6 +31,9 @@ import java.util.function.Predicate;
  */
 final class Charts implements Pilot.Chartroom {
   static final int LARGE_SEARCHES = 3;
+
+  /** How far off open ground is looked for. */
+  private static final int OPEN = 32;
 
   private final Queue<LocalSearch> idle = new ConcurrentLinkedQueue<>();
   private final LongAdder searches = new LongAdder();
@@ -39,6 +46,9 @@ final class Charts implements Pilot.Chartroom {
   private final Optional<Islands> islands;
   private final Pockets pockets = new Pockets();
 
+  /** Of the blocks when the first bot thought, which the map still shows as they were. */
+  private final AtomicLong mapped = new AtomicLong(-1);
+
   /**
    * @param map the ground as it was, if there is a map of it
    * @param alive whether a bot is alive
@@ -47,6 +57,11 @@ final class Charts implements Pilot.Chartroom {
     guides = map.map(Guides::new);
     islands = map.map(Islands::new);
     crossings = new Crossings(alive);
+  }
+
+  /** Takes note that a bot is thinking about {@code blocks}. */
+  void look(BlockView blocks) {
+    mapped.compareAndSet(-1, blocks.revision());
   }
 
   long searches() {
@@ -103,11 +118,28 @@ final class Charts implements Pilot.Chartroom {
 
   /**
    * Whether there is no way from {@code from} to {@code end} by the map, and the ground there says
-   * nothing else. It saves looking at all of a battlefield to be sure, which is only worth it to
-   * somebody who would dig.
+   * nothing else: nobody can walk out, and nothing has changed about it since the map was made. It
+   * saves looking at all of a battlefield to be sure, which is only worth it to somebody who would
+   * dig, or once there may be a way in.
    */
   boolean shut(Vec3 from, Vec3 end, BlockView blocks, long tick) {
-    return islands.filter(map -> map.apart(from, end)).isPresent() && pocketed(end, blocks, tick);
+    return islands.filter(map -> map.apart(from, end)).isPresent()
+        && pocketed(end, blocks, tick)
+        && !pockets.disturbed(end, blocks, mapped.get());
+  }
+
+  /** The nearest open ground to {@code place}: where one can go anywhere from, by the map. */
+  Optional<Vec3> open(Vec3 place, BlockView blocks, long tick) {
+    var footing = new Footing((x, y, z) -> CellCode.of(blocks, x, y, z));
+    return islands
+        .flatMap(map ->
+            map.ashore(
+                place,
+                OPEN,
+                cell ->
+                    footing.node(cell.x(), cell.y(), cell.z())
+                        && !pocketed(cell.feet(), blocks, tick)))
+        .map(BlockPos::feet);
   }
 
   @Override

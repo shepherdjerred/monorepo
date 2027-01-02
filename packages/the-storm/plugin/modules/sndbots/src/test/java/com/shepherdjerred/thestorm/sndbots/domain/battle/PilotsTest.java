@@ -144,6 +144,18 @@ final class PilotsTest {
     }
   }
 
+  /** Whoever it is after in there may be sought all over the place once it is open. */
+  @Test
+  void itSetsOffAtOnceForAnotherGoalNearIfTheGroundThereHasChanged() {
+    box(ENEMY, Block.SOLID);
+    assertThat(ends(ENEMY, POST)).isEqualTo(POST);
+    box(ENEMY, Block.AIR);
+    var near = ENEMY.plus(-3, 0, 0);
+    var end = POST;
+    for (var thought = 0; thought < 5; thought++) end = ends(near, POST);
+    assertThat(end).isEqualTo(near);
+  }
+
   @Test
   void itSetsOffForAGoalThatStaysInReach() {
     box(ENEMY, Block.SOLID);
