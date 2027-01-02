@@ -75,6 +75,13 @@ function climb(ctx: BuildContext): void {
   ctx.fill({ x: -3, y: SADDLE, z: -4, w: 9, h: 5, d: 6 }, ctx.AIR);
   stair(ctx, { from: [16, 0, -2], up: "left", steps: 5, wide: 3 });
   stair(ctx, { from: [9, 5, -2], up: "left", steps: 4, wide: 3 });
+  // The broken edge beside the way in: too high to hop over.
+  for (const [x, z] of [
+    [5, 3],
+    [6, 2],
+  ] as const)
+    for (const y of [SADDLE, SADDLE + 1])
+      stow(ctx, [x, y, z], "cobblestone_wall");
   for (const at of [
     [5, SADDLE, 0],
     [17, 0, 1],

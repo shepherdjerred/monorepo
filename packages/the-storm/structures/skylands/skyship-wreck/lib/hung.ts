@@ -47,8 +47,9 @@ function scaffold(ctx: BuildContext): void {
   for (const z of [9, 10])
     for (const side of [x - 1, x + 2]) rail(ctx, [side, landing, z]);
   for (let z = -1; z <= 2; z += 1) rail(ctx, [x + 2, HOLD, z]);
-  for (let at = 7; at < x + 2; at += 1) rail(ctx, [at, HOLD, -1]);
-  for (const at of [7, 8]) rail(ctx, [at, HOLD, 3]);
+  // From her planking on: a gap at the hull is a fall to the ground.
+  for (let at = 5; at < x + 2; at += 1) rail(ctx, [at, HOLD, -1]);
+  for (let at = 5; at < x; at += 1) rail(ctx, [at, HOLD, 3]);
   for (const [px, top, pz] of [
     [x - 1, landing, 10],
     [x + 2, landing, 9],

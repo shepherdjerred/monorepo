@@ -1,5 +1,5 @@
 /** The stair every floor shares, its parapets and the shaft around it. */
-import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
+import type { Dir, Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import { onFace, square, type Kit } from "./kit.ts";
 
 /** What one storey builds its stair from, so no two rooms share a stair. */
@@ -12,49 +12,70 @@ export type StairStyle = {
   post: Material;
 };
 
-/** Outer treads in climbing order; surface rises half a block per tread. */
-const TREADS: readonly (readonly [number, number])[] = [
-  [1, 2],
-  [2, 2],
-  [2, 1],
-  [2, 0],
-  [2, -1],
-  [2, -2],
-  [1, -2],
-  [0, -2],
-  [-1, -2],
-  [-2, -2],
-  [-2, -1],
-  [-2, 0],
-  [-2, 1],
-  [-2, 2],
-  [-1, 2],
-  [0, 2],
+/** A cell of the stair: a stair block rising one way, or a slab to step on. */
+type Tread = readonly [
+  x: number,
+  cell: number,
+  z: number,
+  lay: Dir | "top" | "bottom",
 ];
-/** Inner treads, one per two outer ones, level with every second outer tread. */
-const INNER: readonly (readonly [number, number, number])[] = [
-  [1, 1, 0],
-  [1, 0, 1],
-  [1, -1, 2],
-  [0, -1, 3],
-  [-1, -1, 4],
-  [-1, 0, 5],
-  [-1, 1, 6],
-  [0, 1, 7],
+
+/**
+ * The outer lane of one turn: two steps on each side and a landing of slabs at
+ * each corner. The last slab is half a step, level with a floor that begins at
+ * the front.
+ */
+const OUTER: readonly Tread[] = [
+  [1, 0, 2, "right"],
+  [2, 0, 2, "top"],
+  [2, 0, 1, "top"],
+  [2, 1, 0, "back"],
+  [2, 2, -1, "back"],
+  [2, 2, -2, "top"],
+  [1, 2, -2, "top"],
+  [0, 3, -2, "left"],
+  [-1, 4, -2, "left"],
+  [-2, 4, -2, "top"],
+  [-2, 4, -1, "top"],
+  [-2, 5, 0, "front"],
+  [-2, 6, 1, "front"],
+  [-2, 6, 2, "top"],
+  [-1, 7, 2, "bottom"],
+  [0, 7, 2, "right"],
 ];
+/** The inner lane: every step lies level with one of the outer lane. */
+const INNER: readonly Tread[] = [
+  [1, 0, 1, "right"],
+  [1, 1, 0, "back"],
+  [1, 2, -1, "back"],
+  [0, 3, -1, "left"],
+  [-1, 4, -1, "left"],
+  [-1, 5, 0, "front"],
+  [-1, 6, 1, "front"],
+  [0, 7, 1, "right"],
+];
+const INNER_SLAB = "polished_deepslate_slab";
+
+/** Lays treads in one stone; `slab` is the id of its slab. */
+function lay(k: Kit, y: number, cells: readonly Tread[], slab: string): void {
+  const step = slab.replace("_slab", "_stairs");
+  for (const [x, cell, z, way] of cells)
+    k.set(
+      x,
+      y + cell,
+      z,
+      way === "top" || way === "bottom"
+        ? k.mat.block(slab, { type: way })
+        : k.stair(step, way, "bottom"),
+    );
+}
 
 /** One turn of treads round the newel, in cells y .. y + 7. */
 function treads(k: Kit, y: number, tread: string, light: Material): void {
-  const { mat, m } = k;
   k.box([-2, 2, y, y + 7, -2, 2], k.air);
-  const slab = (id: string, top: boolean) =>
-    mat.block(id, { type: top ? "top" : "bottom" });
-  TREADS.forEach(([x, z], s) => {
-    k.set(x, y + Math.floor(s / 2), z, slab(tread, s % 2 === 1));
-  });
-  for (const [x, z, c] of INNER)
-    k.set(x, y + c, z, slab("polished_deepslate_slab", true));
-  for (let i = 0; i < 8; i += 1) k.set(0, y + i, 0, i === 3 ? light : m.dark);
+  lay(k, y, OUTER, tread);
+  lay(k, y, INNER, INNER_SLAB);
+  for (let i = 0; i < 8; i += 1) k.set(0, y + i, 0, i === 3 ? light : k.m.dark);
 }
 
 /** One turn of the stair inside the lined shaft; the next turn joins on top. */
@@ -78,9 +99,8 @@ function outside([x, z]: readonly [number, number]): [number, number][] {
  * block ends against the next step of the string, so the line is unbroken.
  */
 function parapet(k: Kit, y: number, style: StairStyle): void {
-  TREADS.forEach((tread, s) => {
-    const c = Math.floor(s / 2);
-    for (const [x, z] of outside(tread)) {
+  for (const [tx, c, tz] of OUTER) {
+    for (const [x, z] of outside([tx, tz])) {
       if (z === 3 && Math.abs(x) <= 1) continue;
       // At the foot the rail starts on the floor: a string there is a step
       // from which one could walk round the outside.
@@ -89,7 +109,7 @@ function parapet(k: Kit, y: number, style: StairStyle): void {
       const top = Math.min(c + 2, 5);
       if (top > c) k.box([x, x, y + c + 1, y + top, z, z], style.rail);
     }
-  });
+  }
 }
 
 /**
@@ -141,6 +161,10 @@ export function arrival(
     else if (rim && !(z === 3 && Math.abs(x) <= 1)) k.set(x, y, z, style.rail);
   });
   openTurn(k, -8, style, capped);
+  // You come from the front here, so the foot is two slabs and not a step that
+  // rises to the right.
+  lay(k, -8, [[1, 0, 2, "bottom"]], style.tread);
+  lay(k, -8, [[1, 0, 1, "top"]], INNER_SLAB);
   if (open) return;
   // It hangs on a stepped corbel.
   k.solid([-2, 2, -12, -10, -2, 2], (x, y, z) => square(x, z) <= 12 + y, {
@@ -194,43 +218,54 @@ export function stairHead(
   k.set(0, feet + 1, 0, k.m.lamp);
 }
 
-/** Tops of the warders' treads over the floor, in half blocks. Two whole steps
- * bring the stair level with the landing a little before the turn is full. */
-const WARDER_TOPS = [2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const;
+/**
+ * The warders' stair, both lanes. It starts from the floor of the room in front
+ * and climbs four steps straight, so it has its full height where the doors are.
+ */
+const WARDER_OUTER: readonly Tread[] = [
+  [1, 0, 2, "back"],
+  [2, 0, 2, "back"],
+  [2, 1, 1, "back"],
+  [2, 2, 0, "back"],
+  [2, 3, -1, "back"],
+  [2, 3, -2, "top"],
+  [1, 3, -2, "top"],
+  [0, 4, -2, "left"],
+  [-1, 5, -2, "left"],
+  [-2, 5, -2, "top"],
+  [-2, 5, -1, "top"],
+  [-2, 6, 0, "front"],
+  [-2, 7, 1, "front"],
+];
+const WARDER_INNER: readonly Tread[] = [
+  [1, 1, 1, "back"],
+  [1, 2, 0, "back"],
+  [1, 3, -1, "back"],
+  [0, 4, -1, "left"],
+  [-1, 5, -1, "left"],
+  [-1, 6, 0, "front"],
+  [-1, 7, 1, "front"],
+];
 
 function warderTreads(k: Kit, y: number, style: StairStyle): void {
-  const { m, mat } = k;
+  const { m } = k;
   k.box([-2, 2, y, y + 7, -2, 2], k.air);
-  WARDER_TOPS.forEach((top, s) => {
-    const [x, z] = TREADS[s] ?? [0, 0];
-    const cell = Math.ceil(top / 2) - 1;
-    const slab = mat.block(style.tread, {
-      type: top % 2 === 0 ? "top" : "bottom",
-    });
-    const step = style.tread.replace("_slab", "_stairs");
-    const whole = top - (WARDER_TOPS[s - 1] ?? 0) === 2;
-    const way = s === 0 ? "right" : "back";
-    k.set(x, y + cell, z, whole ? k.stair(step, way, "bottom") : slab);
-    for (const [ox, oz] of outside([x, z])) {
-      if (cell > 0 || (ox === 1 && oz === 3))
-        k.set(ox, y + cell, oz, style.string);
+  lay(k, y, WARDER_OUTER, style.tread);
+  lay(k, y, WARDER_INNER, INNER_SLAB);
+  for (const [tx, cell, tz] of WARDER_OUTER) {
+    for (const [x, z] of outside([tx, tz])) {
+      if (cell > 0) k.set(x, y + cell, z, style.string);
       const rails = Math.min(cell + 2, 6);
       if (rails > cell)
-        k.box([ox, ox, y + cell + 1, y + rails, oz, oz], style.rail);
+        k.box([x, x, y + cell + 1, y + rails, z, z], style.rail);
     }
-  });
-  for (const [x, z, c] of INNER.slice(0, 6))
-    k.set(
-      x,
-      y + c + 1,
-      z,
-      mat.block("polished_deepslate_slab", { type: "top" }),
-    );
+  }
+  // The way in, straight from the floor of the room.
+  k.box([1, 2, y, y + 3, 3, 3], k.air);
   for (let i = 0; i < 8; i += 1)
     k.set(0, y + i, 0, i === 3 ? "sea_lantern" : m.dark);
   // The top: a small floor behind the doors, and the wall beside it.
   k.box([-2, -1, y + 7, y + 7, 2, 2], m.floor);
-  k.set(-1, y + 7, 1, m.floor);
   k.box([0, 0, y + 7, y + 7, 1, 2], m.dark);
 }
 
