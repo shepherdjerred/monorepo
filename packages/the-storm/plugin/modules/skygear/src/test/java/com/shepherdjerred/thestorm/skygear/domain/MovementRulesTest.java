@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The hook's pull, flight limits, Skyglass amounts and recharges. */
+/** The hook's pull, rising air, flight limits, Skyglass amounts and recharges. */
 final class MovementRulesTest {
 
   private static final GearConfig.Pull PULL =
@@ -59,6 +59,18 @@ final class MovementRulesTest {
     }
 
     assertThat(step).isEqualTo(new HookRide.Step.LetGo());
+  }
+
+  @Test
+  void risingAirLiftsInsideTheColumnOnlyAndHoldsAtTheTop() {
+    var column = new Column(new Vec(0, 64, 0), 24, 1.5);
+
+    assertThat(column.on(new Vec(1, 64, 1))).isEqualTo(Column.Effect.RISE);
+    assertThat(column.on(new Vec(0, 85, 0))).isEqualTo(Column.Effect.RISE);
+    assertThat(column.on(new Vec(0, 86.5, 0))).isEqualTo(Column.Effect.HOLD);
+    assertThat(column.on(new Vec(0, 91, 0))).isEqualTo(Column.Effect.NONE);
+    assertThat(column.on(new Vec(1.6, 70, 0))).isEqualTo(Column.Effect.NONE);
+    assertThat(column.on(new Vec(0, 62, 0))).isEqualTo(Column.Effect.NONE);
   }
 
   @Test
