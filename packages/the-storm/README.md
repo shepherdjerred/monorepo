@@ -1237,6 +1237,11 @@ Skylands modules hand out parts through `skygear.app.SkyMaterials`.
   a shorter time with a rest between them. Wear stops at one point of durability, so
   a flight never destroys an elytra.
 
+Staff use `/skygear give <player> <item> [amount]` and `/skygear trade`.
+`bun run test:skygear-restart` tries trade, hook, charm, a bridge across a restart
+and a replaced Skylands world, Skyglass from generated glass only, and the flight
+limits on a disposable Paper server; build `TheStorm.jar` first.
+
 ## NPCs and the town watch
 
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`
