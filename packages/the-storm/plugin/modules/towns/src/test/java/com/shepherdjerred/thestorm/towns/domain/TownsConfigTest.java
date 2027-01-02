@@ -91,13 +91,7 @@ final class TownsConfigTest {
     assertThat(config.regions())
         .extracting(com.shepherdjerred.thestorm.towns.domain.region.AdminRegion::id)
         .containsExactly(
-            "spawn",
-            "arena",
-            "settlement",
-            "rustworks",
-            "the-pit",
-            "copper-gulch",
-            "fort-ember");
+            "spawn", "arena", "settlement", "rustworks", "the-pit", "copper-gulch", "fort-ember");
     assertThat(config.claims().worlds())
         .containsExactlyInAnyOrder("world", "frontier", "map2", "skylands");
     assertThat(config.claims().defaultFlags()).containsExactly(ClaimFlag.PVP);
