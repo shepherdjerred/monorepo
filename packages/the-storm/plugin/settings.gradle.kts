@@ -101,6 +101,7 @@ val modules =
         "skills",
         "seasonal",
         "skylands",
+        "skygear",
         "skytravel",
         "world",
         "tickets",

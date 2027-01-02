@@ -1181,6 +1181,24 @@ landing state, checks health and inventory preservation, and retains private
 position samples. Source-pad locks and off-pad parking prevent test clients
 from blocking one another's buttons. Use fresh output directories for reruns.
 
+### Skylands movement items
+
+The `skygear` module owns Skyglass and what it buys: the Wind Charm, grappling
+hooks, rope bridges, Updraft Jars and Updraft Vents. Every number and price is in
+the strict `skygear.json`; names and messages are in the module's `copy/skygear.yml`.
+Skylands modules hand out parts through `skygear.app.SkyMaterials`.
+
+- **Items** carry their identity in persistent data on an inert vanilla item, with
+  an `item_model` for the look. They cannot be crafted with, renamed or placed.
+- **Skyglass** comes from light blue stained glass that Skylands generated, never
+  from glass a player, piston or mechanism put there. `core.world.PlacedBlocks`
+  tracks that, as it does for shard drops.
+- **Trades** open through the NPC action `skygear.trade`. One click is one trade,
+  paid from the inventory all at once or not at all.
+- **Flight limits** apply in Skylands only: elytra wear faster, and rockets push for
+  a shorter time with a rest between them. Wear stops at one point of durability, so
+  a flight never destroys an elytra.
+
 ## NPCs and the town watch
 
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`

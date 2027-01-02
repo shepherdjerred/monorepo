@@ -1,0 +1,71 @@
+# Human-visible copy for the skygear module.
+label: "Skywright"
+
+item:
+  skyglass: "Skyglass"
+  root_claw: "Root Claw"
+  storm_core: "Storm Core"
+  skyship_rope: "Skyship Rope"
+  bottled_gust: "Bottled Gust"
+  wind_charm: "Wind Charm"
+  spent_wind_charm: "Spent Wind Charm"
+  grappling_hook: "Grappling Hook"
+  grappling_hook_second: "Grappling Hook II"
+  grappling_hook_third: "Grappling Hook III"
+  rope_bridge_short: "Short Rope Bridge"
+  rope_bridge_medium: "Rope Bridge"
+  rope_bridge_long: "Long Rope Bridge"
+  updraft_jar: "Updraft Jar"
+  updraft_vent: "Updraft Vent"
+
+lore:
+  skyglass:
+    - "The Skywright trades for this."
+  root_claw:
+    - "The Skywright uses it to improve"
+    - "a Grappling Hook."
+  storm_core:
+    - "The Skywright uses it for"
+    - "the strongest movement items."
+  skyship_rope:
+    - "The Skywright makes Rope Bridges from it."
+  bottled_gust:
+    - "The Skywright makes Updraft Jars from it."
+  wind_charm:
+    - "Keep it in your inventory. It saves you"
+    - "from the void or a deadly fall, once."
+  spent_wind_charm:
+    - "It saved you. The Skywright repairs it"
+    - "{minutes} minutes after it was used."
+  grappling_hook:
+    - "Right-click a block up to {range} blocks away"
+    - "to pull yourself to it. Sneak to let go."
+  rope_bridge:
+    - "Right-click a far edge to build a bridge"
+    - "up to {span} blocks long. Break it to roll it up."
+  updraft_jar:
+    - "Right-click to open it. Air rises there for"
+    - "{seconds} seconds and lifts anyone in it."
+  updraft_vent:
+    - "Place it to lift anyone who steps on it."
+    - "Break it to pick it up. You can have {most}."
+
+refused:
+  here: "That does not work here."
+  fighting: "You cannot use a hook this soon after fighting a player."
+  recharging: "Ready again in {seconds} s."
+  out_of_reach: "Nothing within {range} blocks to hook."
+  not_ready: "Try again in a moment."
+
+done:
+  saved: "Your Wind Charm brought you back. It is spent now."
+
+trade:
+  title: "The Skywright"
+  cost: "{need} {item} (you have {have})"
+  take: "Click to trade"
+  missing: "You do not have everything yet"
+  charm_recharging: "The charm recharges for another {minutes} min"
+  no_room: "Make room in your inventory first."
+  gift: "Your first Wind Charm is free. Keep it in your inventory."
+  gift_no_room: "Your first Wind Charm is free. Come back with an empty slot."

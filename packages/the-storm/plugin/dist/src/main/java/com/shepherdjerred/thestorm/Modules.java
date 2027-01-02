@@ -26,6 +26,7 @@ import com.shepherdjerred.thestorm.settings.SettingsModule;
 import com.shepherdjerred.thestorm.shards.ShardsModule;
 import com.shepherdjerred.thestorm.shops.ShopsModule;
 import com.shepherdjerred.thestorm.skills.SkillsModule;
+import com.shepherdjerred.thestorm.skygear.SkygearModule;
 import com.shepherdjerred.thestorm.skylands.SkylandsModule;
 import com.shepherdjerred.thestorm.skytravel.SkytravelModule;
 import com.shepherdjerred.thestorm.snd.SndModule;
@@ -95,6 +96,7 @@ final class Modules {
         new WorldModule(),
         new QolModule(),
         new SkytravelModule(),
+        new SkygearModule(),
         new ResetModule(),
         new AdvancementsModule(),
         new VoiceModule(),
