@@ -10,9 +10,26 @@ export function iconArt(name: string): string | undefined {
   return iconNames.some((icon) => icon === name) ? iconFile(name) : undefined;
 }
 
-/** A mob is shown by its spawn egg. */
+/** What stands for a mob the theme has no spawn egg for. */
+const MOB_STAND_INS: Readonly<Record<string, string>> = {
+  bee: "honeycomb",
+  bogged: "arrow",
+  dolphin: "cod",
+  endermite: "ender_pearl",
+  goat: "wheat",
+  guardian: "prismarine_shard",
+  hoglin: "leather",
+  iron_golem: "iron_block",
+  llama: "lead",
+  phantom: "phantom_membrane",
+  polar_bear: "salmon",
+  snow_golem: "snowball",
+  trader_llama: "lead",
+};
+
+/** A mob is shown by its spawn egg, or by something of its own, or a bone. */
 export function mobArt(mob: string): string | undefined {
-  return itemArt(`${mob}_spawn_egg`);
+  return itemArt(`${mob}_spawn_egg`) ?? itemArt(MOB_STAND_INS[mob] ?? "bone");
 }
 
 /**
