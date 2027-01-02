@@ -44,7 +44,7 @@ export function createServiceProbesChart(app: App) {
       url: buildTargetUrl(
         probe.module,
         `${probe.serviceName}.${probe.namespace}.svc.cluster.local`,
-        probe.port,
+        probe.probePort ?? probe.port,
         probe.path,
       ),
       module: probe.module,

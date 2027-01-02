@@ -80,6 +80,8 @@ export class TailscaleIngress extends Construct {
       service: Service;
       /** Required when the backing service exposes more than one port. */
       port?: number;
+      /** Separate Service port for health checks when only the proxy may reach the application listener. */
+      probePort?: number;
       /** Blackbox probe module override. Defaults to "http_2xx". */
       probeModule?: ProbeModule;
       /** Resource profile for the operator-managed proxy StatefulSet. */
@@ -141,6 +143,7 @@ export class TailscaleIngress extends Construct {
         ),
         serviceName: props.service.name,
         port: props.port ?? props.service.port,
+        probePort: props.probePort,
         module: props.probeModule,
         path: props.probePath,
       });

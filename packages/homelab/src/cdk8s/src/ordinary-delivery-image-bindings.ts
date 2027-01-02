@@ -19,7 +19,7 @@ function chartOwnsDependency(
 ) {
   if (
     image !== "caddy-s3proxy" ||
-    !["temporal", "arcade"].includes(Chart.of(resource).node.id)
+    !["temporal", "arcade", "media"].includes(Chart.of(resource).node.id)
   )
     return false;
   if (

@@ -273,6 +273,8 @@ test.each(Object.keys(ORDINARY_DELIVERY_ENVIRONMENTS))(
       for (const container of firstParty) {
         if (
           (name === "arcade" && parsed.data.metadata.name === "arcade-edge") ||
+          (name === "media" &&
+            parsed.data.metadata.name === "media-maintainerr") ||
           (name === "temporal" &&
             ["temporal-temporal-server", "temporal-temporal-ui"].includes(
               parsed.data.metadata.name,
@@ -293,7 +295,7 @@ test.each(Object.keys(ORDINARY_DELIVERY_ENVIRONMENTS))(
     for (const binding of selected.values())
       expect(containers).toContain(binding.image);
     expect(dependencies.size).toBe(
-      name === "arcade" || name === "temporal" ? 1 : 0,
+      ["arcade", "temporal", "media"].includes(name) ? 1 : 0,
     );
     await expect(render(chart, [], selected.size > 0)).rejects.toThrow(
       "Delivery requires image",

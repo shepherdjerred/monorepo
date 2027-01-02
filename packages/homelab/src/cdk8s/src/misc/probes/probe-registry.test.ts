@@ -12,6 +12,14 @@ beforeEach(() => {
 });
 
 describe("registerBackendProbe", () => {
+  test("rejects conflicting health ports on a shared route", () => {
+    const route = { namespace: "media", serviceName: "svc", port: 8080 };
+    registerBackendProbe({ ...route, probePort: 8081 });
+    expect(() => registerBackendProbe(route)).toThrow(
+      "conflicting duplicate registration",
+    );
+  });
+
   test("registers a single backend probe", () => {
     registerBackendProbe({
       namespace: "home",

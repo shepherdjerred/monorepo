@@ -4,6 +4,8 @@ export type BackendProbeDescriptor = {
   namespace: string;
   serviceName: string;
   port: number;
+  /** Blackbox-only Service port when the registered Ingress port trusts its proxy. */
+  probePort?: number;
   module: ProbeModule;
   /**
    * URL path the in-cluster HTTP probe requests (e.g. "/ready"). Only
@@ -49,7 +51,7 @@ function backendKey(
  * Idempotent by design: a service reachable via both Tailscale and a
  * Cloudflare Tunnel registers the identical {namespace, serviceName, port}
  * from both call sites, and the second registration is a no-op rather than a
- * duplicate Probe. A re-registration whose module or path DIFFERS from the
+ * duplicate Probe. A re-registration whose module, probe port or path differs from the
  * stored one throws: silently keeping whichever call site happened to run
  * first would leave one of the two call sites' probe intent unapplied.
  */
@@ -57,6 +59,7 @@ export function registerBackendProbe(descriptor: {
   namespace: string;
   serviceName: string;
   port: number;
+  probePort?: number;
   module?: ProbeModule;
   path?: string;
 }): void {
@@ -69,6 +72,9 @@ export function registerBackendProbe(descriptor: {
     namespace: descriptor.namespace,
     serviceName: descriptor.serviceName,
     port: descriptor.port,
+    ...(descriptor.probePort === undefined
+      ? {}
+      : { probePort: descriptor.probePort }),
     module: descriptor.module ?? "http_2xx",
     path: descriptor.path ?? "/",
   };
@@ -76,13 +82,14 @@ export function registerBackendProbe(descriptor: {
   if (existing !== undefined) {
     if (
       existing.module !== resolved.module ||
+      existing.probePort !== resolved.probePort ||
       existing.path !== resolved.path
     ) {
       throw new Error(
         `registerBackendProbe(${key}): conflicting duplicate registration — ` +
-          `already registered with module "${existing.module}" path "${existing.path}", ` +
-          `re-registered with module "${resolved.module}" path "${resolved.path}". ` +
-          `Pass identical probeModule/probePath at every call site for this service.`,
+          `already registered with module "${existing.module}" path "${existing.path}" on ${String(existing.probePort ?? existing.port)}, ` +
+          `re-registered with module "${resolved.module}" path "${resolved.path}" on ${String(resolved.probePort ?? resolved.port)}. ` +
+          `Pass identical probeModule/probePath/probePort at every call site for this service.`,
       );
     }
     return;

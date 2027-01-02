@@ -188,6 +188,18 @@ the cluster's own Ingress policy. `provision: false` connects to a cluster
 another chart owns, as Delivery does with its `delivery-data` chart.
 `tracker`, `golink`, `media` and `delivery` use it.
 
+## Maintainerr access
+
+Open Maintainerr from a device signed in to Tailscale as the operator.
+The gateway checks the login supplied by its own Tailscale Ingress proxy
+for every UI and API request. Tagged devices have no user login.
+
+The Media network worker keeps its private handover connection. Blackbox
+checks a separate health listener so it cannot supply a login to the gateway.
+The Service only publishes endpoints once the app and gateway are both ready.
+Keep Maintainerr outside the shared media ingress policy because Kubernetes
+combines the permissions of every matching policy.
+
 ## Media restore isolation
 
 The Media chart provisions an empty `media-restore-68b9fb7f` namespace.
