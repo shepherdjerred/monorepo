@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import path from "node:path";
 import { DISCORD_MESSAGE_LIMIT } from "./discord-message.ts";
 import { GoalManager } from "./goal-manager.ts";
@@ -15,7 +15,6 @@ import type {
 import {
   createGoalRuntimeDirectory as createRuntimeDirectory,
   makeGoalTestConfig as makeGoalConfig,
-  waitForCondition,
 } from "./test-fixtures/goal-test-helpers.ts";
 
 function makeProcess(): GoalProcess & {
@@ -40,7 +39,7 @@ function makeProcess(): GoalProcess & {
 }
 
 async function noopSendMessage(): Promise<void> {
-  await Bun.sleep(0);
+  await Promise.resolve();
 }
 
 type GoalManagerOptions = ConstructorParameters<typeof GoalManager>[0];
@@ -72,9 +71,9 @@ async function managerHarness(
 async function waitForMessage(
   messages: readonly GoalDiscordMessage[],
 ): Promise<void> {
-  for (let attempt = 0; attempt < 50 && messages.length === 0; attempt += 1) {
-    await Bun.sleep(1);
-  }
+  await vi.waitFor(() => {
+    expect(messages.length).toBeGreaterThan(0);
+  });
 }
 
 async function environmentHarness(): Promise<{
@@ -492,11 +491,7 @@ describe("GoalManager final report", () => {
     await Bun.write(outputPath, "z".repeat(DISCORD_MESSAGE_LIMIT * 2));
 
     process.finish(0);
-    // observeProcess awaits process.exited, then reads/persists state before
-    // sending; poll briefly for the completion message to be delivered.
-    for (let attempt = 0; attempt < 50 && messages.length === 0; attempt += 1) {
-      await Bun.sleep(1);
-    }
+    await waitForMessage(messages);
 
     expect(messages).toHaveLength(1);
     const content = messages[0]?.content ?? "";
@@ -511,7 +506,7 @@ describe("GoalManager final report", () => {
     const { manager, messages, process } = await managerHarness({
       checkpointGame: async () => {
         checkpoints += 1;
-        await Bun.sleep(0);
+        await Promise.resolve();
       },
     });
 
@@ -568,7 +563,11 @@ describe("GoalManager final report", () => {
         checkpoints += 1;
         return Promise.reject(new Error("not in a saveable state"));
       },
-      checkpointRetry: { attempts: 3, delayMs: 0, sleep: Bun.sleep },
+      checkpointRetry: {
+        attempts: 3,
+        delayMs: 0,
+        sleep: () => Promise.resolve(),
+      },
     });
 
     const start = await manager.startGoal({
@@ -675,18 +674,12 @@ async function runAndComplete(
   });
   expect(start.kind).toBe("started");
   nextProcess().finish(0);
-  // observeProcess writes history+state after process exit; poll briefly.
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    if (
-      manager.getHistory(20).some((entry) => entry.goal === goal) &&
-      manager.getStatus() === undefined
-    ) {
-      await Bun.sleep(1);
-      return;
-    }
-    await Bun.sleep(1);
-  }
-  throw new Error(`Goal ${goal} never landed in history`);
+  await vi.waitFor(() => {
+    expect(manager.getHistory(20).some((entry) => entry.goal === goal)).toBe(
+      true,
+    );
+    expect(manager.getStatus()).toBeUndefined();
+  });
 }
 
 describe("GoalManager history", () => {
@@ -774,15 +767,11 @@ describe("GoalManager history", () => {
     // assert the post-completion envelope rather than racing the empty-history
     // snapshot persisted at startGoal (the source of CI flake build #4532).
     const statePath = path.resolve(runtimeDirectory, config.state_path);
-    let persisted = await Bun.file(statePath).json();
-    for (
-      let attempt = 0;
-      attempt < 200 && (persisted.history?.length ?? 0) < 1;
-      attempt += 1
-    ) {
-      await Bun.sleep(1);
-      persisted = await Bun.file(statePath).json();
-    }
+    const persisted = await vi.waitFor(async () => {
+      const snapshot = await Bun.file(statePath).json();
+      expect(snapshot.history?.length ?? 0).toBeGreaterThanOrEqual(1);
+      return snapshot;
+    });
     expect(persisted).toHaveProperty("current");
     expect(persisted).toHaveProperty("history");
     expect(persisted.history).toHaveLength(1);
@@ -849,85 +838,109 @@ describe("GoalManager interval status updates", () => {
 
   test("posts a floor status update with recent tool calls and stops on terminal paths", async () => {
     const runtimeDirectory = await createRuntimeDirectory();
-    const messages: GoalDiscordMessage[] = [];
-    const process = makeProcess();
-    const manager = new GoalManager({
-      // Real clock (no `now` override): the floor check compares against
-      // wall time, and the timer is a real setInterval.
-      config: {
-        ...makeGoalConfig(runtimeDirectory),
-        update_interval_seconds: 0.1,
-      },
-      controlToken: "token",
-      spawner: () => process,
-      sendMessage: async (message) => {
-        messages.push(message);
-      },
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
     });
-    const started = await manager.startGoal({
-      goal: "walk north",
-      requesterId: "user-a",
-      channelId: "channel",
-    });
-    expect(started.kind).toBe("started");
-    const goalId = manager.getStatus()?.id;
-    if (goalId === undefined) throw new Error("no active goal");
-    manager.recordToolCall(goalId, {
-      method: "POST",
-      path: "/move",
-      status: 200,
-    });
-    manager.recordToolCall(goalId, {
-      method: "POST",
-      path: "/battle/run",
-      status: 400,
-    });
+    try {
+      const messages: GoalDiscordMessage[] = [];
+      const process = makeProcess();
+      const manager = new GoalManager({
+        config: {
+          ...makeGoalConfig(runtimeDirectory),
+          update_interval_seconds: 0.1,
+        },
+        controlToken: "token",
+        spawner: () => process,
+        sendMessage: async (message) => {
+          messages.push(message);
+        },
+      });
+      const started = await manager.startGoal({
+        goal: "walk north",
+        requesterId: "user-a",
+        channelId: "channel",
+      });
+      expect(started.kind).toBe("started");
+      const goalId = manager.getStatus()?.id;
+      if (goalId === undefined) throw new Error("no active goal");
+      manager.recordToolCall(goalId, {
+        method: "POST",
+        path: "/move",
+        status: 200,
+      });
+      manager.recordToolCall(goalId, {
+        method: "POST",
+        path: "/battle/run",
+        status: 400,
+      });
 
-    await waitForCondition(() => messages.length > 0, 3000);
-    const status = messages[0];
-    expect(status?.content).toContain("2 actions");
-    expect(status?.content).toContain("1 /move");
-    expect(status?.content).toContain("1 err");
-    expect(status?.allowedUserIds).toEqual([]);
+      await vi.advanceTimersByTimeAsync(150);
+      const status = messages[0];
+      expect(status?.content).toContain("2 actions");
+      expect(status?.content).toContain("1 /move");
+      expect(status?.content).toContain("1 err");
+      expect(status?.allowedUserIds).toEqual([]);
 
-    // Terminal teardown (claimActive) clears the timer — no posts after.
-    await manager.shutdown();
-    const count = messages.length;
-    await Bun.sleep(350);
-    expect(messages.length).toBe(count);
+      // Terminal teardown (claimActive) clears the timer — no posts after.
+      await manager.shutdown();
+      const count = messages.length;
+      await vi.advanceTimersByTimeAsync(350);
+      expect(messages.length).toBe(count);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("stays quiet while agent progress keeps landing inside the window", async () => {
     const runtimeDirectory = await createRuntimeDirectory();
-    const messages: GoalDiscordMessage[] = [];
-    const manager = new GoalManager({
-      config: {
-        ...makeGoalConfig(runtimeDirectory),
-        update_interval_seconds: 0.25,
-        progress_update_interval_seconds: 0,
-      },
-      controlToken: "token",
-      spawner: () => makeProcess(),
-      sendMessage: async (message) => {
-        messages.push(message);
-      },
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
     });
-    await manager.startGoal({
-      goal: "walk north",
-      requesterId: "user-a",
-      channelId: "channel",
-    });
-    for (let i = 0; i < 8; i++) {
-      await manager.publishProgress(`update ${String(i)}`);
-      await Bun.sleep(50);
+    try {
+      const messages: GoalDiscordMessage[] = [];
+      const manager = new GoalManager({
+        config: {
+          ...makeGoalConfig(runtimeDirectory),
+          update_interval_seconds: 0.25,
+          progress_update_interval_seconds: 0,
+        },
+        controlToken: "token",
+        spawner: () => makeProcess(),
+        sendMessage: async (message) => {
+          messages.push(message);
+        },
+      });
+      await manager.startGoal({
+        goal: "walk north",
+        requesterId: "user-a",
+        channelId: "channel",
+      });
+      for (let i = 0; i < 8; i++) {
+        await manager.publishProgress(`update ${String(i)}`);
+        await vi.advanceTimersByTimeAsync(50);
+      }
+      expect(messages.some((m) => m.content.includes("No new actions"))).toBe(
+        false,
+      );
+      expect(
+        messages.filter((m) => m.content.startsWith("update ")),
+      ).toHaveLength(8);
+      await manager.shutdown();
+    } finally {
+      vi.useRealTimers();
     }
-    expect(messages.some((m) => m.content.includes("No new actions"))).toBe(
-      false,
-    );
-    expect(
-      messages.filter((m) => m.content.startsWith("update ")),
-    ).toHaveLength(8);
-    await manager.shutdown();
   });
 
   test("dedups identical progress text (milestone + /progress overlap)", async () => {

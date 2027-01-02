@@ -456,7 +456,9 @@ describe("toolkit incident wait dispatch budget", () => {
 
     // No fourth session is spawned, however long the incident stays open.
     hub.scheduler.advance(DISPATCH_RETRY_BASE_MS * 16);
-    await Bun.sleep(200);
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     expect(spawns.calls).toHaveLength(MAX_AUTO_DISPATCH_ATTEMPTS);
     expect(new Set(spawns.calls.map((call) => call.waiter)).size).toBe(
       MAX_AUTO_DISPATCH_ATTEMPTS,
@@ -671,10 +673,13 @@ describe("toolkit incident wait clock skew and cancellation", () => {
     }, settle);
 
     // Locally the lease has lapsed; on Hub's clock it still has a minute.
+    const checksBeforeAdvance = checks.count;
     hub.scheduler.advance(
       Date.parse(lease.leaseExpiresAt) - hub.scheduler.now(),
     );
-    await Bun.sleep(300);
+    await vi.waitFor(() => {
+      expect(checks.count).toBeGreaterThan(checksBeforeAdvance);
+    }, settle);
     expect(await commandStateOf(hub, id)).toBe("dispatching");
     expect(checks.count).toBeLessThanOrEqual(4);
     expect(spawns.calls).toEqual([]);
@@ -753,8 +758,9 @@ describe("toolkit incident wait fallbacks", () => {
       expect(await affectedKeys(hub, window.identifier)).toHaveLength(1);
     }, settle);
     hub.scheduler.advance(GRACE_MS);
-    // Give the waiter time to react to the grace timer, were it to take over.
-    await Bun.sleep(300);
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     const detail = await hub.api.byRef(window.identifier);
     expect(detail.command.state).toBe("none");
     expect(spawns.calls).toEqual([]);

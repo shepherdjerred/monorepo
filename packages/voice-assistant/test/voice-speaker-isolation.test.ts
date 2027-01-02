@@ -22,6 +22,12 @@ function noop(): void {
   // Fakes hold no native handle and no stream state.
 }
 
+async function flushMicrotasks(turns = 6): Promise<void> {
+  for (let i = 0; i < turns; i += 1) {
+    await Promise.resolve();
+  }
+}
+
 function harness(scores: { readonly a: number; readonly b: number }) {
   const detectors: Detector[] = [];
   const endpoints: string[] = [];
@@ -94,7 +100,7 @@ function harness(scores: { readonly a: number; readonly b: number }) {
         userId: speaker.userId,
         opus: new Uint8Array([marker]),
       });
-      await Bun.sleep(0);
+      await flushMicrotasks();
     }
   };
   const detectorFor = (talk: number): Detector | undefined =>
@@ -109,7 +115,7 @@ function harness(scores: { readonly a: number; readonly b: number }) {
     detectorFor,
     releaseTurn: async () => {
       turnGate.release();
-      await Bun.sleep(0);
+      await flushMicrotasks();
     },
   };
 }

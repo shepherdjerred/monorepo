@@ -1,5 +1,5 @@
 import type { Socket, TCPSocketListener } from "bun";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMailMetrics } from "./metrics.ts";
 import { synthesizeMimeMessage } from "./mime.ts";
 import { RelayWorker } from "./relay.ts";
@@ -173,16 +173,11 @@ async function waitForStatus(
   expected: string,
   timeoutMs = 5000,
 ): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const detail = store.getMessageDetail(messageId);
-    if (detail?.status === expected) {
-      return;
-    }
-    await Bun.sleep(20);
-  }
-  throw new Error(
-    `Timed out waiting for message ${messageId} to reach '${expected}' (current: ${String(store.getMessageDetail(messageId)?.status)})`,
+  await vi.waitFor(
+    () => {
+      expect(store.getMessageDetail(messageId)?.status).toBe(expected);
+    },
+    { timeout: timeoutMs, interval: 10 },
   );
 }
 
@@ -317,7 +312,7 @@ describe("RelayWorker against local ESMTP mock Fastmail", () => {
     relay.notify();
 
     await waitForStatus(store, enqueued.message.id, "failed");
-    await Bun.sleep(100);
+    await relay.stop();
 
     const detail = store.getMessageDetail(enqueued.message.id);
     expect(detail?.status).toBe("failed");
@@ -331,13 +326,22 @@ describe("RelayWorker against local ESMTP mock Fastmail", () => {
 
   test("pauses draining when mail-relay-enabled is false and resumes when re-enabled", async () => {
     let relayEnabled = false;
+    let checkCount = 0;
     const { upstream, store, relay } = startTestRelayHarness(
       () => "250 2.0.0 Ok",
-      { isRelayEnabled: async () => relayEnabled },
+      {
+        isRelayEnabled: async () => {
+          checkCount += 1;
+          return relayEnabled;
+        },
+      },
     );
     const { enqueued } = await enqueueTestMessage(store, "Paused relay check");
+    const before = checkCount;
     relay.notify();
-    await Bun.sleep(120);
+    await vi.waitFor(() => {
+      expect(checkCount).toBeGreaterThan(before);
+    });
 
     expect(store.getMessageDetail(enqueued.message.id)?.status).toBe("queued");
     expect(upstream.attemptsCount()).toBe(0);

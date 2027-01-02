@@ -246,8 +246,11 @@ describe("one reader per credential", () => {
   test("concurrent cold callers make one op read", async () => {
     await isolated(async () => {
       const calls: { argv: string[]; extra: Record<string, string> }[] = [];
+      const started = Promise.withResolvers<null>();
+      const gate = Promise.withResolvers<null>();
       const run = recordingRun(async () => {
-        await Bun.sleep(50);
+        started.resolve(null);
+        await gate.promise;
         return { exit: 0, stdout: VALUE, stderr: "" };
       }, calls);
       const deps = {
@@ -259,11 +262,17 @@ describe("one reader per credential", () => {
         lock: directoryLock({ root: await scratch(), pollMs: 5 }),
         configPath: await absentConfig(),
       };
-      const results = await Promise.all(
+      const pending = Promise.all(
         Array.from({ length: 5 }, () =>
           resolveCredentialValues(["WOODPECKER_TOKEN"], deps),
         ),
       );
+      await started.promise;
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
+      gate.resolve(null);
+      const results = await pending;
       expect(results.map((values) => values["WOODPECKER_TOKEN"])).toEqual(
         Array.from({ length: 5 }, () => VALUE),
       );
@@ -314,7 +323,7 @@ describe("one reader per credential", () => {
         await mkdir(deadDir, { recursive: true });
         await writeFile(path.join(deadDir, "owner"), "2147483646:dead");
         await rm(deadDir, { recursive: true, force: true });
-        await Bun.sleep(1);
+        await Promise.resolve();
       }
     })();
     await mkdir(directory, { recursive: true });
@@ -323,7 +332,7 @@ describe("one reader per credential", () => {
       evictor,
       ...Array.from({ length: 20 }, () =>
         lock(ref, async () => {
-          await Bun.sleep(1);
+          await Promise.resolve();
           completed += 1;
         }),
       ),

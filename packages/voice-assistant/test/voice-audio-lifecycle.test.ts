@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { trace } from "@opentelemetry/api";
 import {
   createNoopVoiceMetrics,
@@ -14,6 +14,12 @@ import { createMarkerLocalVoiceModels } from "@shepherdjerred/voice-assistant/te
 
 function audio(userId: string, marker: number): VoiceAudioInput {
   return { userId, opus: new Uint8Array([marker]) };
+}
+
+async function flushMicrotasks(turns = 6): Promise<void> {
+  for (let i = 0; i < turns; i += 1) {
+    await Promise.resolve();
+  }
 }
 
 // The consumer-injected equivalents of streambot's production wiring: a test tail table
@@ -131,7 +137,7 @@ describe("VoiceAudioLifecycle", () => {
     expect(verificationCalls).toBe(0);
     lifecycle.accept(audio("speaker-a", 3));
     expect(verificationCalls).toBe(1);
-    await Bun.sleep(0);
+    await flushMicrotasks();
 
     expect(candidates).toEqual([
       {
@@ -207,10 +213,10 @@ describe("VoiceAudioLifecycle", () => {
     expect(delivered).toEqual([[1, 2, 4]]);
 
     turnBarrier.resolve(true);
-    await Bun.sleep(0);
+    await flushMicrotasks();
     lifecycle.accept(audio("speaker-b", 2));
     lifecycle.accept(audio("speaker-b", 4));
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(delivered).toHaveLength(2);
     lifecycle.close();
   });
@@ -240,7 +246,7 @@ describe("VoiceAudioLifecycle", () => {
     });
     lifecycle.accept(audio("speaker-a", 2));
     lifecycle.finishInput();
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(verifierSamples).toBe(20_001);
     lifecycle.close();
   });
@@ -263,7 +269,7 @@ describe("VoiceAudioLifecycle endpointing and cleanup", () => {
 
     lifecycle.accept(audio("speaker-a", 2));
     lifecycle.accept(audio("speaker-a", 3));
-    await Bun.sleep(0);
+    await flushMicrotasks();
     lifecycle.close();
 
     expect(attempt.endpoints).toEqual(["local-rejected"]);
@@ -297,7 +303,7 @@ describe("VoiceAudioLifecycle endpointing and cleanup", () => {
 
     lifecycle.accept(audio("speaker-a", 2));
     lifecycle.accept(audio("speaker-a", 4));
-    await Bun.sleep(0);
+    await flushMicrotasks();
     lifecycle.close();
 
     expect(attempt.endpoints).toEqual(["vad"]);
@@ -363,108 +369,119 @@ describe("VoiceAudioLifecycle endpointing and cleanup", () => {
   });
 
   test("abandons a wake with no command speech at the utterance timeout", async () => {
-    const abandoned: string[] = [];
-    const models = fakeModels(2, 4);
-    const lifecycle = new VoiceAudioLifecycle({
-      ...TEST_PORTS,
-      models: {
-        ...models,
-        createVad: () => ({
-          accept: () => {
-            /* silence remains inactive */
-          },
-          isSpeechActive: () => false,
-          hasCompletedSpeech: () => false,
-          flush: () => {
-            /* fake flush is synchronous */
-          },
-          reset: () => {
-            /* fake has no retained VAD state */
-          },
+    vi.useFakeTimers();
+    try {
+      const abandoned: string[] = [];
+      const models = fakeModels(2, 4);
+      const lifecycle = new VoiceAudioLifecycle({
+        ...TEST_PORTS,
+        models: {
+          ...models,
+          createVad: () => ({
+            accept: () => {
+              /* silence remains inactive */
+            },
+            isSpeechActive: () => false,
+            hasCompletedSpeech: () => false,
+            flush: () => {
+              /* fake flush is synchronous */
+            },
+            reset: () => {
+              /* fake has no retained VAD state */
+            },
+            close: () => {
+              /* fake has no native handle */
+            },
+          }),
+        },
+        preRollMs: 0,
+        maxUtteranceMs: 1,
+        verificationDelayMs: 0,
+        postVerificationMs: 0,
+        createDecoder: () => ({
+          decode: (opus) => new Float32Array([opus[0] ?? 0]),
           close: () => {
-            /* fake has no native handle */
+            /* fake has no decoder handle */
           },
         }),
-      },
-      preRollMs: 0,
-      maxUtteranceMs: 1,
-      verificationDelayMs: 0,
-      postVerificationMs: 0,
-      createDecoder: () => ({
-        decode: (opus) => new Float32Array([opus[0] ?? 0]),
-        close: () => {
-          /* fake has no decoder handle */
-        },
-      }),
-      onAbandoned: (reason) => abandoned.push(reason),
-      onTurn: () =>
-        Promise.reject(new Error("silent turn must not be delivered")),
-    });
-    lifecycle.accept(audio("speaker-a", 2));
-    await Bun.sleep(5);
-    expect(abandoned).toEqual(["timeout"]);
-    lifecycle.close();
+        onAbandoned: (reason) => abandoned.push(reason),
+        onTurn: () =>
+          Promise.reject(new Error("silent turn must not be delivered")),
+      });
+      lifecycle.accept(audio("speaker-a", 2));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(abandoned).toEqual(["timeout"]);
+      lifecycle.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe("VoiceAudioLifecycle timeout isolation", () => {
   test("a late verifier cannot revive a timed-out attempt or contaminate the next turn", async () => {
-    const firstVerification = Promise.withResolvers<{
-      accepted: boolean;
-      score: number;
-    }>();
-    const attempts = [recordingAttempt(), recordingAttempt()];
-    const turns: string[] = [];
-    let verificationCalls = 0;
-    let attemptIndex = 0;
-    const models = fakeModels(2, 4);
-    const lifecycle = new VoiceAudioLifecycle({
-      ...TEST_PORTS,
-      models: {
-        ...models,
-        verifyWakePhrase: () => {
-          verificationCalls += 1;
-          return verificationCalls === 1
-            ? firstVerification.promise
-            : Promise.resolve({ accepted: true, score: 0.9 });
+    vi.useFakeTimers();
+    try {
+      const firstVerification = Promise.withResolvers<{
+        accepted: boolean;
+        score: number;
+      }>();
+      const attempts = [recordingAttempt(), recordingAttempt()];
+      const turns: string[] = [];
+      let verificationCalls = 0;
+      let attemptIndex = 0;
+      const models = fakeModels(2, 4);
+      const lifecycle = new VoiceAudioLifecycle({
+        ...TEST_PORTS,
+        models: {
+          ...models,
+          verifyWakePhrase: () => {
+            verificationCalls += 1;
+            return verificationCalls === 1
+              ? firstVerification.promise
+              : Promise.resolve({ accepted: true, score: 0.9 });
+          },
         },
-      },
-      preRollMs: 0,
-      maxUtteranceMs: 1,
-      verificationDelayMs: 0,
-      postVerificationMs: 0,
-      createDecoder: () => ({
-        decode: (opus) => new Float32Array([opus[0] ?? 0]),
-        close: () => null,
-      }),
-      beginAttempt: () => {
-        const attempt = attempts[attemptIndex];
-        if (attempt === undefined) throw new Error("Unexpected voice attempt");
-        attemptIndex += 1;
-        return attempt.handle;
-      },
-      onTurn: (turn) => {
-        turns.push(turn.userId);
-        return Promise.resolve();
-      },
-    });
+        preRollMs: 0,
+        maxUtteranceMs: 1,
+        verificationDelayMs: 0,
+        postVerificationMs: 0,
+        createDecoder: () => ({
+          decode: (opus) => new Float32Array([opus[0] ?? 0]),
+          close: () => null,
+        }),
+        beginAttempt: () => {
+          const attempt = attempts[attemptIndex];
+          if (attempt === undefined)
+            throw new Error("Unexpected voice attempt");
+          attemptIndex += 1;
+          return attempt.handle;
+        },
+        onTurn: (turn) => {
+          turns.push(turn.userId);
+          return Promise.resolve();
+        },
+      });
 
-    lifecycle.accept(audio("speaker-a", 2));
-    lifecycle.accept(audio("speaker-a", 3));
-    await Bun.sleep(5);
-    expect(attempts[0]?.endpoints).toEqual(["timeout"]);
-    expect(attempts[0]?.finishes).toEqual(["timeout"]);
+      lifecycle.accept(audio("speaker-a", 2));
+      lifecycle.accept(audio("speaker-a", 3));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(attempts[0]?.endpoints).toEqual(["timeout"]);
+      expect(attempts[0]?.finishes).toEqual(["timeout"]);
 
-    firstVerification.resolve({ accepted: true, score: 0.9 });
-    await Bun.sleep(0);
-    lifecycle.accept(audio("speaker-b", 2));
-    lifecycle.accept(audio("speaker-b", 4));
-    await Bun.sleep(0);
+      firstVerification.resolve({ accepted: true, score: 0.9 });
+      await flushMicrotasks();
+      lifecycle.accept(audio("speaker-b", 2));
+      lifecycle.accept(audio("speaker-b", 4));
+      await flushMicrotasks();
 
-    expect(turns).toEqual(["speaker-b"]);
-    expect(attempts[0]?.endpoints).toEqual(["timeout"]);
-    expect(attempts[0]?.finishes).toEqual(["timeout"]);
-    lifecycle.close();
+      expect(turns).toEqual(["speaker-b"]);
+      expect(attempts[0]?.endpoints).toEqual(["timeout"]);
+      expect(attempts[0]?.finishes).toEqual(["timeout"]);
+      lifecycle.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -518,7 +535,7 @@ describe("VoiceAudioLifecycle DTX endpointing", () => {
 
     lifecycle.accept(audio("speaker-a", 2));
     lifecycle.accept(audio("speaker-a", 3));
-    await Bun.sleep(0);
+    await flushMicrotasks();
     // The speaker stopped talking: no more packets ever arrive. Without silence injection this
     // turn could only end at the 15 s max-utterance timeout.
     expect(turns).toEqual([]);
@@ -561,7 +578,7 @@ describe("VoiceAudioLifecycle DTX endpointing", () => {
     ticker.nowMs.value += 200;
     ticker.tick();
     ticker.tick();
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(verificationCalls).toBe(1);
     expect(turns).toEqual(["speaker-a"]);
     lifecycle.close();
@@ -586,7 +603,7 @@ describe("VoiceAudioLifecycle DTX endpointing", () => {
     lifecycle.accept(audio("speaker-a", 2));
     expect(ticker.created()).toBe(1);
     lifecycle.accept(audio("speaker-a", 3));
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(ticker.stopped()).toBe(1);
 
     lifecycle.accept(audio("speaker-a", 2));
@@ -619,7 +636,7 @@ describe("VoiceAudioLifecycle DTX endpointing", () => {
     ticker.nowMs.value += 50;
     ticker.tick();
     ticker.tick();
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(verificationCalls).toBe(0);
     lifecycle.close();
   });
