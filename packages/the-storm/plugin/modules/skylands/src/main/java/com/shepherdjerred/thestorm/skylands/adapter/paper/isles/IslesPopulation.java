@@ -8,7 +8,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Bee;
 import org.bukkit.entity.Cod;
-import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Salmon;
 import org.bukkit.entity.TropicalFish;
 import org.bukkit.entity.Villager;
@@ -52,7 +52,7 @@ final class IslesPopulation extends BlockPopulator {
     return region.getType(at.x(), at.y(), at.z());
   }
 
-  private static Class<? extends LivingEntity> kind(Life.Fish fish) {
+  private static Class<? extends Mob> kind(Life.Fish fish) {
     return switch (fish) {
       case COD -> Cod.class;
       case SALMON -> Salmon.class;
@@ -65,10 +65,16 @@ final class IslesPopulation extends BlockPopulator {
   }
 
   /** Lets some creatures out that never despawn. */
-  static void spawn(
-      LimitedRegion region, Location where, Class<? extends LivingEntity> kind, int count) {
+  static void spawn(LimitedRegion region, Location where, Class<? extends Mob> kind, int count) {
     for (var k = 0; k < count; k++) {
-      region.spawn(where, kind, SpawnReason.CUSTOM, e -> e.setPersistent(true));
+      region.spawn(
+          where,
+          kind,
+          SpawnReason.CUSTOM,
+          e -> {
+            e.setPersistent(true);
+            e.setPersistenceRequired(true);
+          });
     }
   }
 }
