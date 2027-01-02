@@ -44,4 +44,16 @@ final class WoodsTest {
           .hasSizeLessThanOrEqualTo(12);
     }
   }
+
+  /** A tree on a high island has less room above it than is cleared for the others. */
+  @Test
+  void clearingForATreeStaysInsideTheWorld() {
+    var high = ISLES.trees(10, 150).stream().filter(t -> t.at().y() == 281).findAny().orElseThrow();
+    assertThat(high.at()).isEqualTo(new Spot(161, 281, 2405));
+    assertThat(high.top()).isEqualTo(BlockChunk.HIGH - 1);
+    for (var tree : trees()) {
+      assertThat(tree.top()).isBetween(tree.at().y() + tree.height(), BlockChunk.HIGH - 1);
+      assertThat(tree.at().y() - 7).isGreaterThanOrEqualTo(BlockChunk.LOW);
+    }
+  }
 }

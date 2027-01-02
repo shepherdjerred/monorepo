@@ -21,9 +21,6 @@ final class IslesTrees {
   /** Seeds to try before giving up on a tree. */
   private static final int TRIES = 5;
 
-  /** Above the height of a tree, so that no top of a bamboo is left in the air. */
-  private static final int CANE = 8;
-
   /** Of a thousand trees, how many carry a bee nest, among flowers and elsewhere. */
   private static final int FLOWERY = 90;
 
@@ -99,7 +96,7 @@ final class IslesTrees {
     var far = reach + (tree.wide() ? 1 : 0);
     for (var dx = -reach; dx <= far; dx++) {
       for (var dz = -reach; dz <= far; dz++) {
-        for (var y = at.y() + tree.height() + CANE; y > at.y() - 3; y--) {
+        for (var y = tree.top(); y > at.y() - 3; y--) {
           if (BRUSH.contains(region.getType(at.x() + dx, y, at.z() + dz))) {
             region.setType(at.x() + dx, y, at.z() + dz, Material.AIR);
           }

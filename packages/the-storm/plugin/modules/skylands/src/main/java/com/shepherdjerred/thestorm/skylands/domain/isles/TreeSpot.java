@@ -16,9 +16,17 @@ public record TreeSpot(Spot at, String type, IsleBiome biome, long seed) {
   private static final int HIGH = 32;
   private static final int LOW = 16;
 
+  /** Above the height of a tree, so that no top of a bamboo is left in the air. */
+  private static final int CANE = 8;
+
   /** Clear height it needs. */
   public int height() {
     return type.startsWith("MEGA") || type.equals("JUNGLE") ? HIGH : LOW;
+  }
+
+  /** The highest block to clear of bamboo and the like for it, which is inside the world. */
+  public int top() {
+    return Math.min(at.y() + height() + CANE, BlockChunk.HIGH - 1);
   }
 
   /** Large enough to hide a building behind it. */
