@@ -2,6 +2,7 @@ import { Vec3 } from "vec3";
 import { expect } from "vitest";
 import { test } from "#e2e/fixtures.ts";
 import { disconnectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
+import { restart } from "#e2e/harness/paper/restart.ts";
 import {
   buyHook,
   carried,
@@ -16,7 +17,6 @@ import {
   openTrades,
   overhead,
   passes,
-  restart,
   setSkylandsAside,
   skyglassAt,
   spanned,
