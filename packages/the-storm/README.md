@@ -199,6 +199,11 @@ their charges; engineers, turrets and beasts are missing. The bodies, blows and
 blocks are simulated, so compare lab runs with each other and confirm a result
 on a real server.
 
+Automatons plan on the map made before the battle, and each one's `Pilot` then
+finds the way over the blocks as they are now. On the scorecard, `Searches a
+second` is what that costs, and `Kept the map's way` counts the plans for which
+it found nothing better.
+
 The plugin and client each run build, typecheck and lint in order under
 separate Turbo cache keys. Changes to shared build logic or the client wire
 codec invalidate both chains. The JVM suite (`test:ci:jvm`) waits for both.

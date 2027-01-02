@@ -2,20 +2,18 @@ package com.shepherdjerred.thestorm.sndbots.app;
 
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.SightCloud;
-import com.shepherdjerred.thestorm.sndbots.domain.team.SlotDealer;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * The match a {@link ThinkLoop} thinks for.
  *
- * @param dealer positions the teams instead of the bomb playbook, if given
+ * @param doctrine how its teams are led
  */
-record ThinkMatch(int generation, long seed, Scene scene, Optional<SlotDealer> dealer) {
+record ThinkMatch(int generation, long seed, Scene scene, Doctrine doctrine) {
 
   /** A match that begins on {@code nav} with no smoke in it. */
-  static ThinkMatch begin(int generation, long seed, NavArtifact nav, Optional<SlotDealer> dealer) {
-    return new ThinkMatch(generation, seed, new Scene(0, nav, List.of()), dealer);
+  static ThinkMatch begin(int generation, long seed, NavArtifact nav, Doctrine doctrine) {
+    return new ThinkMatch(generation, seed, new Scene(0, nav, List.of()), doctrine);
   }
 
   long navigationRevision() {
@@ -41,7 +39,7 @@ record ThinkMatch(int generation, long seed, Scene scene, Optional<SlotDealer> d
   }
 
   private ThinkMatch seen(Scene next) {
-    return new ThinkMatch(generation, seed, next, dealer);
+    return new ThinkMatch(generation, seed, next, doctrine);
   }
 
   /**

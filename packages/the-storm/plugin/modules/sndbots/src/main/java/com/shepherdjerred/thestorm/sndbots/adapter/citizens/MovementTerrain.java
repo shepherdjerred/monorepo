@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.adapter.citizens;
 
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.Grounding;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.AABB;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
@@ -54,8 +55,13 @@ final class MovementTerrain implements MovementSafety.Terrain {
    * @param standing whether it stands on the ground now
    * @param at where it stands now, for a live body: blocks it already overlaps there do not stop it
    *     moving out of them
+   * @param grounding what standing means for it
    */
-  record Body(boolean standing, Optional<Vec3> at) {}
+  record Body(boolean standing, Optional<Vec3> at, Grounding grounding) {
+    Body(boolean standing, Optional<Vec3> at) {
+      this(standing, at, Grounding.CENTRE);
+    }
+  }
 
   /**
    * Blocks a body overlaps where it stands, and by how much.
@@ -221,7 +227,7 @@ final class MovementTerrain implements MovementSafety.Terrain {
         if (supportAt(feet.plus(dx, 0, dz), EPSILON, false)) return true;
       }
     }
-    return false;
+    return mover.grounding().holds(world, feet);
   }
 
   private boolean supportAt(Vec3 point, double drop, boolean allowWater) {

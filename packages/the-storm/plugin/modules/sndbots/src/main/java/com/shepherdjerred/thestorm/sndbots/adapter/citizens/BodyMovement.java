@@ -217,7 +217,7 @@ final class BodyMovement {
         player.getWorld(),
         bounds,
         body -> collisions.test(player, body),
-        new MovementTerrain.Body(grounding.stands(player), Optional.of(feet(player))));
+        new MovementTerrain.Body(grounding.stands(player), Optional.of(feet(player)), grounding));
   }
 
   private static Optional<Vec3> bankExit(

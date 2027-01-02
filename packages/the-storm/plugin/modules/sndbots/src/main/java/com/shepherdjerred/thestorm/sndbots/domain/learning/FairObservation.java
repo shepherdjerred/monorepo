@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.learning;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Perception;
@@ -18,7 +19,7 @@ public final class FairObservation {
   private FairObservation() {}
 
   public static Map<Feature, Double> values(
-      CombatantView self, Percept percept, VoxelGrid grid, Levers levers) {
+      CombatantView self, Percept percept, CellGrid grid, Levers levers) {
     var values = new EnumMap<Feature, Double>(Feature.class);
     for (var feature : Feature.values()) values.put(feature, 0.0);
     var forward = new Facing(self.yaw(), 0).direction();

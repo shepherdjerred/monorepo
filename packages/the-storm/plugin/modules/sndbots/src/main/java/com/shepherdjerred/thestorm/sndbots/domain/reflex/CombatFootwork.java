@@ -3,8 +3,10 @@ package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.AABB;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
@@ -14,7 +16,7 @@ import java.util.Optional;
 public final class CombatFootwork {
   private CombatFootwork() {}
 
-  public static Vec3 steer(VoxelGrid grid, CombatantView self, Vec3 preferred, Vec3 alternative) {
+  public static Vec3 steer(CellGrid grid, CombatantView self, Vec3 preferred, Vec3 alternative) {
     if (safe(grid, self, preferred)) return preferred;
     return safe(grid, self, alternative) ? alternative : Vec3.ZERO;
   }
@@ -66,7 +68,7 @@ public final class CombatFootwork {
    * before a wall would stop it. {@link #safe} only checks the step ahead; knockback goes the other
    * way, and 26 production bot deaths came off edges after a blow.
    */
-  public static boolean dropAlong(VoxelGrid grid, Vec3 feet, Vec3 push, double reach) {
+  public static boolean dropAlong(CellGrid grid, Vec3 feet, Vec3 push, double reach) {
     var along = push.horizontal();
     if (along.isZero()) return false;
     var unit = along.normalized();
@@ -88,7 +90,7 @@ public final class CombatFootwork {
   /**
    * Whether the column at {@code x}, {@code z} has ground within {@link #DROP_DEPTH} of a floor.
    */
-  static boolean grounded(VoxelGrid grid, int x, int floor, int z) {
+  static boolean grounded(CellGrid grid, int x, int floor, int z) {
     for (var y = floor + 1; y > floor - DROP_DEPTH; y--) {
       if (solid(grid, x, y, z)) return true;
     }
@@ -99,12 +101,12 @@ public final class CombatFootwork {
    * A cell that holds a body up. Below the baked map is the void, not the solid wall movement
    * treats every cell outside it as; beside it the wall stands, as nobody walks there.
    */
-  private static boolean solid(VoxelGrid grid, int x, int y, int z) {
+  private static boolean solid(CellGrid grid, int x, int y, int z) {
     return y >= grid.bounds().origin().y() && grid.blocks(x, y, z, VoxelGrid.Layer.MOVEMENT);
   }
 
   /** Whether {@code feet} stand over ground no deeper than {@link #DROP_DEPTH}. */
-  static boolean grounded(VoxelGrid grid, Vec3 feet) {
+  static boolean grounded(CellGrid grid, Vec3 feet) {
     return grounded(grid, cell(feet.x()), cell(feet.y() - 0.1), cell(feet.z()));
   }
 
@@ -114,7 +116,7 @@ public final class CombatFootwork {
    */
   static final int STEP_DOWN = 2;
 
-  public static boolean safe(VoxelGrid grid, CombatantView self, Vec3 heading) {
+  public static boolean safe(CellGrid grid, CombatantView self, Vec3 heading) {
     if (heading.isZero()) return true;
     var delta = heading.horizontal().normalized();
     if (self.onGround() && !stepSupported(grid, self.pos().plus(delta))) {
@@ -124,7 +126,7 @@ public final class CombatFootwork {
   }
 
   /** Whether ground under {@code feet} lies within {@link #STEP_DOWN} of their floor. */
-  private static boolean stepSupported(VoxelGrid grid, Vec3 feet) {
+  private static boolean stepSupported(CellGrid grid, Vec3 feet) {
     var floor = cell(feet.y() - 0.1);
     for (var y = floor; y > floor - 1 - STEP_DOWN; y--) {
       if (solid(grid, cell(feet.x()), y, cell(feet.z()))) return true;
@@ -148,6 +150,19 @@ public final class CombatFootwork {
   private static final double HOP_BODY = AABB.PLAYER_HALF_WIDTH + 0.05;
 
   /**
+   * What a hop has to be safe over.
+   *
+   * @param graph where the map was walkable when it was baked
+   * @param grid what is solid, then or now
+   */
+  public record Terrain(NavGraph graph, CellGrid grid) {}
+
+  /** {@link #safeHop(Terrain, CombatantView, Vec3, long)} on the map as it was baked. */
+  public static boolean safeHop(NavArtifact nav, CombatantView self, Vec3 direction, long now) {
+    return safeHop(new Terrain(nav.graph(), nav.grid()), self, direction, now);
+  }
+
+  /**
    * Whether a sprint jump that keeps steering along {@code direction} stays over baked standable
    * ground with clear headroom: {@link #safeJump}'s certificate over the corridor the flight can
    * cover, rather than every direction a fight could turn it. The body's own line needs headroom
@@ -155,7 +170,7 @@ public final class CombatFootwork {
    * body, so it counts as safe, while an opening or water does not. A straight run along a wall is
    * safe to hop; the full envelope refuses it.
    */
-  public static boolean safeHop(NavArtifact nav, CombatantView self, Vec3 direction, long now) {
+  public static boolean safeHop(Terrain terrain, CombatantView self, Vec3 direction, long now) {
     if (direction.horizontal().isZero() || !launchable(self, now)) return false;
     // A hop launches from the speed the body carries, plus its sprint input and the boost.
     var carried = Math.max(self.vel().horizontal().length(), MovementMotor.SPRINT_SPEED);
@@ -167,8 +182,8 @@ public final class CombatFootwork {
                 self.pos().plus(heading.scale(envelope.radius())),
                 HALF_DIAGONAL + envelope.drift(),
                 self.pos().y() + envelope.rise()))
-        .filter(corridor -> corridor.inside(nav.graph().bounds()))
-        .filter(corridor -> clearCorridor(nav, corridor))
+        .filter(corridor -> corridor.inside(terrain.graph().bounds()))
+        .filter(corridor -> clearCorridor(terrain, corridor))
         .isPresent();
   }
 
@@ -209,7 +224,7 @@ public final class CombatFootwork {
    * The body's own line needs standable ground and headroom for the whole arc; beside it a wall
    * only stops the body, while an opening or water could take it.
    */
-  private static boolean clearCorridor(NavArtifact nav, Corridor corridor) {
+  private static boolean clearCorridor(Terrain terrain, Corridor corridor) {
     var feet = cell(corridor.from().y());
     for (var z = corridor.minZ(); z <= corridor.maxZ(); z++) {
       for (var x = corridor.minX(); x <= corridor.maxX(); x++) {
@@ -218,8 +233,9 @@ public final class CombatFootwork {
         var safe =
             away > corridor.drift()
                 || (away <= HOP_BODY
-                    ? standable(nav, ground) && clearColumn(nav.grid(), ground, corridor.peak())
-                    : standable(nav, ground) || wall(nav.grid(), ground));
+                    ? standable(terrain, ground)
+                        && clearColumn(terrain.grid(), ground, corridor.peak())
+                    : standable(terrain, ground) || wall(terrain.grid(), ground));
         if (!safe) return false;
       }
     }
@@ -227,12 +243,12 @@ public final class CombatFootwork {
   }
 
   /** A baked node on solid support, neither water nor a ladder or vine. */
-  private static boolean standable(NavArtifact nav, BlockPos cell) {
-    var node = nav.graph().nodeAt(cell);
+  private static boolean standable(Terrain terrain, BlockPos cell) {
+    var node = terrain.graph().nodeAt(cell);
     return node.isPresent()
-        && !nav.graph().water().contains(cell)
-        && !nav.graph().climbable(node.getAsInt())
-        && nav.grid().blocks(cell.x(), cell.y() - 1, cell.z(), VoxelGrid.Layer.MOVEMENT);
+        && !terrain.graph().water().contains(cell)
+        && !terrain.graph().climbable(node.getAsInt())
+        && terrain.grid().blocks(cell.x(), cell.y() - 1, cell.z(), VoxelGrid.Layer.MOVEMENT);
   }
 
   /**
@@ -240,7 +256,7 @@ public final class CombatFootwork {
    * hop's apex clears anything lower, so a body drifting over a deck's rail or an island's edge
    * fence comes down on it, or past it over the drop it guards.
    */
-  private static boolean wall(VoxelGrid grid, BlockPos cell) {
+  private static boolean wall(CellGrid grid, BlockPos cell) {
     return grid.blocks(cell.x(), cell.y(), cell.z(), VoxelGrid.Layer.MOVEMENT)
         && grid.blocks(cell.x(), cell.y() + 1, cell.z(), VoxelGrid.Layer.MOVEMENT);
   }
@@ -331,7 +347,7 @@ public final class CombatFootwork {
     return true;
   }
 
-  private static boolean clearColumn(VoxelGrid grid, BlockPos ground, double peakFeet) {
+  private static boolean clearColumn(CellGrid grid, BlockPos ground, double peakFeet) {
     for (var y = ground.y(); y <= cell(peakFeet + AABB.PLAYER_HEIGHT - 1e-6); y++) {
       if (grid.blocks(ground.x(), y, ground.z(), VoxelGrid.Layer.MOVEMENT)) return false;
     }
@@ -351,7 +367,7 @@ public final class CombatFootwork {
     return false;
   }
 
-  private static boolean clearSweep(VoxelGrid grid, Vec3 pos, Vec3 delta) {
+  private static boolean clearSweep(CellGrid grid, Vec3 pos, Vec3 delta) {
     var radius = AABB.PLAYER_HALF_WIDTH - 1e-6;
     var minX = cell(pos.x() + Math.min(0, delta.x()) - radius);
     var maxX = cell(pos.x() + Math.max(0, delta.x()) + radius);

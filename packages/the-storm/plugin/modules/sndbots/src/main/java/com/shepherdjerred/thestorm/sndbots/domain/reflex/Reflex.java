@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.TraversalCosts;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.FallRisk;
@@ -148,13 +149,13 @@ public final class Reflex {
    * without crossing a block.
    */
   public static boolean hitTest(
-      VoxelGrid grid, CombatantView self, Facing look, CombatantView target) {
+      CellGrid grid, CombatantView self, Facing look, CombatantView target) {
     return hitTest(grid, new AttackRay(self, look, target), Weapon.LEGACY);
   }
 
   private record AttackRay(CombatantView self, Facing look, CombatantView target) {}
 
-  private static boolean hitTest(VoxelGrid grid, AttackRay ray, Weapon weapon) {
+  private static boolean hitTest(CellGrid grid, AttackRay ray, Weapon weapon) {
     var eye = ray.self().eye();
     var direction = ray.look().direction();
     var entry = ray.target().box().rayEntry(eye, direction);
@@ -760,11 +761,10 @@ public final class Reflex {
       if (shouldBend(waypoint, index, count, destination)) {
         destination = footwork.bend(destination, walkingApart());
       }
-      destination = WalkSteering.destination(context.grid(), self, waypoint, destination);
+      destination = WalkSteering.destination(context, self, waypoint, destination);
       if (waypoint.hop() == Hop.WALK && footwork.yields(destination)) {
         // Waiting for the teammate ahead: make room for the others while it clears.
-        var push = walkingApart();
-        commands.add(WalkSteering.makeRoom(context.grid(), self, push));
+        commands.add(WalkSteering.makeRoom(context.grid(), self, walkingApart()));
         return;
       }
       var launch = RunHop.launch(context, new RunHop.Run(input, state, index, sprint), destination);
@@ -901,7 +901,7 @@ public final class Reflex {
           duration >= (double) (Long.MAX_VALUE - now - 2)
               ? Long.MAX_VALUE
               : now + (long) Math.ceil(duration) + 2;
-      return FallRisk.damage(waypoint, self, landing) <= self.effectiveHealth() - 1;
+      return context.permits(FallRisk.damage(waypoint, self, landing), self);
     }
 
     private void commitFlight() {

@@ -1,17 +1,19 @@
 package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Archetype;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Quirk;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import java.util.Optional;
 import java.util.Set;
 
 /**
  * What the reflex layer needs that does not change during a life.
  *
- * @param grid the map, for hit tests and bow lines
+ * @param grid the map, for hit tests and bow lines: as it was baked, or as the ground is now
  * @param levers the bot's levers
  * @param loadout where the kit's items sit
  * @param habits the body-level habits its personality shows
@@ -19,28 +21,43 @@ import java.util.Set;
  *     straight run ({@link RunHop}); a body without one never takes an optional jump
  */
 public record ReflexContext(
-    VoxelGrid grid, Levers levers, Loadout loadout, Habits habits, Optional<NavArtifact> nav) {
+    CellGrid grid, Levers levers, Loadout loadout, Habits habits, Optional<NavArtifact> nav) {
 
   public ReflexContext {
     // The layers are the same instances, which BitSet.equals answers without comparing bits.
-    if (nav.isPresent() && !nav.orElseThrow().grid().equals(grid)) {
-      throw new IllegalArgumentException("the reflex grid must be its nav artifact's grid");
+    if (grid instanceof VoxelGrid baked
+        && nav.filter(artifact -> !artifact.grid().equals(baked)).isPresent()) {
+      throw new IllegalArgumentException("a baked reflex grid must be its nav artifact's");
     }
   }
 
   /** A body with no habits. */
-  public ReflexContext(VoxelGrid grid, Levers levers, Loadout loadout) {
+  public ReflexContext(CellGrid grid, Levers levers, Loadout loadout) {
     this(grid, levers, loadout, Habits.NONE);
   }
 
   /** A body with {@code habits} and no certified nav. */
-  public ReflexContext(VoxelGrid grid, Levers levers, Loadout loadout, Habits habits) {
+  public ReflexContext(CellGrid grid, Levers levers, Loadout loadout, Habits habits) {
     this(grid, levers, loadout, habits, Optional.empty());
   }
 
   /** A body on {@code nav}'s map, with {@code habits}. */
   public ReflexContext(NavArtifact nav, Levers levers, Loadout loadout, Habits habits) {
     this(nav.grid(), levers, loadout, habits, Optional.of(nav));
+  }
+
+  /** Whether the ground is read as it is now, rather than as it was baked. */
+  boolean live() {
+    return !(grid instanceof VoxelGrid);
+  }
+
+  /**
+   * Whether {@code self} may take a fall that costs it {@code damage}. On live ground a harmless
+   * one is never refused; on a baked map a body with less than one health left still refuses them
+   * all.
+   */
+  boolean permits(double damage, CombatantView self) {
+    return (live() && damage == 0) || damage <= self.effectiveHealth() - 1;
   }
 
   /**

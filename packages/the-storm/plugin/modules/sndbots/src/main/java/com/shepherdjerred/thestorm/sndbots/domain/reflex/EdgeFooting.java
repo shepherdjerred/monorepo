@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 
 /**
@@ -79,7 +79,7 @@ final class EdgeFooting {
   static final double OPENING_STRAFE = 0.3;
 
   /** The read for {@code self} fighting {@code enemy}; {@code radial} points from self to enemy. */
-  static Read read(VoxelGrid grid, CombatantView self, CombatantView enemy, Vec3 radial) {
+  static Read read(CellGrid grid, CombatantView self, CombatantView enemy, Vec3 radial) {
     var here = self.pos();
     var there = enemy.pos();
     var push = here.minus(there).horizontal();
@@ -116,7 +116,7 @@ final class EdgeFooting {
   private record Reach(double taken, double dealt) {}
 
   /** How good a place {@code at} is to trade blows with an enemy at {@code enemy} from. */
-  private static int score(VoxelGrid grid, Vec3 at, Vec3 enemy, Reach reach) {
+  private static int score(CellGrid grid, Vec3 at, Vec3 enemy, Reach reach) {
     if (!CombatFootwork.grounded(grid, at)) return OFF_GROUND;
     var push = at.minus(enemy).horizontal();
     var score = 0;

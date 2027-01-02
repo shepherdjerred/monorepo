@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Perception;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
@@ -214,7 +214,7 @@ public record ReflexInput(
    * Refreshes a previously visible target, and every perceived enemy, only while the current sight
    * line remains clear. The perceived enemies are re-ordered nearest first by where they stand now.
    */
-  public ReflexInput fresh(VoxelGrid grid) {
+  public ReflexInput fresh(CellGrid grid) {
     return new ReflexInput(
         self,
         snapshot,
@@ -228,7 +228,7 @@ public record ReflexInput(
         threat);
   }
 
-  private Optional<CombatantView> fresh(CombatantView seen, VoxelGrid grid) {
+  private Optional<CombatantView> fresh(CombatantView seen, CellGrid grid) {
     // A killstreak creature is fought where it stands this tick, like a player.
     return snapshot
         .combatant(seen.id())

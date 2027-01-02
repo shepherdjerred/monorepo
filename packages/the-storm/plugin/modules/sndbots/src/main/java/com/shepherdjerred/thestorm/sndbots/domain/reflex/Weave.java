@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Stimulus;
@@ -63,7 +63,7 @@ final class Weave {
    * @param archer the archer charged
    * @param reactionTicks how long the body takes to react to a shot
    */
-  record Leg(VoxelGrid grid, ReflexInput input, CombatantView archer, int reactionTicks) {}
+  record Leg(CellGrid grid, ReflexInput input, CombatantView archer, int reactionTicks) {}
 
   /** The state for this tick's leg: flipped when due ({@link #legs}), then kept off a drop. */
   static ReflexState leg(Leg leg, ReflexState state, RandomGenerator random) {
@@ -98,7 +98,7 @@ final class Weave {
    * The side the leg runs to: the state's, when a step that way is safe ({@link
    * CombatFootwork#safe}: supported ground ahead, never towards a drop), else the other.
    */
-  static int side(VoxelGrid grid, CombatantView self, Vec3 radial, int strafeDir) {
+  static int side(CellGrid grid, CombatantView self, Vec3 radial, int strafeDir) {
     return CombatFootwork.safe(grid, self, step(radial, strafeDir)) ? strafeDir : -strafeDir;
   }
 

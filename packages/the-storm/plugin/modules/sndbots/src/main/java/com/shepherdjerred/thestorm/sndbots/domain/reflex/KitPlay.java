@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.KitMove;
@@ -47,7 +47,7 @@ public final class KitPlay {
    * tick a moment comes; {@code grid} is the map an aimed throw is checked against.
    */
   public static Optional<BodyCommand.UseKit> choose(
-      Loadout.KitItem item, ReflexInput input, int waypointIndex, Optional<VoxelGrid> grid) {
+      Loadout.KitItem item, ReflexInput input, int waypointIndex, Optional<CellGrid> grid) {
     return choose(item, input, waypointIndex, new Means(grid, KitTiming.prompt()));
   }
 
@@ -57,7 +57,7 @@ public final class KitPlay {
    * @param grid the map an aimed throw or a launch is checked against, if known
    * @param timing how promptly it notices a moment and how true it throws
    */
-  public record Means(Optional<VoxelGrid> grid, KitTiming timing) {}
+  public record Means(Optional<CellGrid> grid, KitTiming timing) {}
 
   /**
    * The command that uses {@code item} now, if this is the moment for it and the bot notices it

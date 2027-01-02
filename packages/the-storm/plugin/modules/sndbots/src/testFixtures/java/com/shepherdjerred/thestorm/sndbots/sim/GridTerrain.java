@@ -128,7 +128,8 @@ final class GridTerrain implements MovementSafety.Terrain {
 
   @Override
   public boolean grounded(Vec3 feet) {
-    return corners(feet, FOOTPRINT).stream().anyMatch(corner -> supportAt(corner, EPSILON, false));
+    return stands(blocks, feet)
+        || corners(feet, FOOTPRINT).stream().anyMatch(corner -> supportAt(corner, EPSILON, false));
   }
 
   private static List<Vec3> corners(Vec3 feet, double reach) {

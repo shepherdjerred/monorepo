@@ -63,6 +63,32 @@ final class LongWallTest {
     assertThat(trip.searches(200)).isLessThan(200);
   }
 
+  /** Mazes in which bodies once held on to places they could not get to and toured the map. */
+  @Tag("simulation")
+  @ParameterizedTest
+  @CsvSource({"20,40,6", "45,40,59", "80,25,30"})
+  void aBodyInAMazeGetsToItsPostAndStaysThere(int walls, int longest, int seed) {
+    var random = new Random(seed);
+    var world = TestBlocks.ground(100, 9, FLOOR);
+    for (var wall = 0; wall < walls; wall++) {
+      var x = random.nextInt(100);
+      var z = random.nextInt(100);
+      var length = 5 + random.nextInt(longest);
+      var far =
+          random.nextBoolean() ? at(Math.min(99, x + length), z) : at(x, Math.min(99, z + length));
+      world.fill(at(x, z), far.offset(0, 3, 0), BlockShape.FULL);
+    }
+    var from = at(random.nextInt(100), random.nextInt(100));
+    var post = at(random.nextInt(100), random.nextInt(100)).feet();
+    var trip = new Expedition(world, from, seed, true);
+    var near = 0;
+    for (var thought = 0; thought < 400; thought++) {
+      trip.walk(Expedition.straight(trip.feet, post), 0.28);
+      if (trip.feet.distance(post) <= 2) near++;
+    }
+    assertThat(near).as("of 400 thoughts, at %s", trip.feet).isGreaterThan(200);
+  }
+
   private static TestBlocks tangle(Random random, int walls) {
     var world = TestBlocks.ground(80, 9, FLOOR);
     for (var wall = 0; wall < walls; wall++) {
@@ -105,6 +131,19 @@ final class LongWallTest {
     var path = new LocalSearch(world).find(world, request);
     assertThat(path.outcome()).isEqualTo(LivePath.Outcome.PARTIAL);
     assertThat(path.effort().shutIn()).isFalse();
+  }
+
+  @Tag("simulation")
+  @ParameterizedTest
+  @CsvSource({"20,2,false", "30,2,false", "35,2,false", "40,2,false", "35,4,false", "35,8,true"})
+  void aPilotLeadsItsBodyRoundALongWallToAnEnemyThatMoves(int half, int swing, boolean large) {
+    for (var bot = 0; bot < 8; bot++) {
+      var trip = new Expedition(walled(half), at(45, 50), bot, large);
+      var there =
+          trip.arrives(
+              tick -> at(62, 50 + (int) (swing * Math.sin(2 * Math.PI * tick / 80))).feet(), 2400);
+      assertThat(there).as("bot %d, at %s", bot, trip.feet).isTrue();
+    }
   }
 
   @Test

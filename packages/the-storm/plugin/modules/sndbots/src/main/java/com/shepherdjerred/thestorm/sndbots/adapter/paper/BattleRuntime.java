@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.sndbots.adapter.content.SndBotsConfig;
 import com.shepherdjerred.thestorm.sndbots.app.BotProfile;
 import com.shepherdjerred.thestorm.sndbots.app.DecisionGate;
 import com.shepherdjerred.thestorm.sndbots.app.Director;
+import com.shepherdjerred.thestorm.sndbots.app.Doctrine;
 import com.shepherdjerred.thestorm.sndbots.app.Governor;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkStats;
@@ -19,6 +20,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.FrontDealer;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Pilots;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.director.Rating;
@@ -126,7 +128,7 @@ final class BattleRuntime implements BattleBots.Battle {
         new BattleDriver(
             new BattleDriver.Parts(
                 new BattleDriver.Minds(
-                    loop, new DecisionGate(config.think().maxDecisionAgeTicks())),
+                    loop, new DecisionGate(config.think().maxDecisionAgeTicks()), this::ground),
                 new BattleDriver.Limbs(
                     parts.bodies(),
                     new BodyDriver(
@@ -146,7 +148,8 @@ final class BattleRuntime implements BattleBots.Battle {
     var chunks = BattleField.cells(survey.field());
     chunks.forEach(cell -> tickets.hold(world, cell.x(), cell.z()));
     context.plugin().getServer().getPluginManager().registerEvents(stimuli, context.plugin());
-    loop.beginMatch(session.seed(), survey.nav(), Optional.of(dealer));
+    loop.beginMatch(
+        session.seed(), survey.nav(), new Doctrine(Optional.of(dealer), new Pilots(this::ground)));
     clock = context.scheduler().repeatOnMainThread(TICK, TICK, this::tick);
     // Last, so that its listener cannot be left behind by something else that fails to start.
     feed =
@@ -361,7 +364,11 @@ final class BattleRuntime implements BattleBots.Battle {
 
   /** What the battlefield is made of now. Any thread may ask, once for each thing it works out. */
   Supplier<BlockView> blocks() {
-    return feed::now;
+    return this::ground;
+  }
+
+  private BlockView ground() {
+    return feed.now();
   }
 
   /** The battle as a live match without bombs, which is how perception reads any fight. */

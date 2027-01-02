@@ -21,7 +21,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.team.RetakeAdmission;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SharedSighting;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
-import com.shepherdjerred.thestorm.sndbots.domain.team.SlotDealer;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SlotFit;
 import com.shepherdjerred.thestorm.sndbots.domain.team.TeamBrain;
 import com.shepherdjerred.thestorm.sndbots.domain.team.TeamCallouts;
@@ -138,11 +137,11 @@ public final class ThinkLoop {
 
   /** Starts thinking for a match on {@code nav}; forgets every bot of the previous match. */
   public void beginMatch(long seed, NavArtifact nav) {
-    beginMatch(seed, nav, Optional.empty());
+    beginMatch(seed, nav, Doctrine.BOMBS);
   }
 
-  /** {@link #beginMatch(long, NavArtifact)}, with teams positioned by {@code dealer} if given. */
-  public void beginMatch(long seed, NavArtifact nav, Optional<SlotDealer> dealer) {
+  /** {@link #beginMatch(long, NavArtifact)}, with its teams led by {@code doctrine}. */
+  public void beginMatch(long seed, NavArtifact nav, Doctrine doctrine) {
     sensors.clear();
     reports.clear();
     deliveredReports.clear();
@@ -156,7 +155,7 @@ public final class ThinkLoop {
     inbox.set(null);
     outbox.set(DecisionBoard.EMPTY);
     unhelped = Set.of();
-    match = ThinkMatch.begin(generation.incrementAndGet(), seed, nav, dealer);
+    match = ThinkMatch.begin(generation.incrementAndGet(), seed, nav, doctrine);
   }
 
   /** The teams whose bots neither support nor escort their humans this match (a bot cheat). */
@@ -1017,7 +1016,7 @@ public final class ThinkLoop {
                       members,
                       affinities,
                       !unhelped.contains(team.board.team())),
-                  current.dealer())));
+                  current.doctrine().dealer())));
     }
 
     private boolean retakeInvalidated(Team team, WorldSnapshot snapshot) {
@@ -1208,7 +1207,8 @@ public final class ThinkLoop {
                 situation,
                 mind.tacticsContext.withWorkspace(workspace),
                 randomFor(cycle.current(), id, cycle.tick() + 2));
-        return new Proposal(mind, thought);
+        var led = cycle.current().doctrine().ways().lead(thought, situation);
+        return new Proposal(mind, thought.withDecision(led));
       } finally {
         measurement.close();
       }

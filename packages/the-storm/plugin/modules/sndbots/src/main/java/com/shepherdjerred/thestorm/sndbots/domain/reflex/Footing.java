@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import java.util.Optional;
 
 /**
@@ -22,13 +22,13 @@ final class Footing {
   private Footing() {}
 
   /** Whether a body standing at {@code feet} has a floor under it, inside the map. */
-  static boolean floorAt(VoxelGrid grid, BlockPos feet) {
+  static boolean floorAt(CellGrid grid, BlockPos feet) {
     var below = feet.down();
     return grid.bounds().contains(below) && grid.blocksMovement(below);
   }
 
   /** Whether {@code feet} and the {@code height} - 1 cells over it are open, inside the map. */
-  static boolean open(VoxelGrid grid, BlockPos feet, int height) {
+  static boolean open(CellGrid grid, BlockPos feet, int height) {
     for (var dy = 0; dy < height; dy++) {
       var cell = feet.offset(0, dy, 0);
       if (!grid.bounds().contains(cell) || grid.blocksMovement(cell)) {
@@ -39,12 +39,12 @@ final class Footing {
   }
 
   /** Whether a body can stand at {@code feet}. */
-  static boolean standable(VoxelGrid grid, BlockPos feet) {
+  static boolean standable(CellGrid grid, BlockPos feet) {
     return floorAt(grid, feet) && open(grid, feet, BODY);
   }
 
   /** The floor a body falling from {@code column} comes down on within {@code drop}, if any. */
-  static Optional<BlockPos> landing(VoxelGrid grid, BlockPos column, int drop) {
+  static Optional<BlockPos> landing(CellGrid grid, BlockPos column, int drop) {
     for (var down = 0; down <= drop; down++) {
       var feet = column.offset(0, -down, 0);
       if (!grid.bounds().contains(feet) || grid.blocksMovement(feet)) {
@@ -61,7 +61,7 @@ final class Footing {
    * Whether a body can stand at {@code from} and walk a straight line from there to {@code to}:
    * every column on the way has a floor at most a step above or below the last.
    */
-  static boolean wholeGround(VoxelGrid grid, Vec3 from, Vec3 to) {
+  static boolean wholeGround(CellGrid grid, Vec3 from, Vec3 to) {
     var level = BlockPos.of(from);
     if (!standable(grid, level)) {
       return false;

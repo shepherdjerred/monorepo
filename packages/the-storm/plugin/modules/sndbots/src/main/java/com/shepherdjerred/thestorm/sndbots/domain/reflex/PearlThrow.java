@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Stance;
@@ -123,7 +123,7 @@ public final class PearlThrow {
    * enemy's feet.
    */
   private static List<Vec3> spots(
-      ReflexInput input, int waypointIndex, Optional<CombatantView> close, VoxelGrid grid) {
+      ReflexInput input, int waypointIndex, Optional<CombatantView> close, CellGrid grid) {
     var spots = new ArrayList<Vec3>();
     var waypoints = input.decision().waypoints();
     for (var i = waypoints.size() - 1; i >= Math.max(0, waypointIndex); i--) {
@@ -193,7 +193,7 @@ public final class PearlThrow {
    * pearl then comes down safely beside it; the pearl is followed both as thrown and as carrying
    * the bot's own run.
    */
-  static Optional<Vec3> aimAt(VoxelGrid grid, CombatantView self, Vec3 spot, KitTiming timing) {
+  static Optional<Vec3> aimAt(CellGrid grid, CombatantView self, Vec3 spot, KitTiming timing) {
     var eye = self.eye();
     var aim = PearlFlight.aim(eye, spot);
     if (aim.isEmpty()) {

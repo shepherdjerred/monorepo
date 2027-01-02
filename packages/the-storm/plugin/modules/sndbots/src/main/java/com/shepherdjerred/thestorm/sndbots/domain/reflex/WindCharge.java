@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.KitMove;
@@ -81,7 +81,7 @@ public final class WindCharge {
 
   /** Where to burst the charge in a fight with {@code enemy}, if anywhere. */
   private static Optional<Vec3> against(
-      KitMove move, CombatantView self, CombatantView enemy, VoxelGrid grid) {
+      KitMove move, CombatantView self, CombatantView enemy, CellGrid grid) {
     var distance = self.pos().horizontalDistance(enemy.pos());
     var flat = enemy.pos().minus(self.pos()).horizontal();
     if (flat.isZero()) {
@@ -108,7 +108,7 @@ public final class WindCharge {
 
   /** A mace kit's launches: straight up over an enemy at hand, or a leap at one a run away. */
   private static Optional<Vec3> mace(
-      KitMove move, CombatantView self, CombatantView enemy, VoxelGrid grid) {
+      KitMove move, CombatantView self, CombatantView enemy, CellGrid grid) {
     var distance = self.pos().horizontalDistance(enemy.pos());
     if (distance <= CONTACT) {
       return launchPad(grid, self.pos())
@@ -131,7 +131,7 @@ public final class WindCharge {
   }
 
   /** A climb: the next waypoint is above a jump, and the ground around the feet bears a launch. */
-  private static Optional<Vec3> climb(ReflexInput input, int index, VoxelGrid grid) {
+  private static Optional<Vec3> climb(ReflexInput input, int index, CellGrid grid) {
     var self = input.self();
     var waypoints = input.decision().waypoints();
     var above = index < waypoints.size() && waypoints.get(index).pos().y() > self.pos().y() + 1;
@@ -144,7 +144,7 @@ public final class WindCharge {
    * Whether a straight-up launch from {@code feet} comes down safely: the 3 by 3 floor around it is
    * whole and there is {@link #HEADROOM} above each of its columns.
    */
-  public static boolean launchPad(VoxelGrid grid, Vec3 feet) {
+  public static boolean launchPad(CellGrid grid, Vec3 feet) {
     var base = BlockPos.of(feet);
     for (var dx = -1; dx <= 1; dx++) {
       for (var dz = -1; dz <= 1; dz++) {
@@ -158,11 +158,11 @@ public final class WindCharge {
   }
 
   /** Whether a launch from {@code feet} along {@code direction} flies and lands safely. */
-  static boolean flightClear(VoxelGrid grid, Vec3 feet, Vec3 direction) {
+  static boolean flightClear(CellGrid grid, Vec3 feet, Vec3 direction) {
     return flightClear(grid, feet, direction, FLIGHT);
   }
 
-  private static boolean flightClear(VoxelGrid grid, Vec3 feet, Vec3 direction, int blocks) {
+  private static boolean flightClear(CellGrid grid, Vec3 feet, Vec3 direction, int blocks) {
     var base = BlockPos.of(feet);
     if (!Footing.open(grid, base, HEADROOM)) {
       return false;
@@ -178,7 +178,7 @@ public final class WindCharge {
   }
 
   /** Whether the bot can take a shove's backwash: the ground behind it holds for two blocks. */
-  static boolean standsFirm(VoxelGrid grid, Vec3 feet, Vec3 back) {
+  static boolean standsFirm(CellGrid grid, Vec3 feet, Vec3 back) {
     var base = BlockPos.of(feet);
     for (var step = 1; step <= 2; step++) {
       var over = BlockPos.of(feet.plus(back.scale(step)));
@@ -194,7 +194,7 @@ public final class WindCharge {
   }
 
   /** Whether a long drop or the void lies within {@link #LEDGE_BEHIND} behind {@code feet}. */
-  static boolean ledgeBehind(VoxelGrid grid, Vec3 feet, Vec3 away) {
+  static boolean ledgeBehind(CellGrid grid, Vec3 feet, Vec3 away) {
     var base = BlockPos.of(feet);
     for (var step = 1; step <= LEDGE_BEHIND; step++) {
       var over = BlockPos.of(feet.plus(away.scale(step)));
@@ -210,7 +210,7 @@ public final class WindCharge {
   }
 
   /** Whether nothing stops a fall from {@code column} for {@link #LEDGE_DROP} blocks. */
-  private static boolean deepFall(VoxelGrid grid, BlockPos column) {
+  private static boolean deepFall(CellGrid grid, BlockPos column) {
     for (var down = 1; down <= LEDGE_DROP; down++) {
       var cell = column.offset(0, -down, 0);
       if (!grid.bounds().contains(cell)) {
