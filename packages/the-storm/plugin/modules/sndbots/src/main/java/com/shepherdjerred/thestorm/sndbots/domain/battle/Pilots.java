@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.live.BlockWork;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Errand;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Pilot;
@@ -12,6 +13,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.tactics.Thought;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.Wayfinder;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
@@ -36,6 +38,9 @@ public final class Pilots implements Wayfinder {
    * to its post but not to an enemy beside that.
    */
   private static final double THERE = 1;
+
+  /** A way that ends this near the player a bot goes along with leads to its place by them. */
+  private static final double BY_THEM = 9;
 
   /**
    * What leading the bots has come to.
@@ -99,14 +104,22 @@ public final class Pilots implements Wayfinder {
 
   /**
    * The way to where a bot is sent. If that cannot be walked to it goes to its post instead, and
-   * only for that may it dig: nobody tunnels after an enemy.
+   * only for that may it dig: nobody tunnels after an enemy. One that goes along with a player
+   * stays as near them as it can, and digs only if it is the one who is cut off.
    */
   private Thought go(Pilot pilot, Sent sent, Thought thought, Situation situation) {
     var decision = thought.decision();
-    var post = situation.slot().map(Slot::pos).map(Errand::new);
+    var post = post(situation).map(Errand::new);
     var onFoot = scene(decision, situation, false);
+    var digs =
+        leader(situation).isEmpty()
+            || (pilot.atALoss(sent.errand(), onFoot)
+                && situation
+                    .slot()
+                    .filter(slot -> pilot.atALoss(new Errand(slot.pos()), onFoot))
+                    .isPresent());
     if (sent.home() || post.isEmpty()) {
-      var scene = sent.home() ? scene(decision, situation, true) : onFoot;
+      var scene = scene(decision, situation, digs && sent.home());
       return by(pilot.lead(sent.errand(), scene), thought);
     }
     if (!pilot.atALoss(sent.errand(), onFoot)) {
@@ -115,7 +128,7 @@ public final class Pilots implements Wayfinder {
       pilot.rest();
     }
     return by(
-        pilot.lead(post.orElseThrow(), scene(decision, situation, true)),
+        pilot.lead(post.orElseThrow(), scene(decision, situation, digs)),
         thought.cutOff(sent.errand().end(), situation.now()));
   }
 
@@ -166,6 +179,21 @@ public final class Pilots implements Wayfinder {
         .pilot();
   }
 
+  /** The living player the bot goes along with, if it does. */
+  private static Optional<CombatantView> leader(Situation situation) {
+    return situation
+        .slot()
+        .filter(Slot::led)
+        .flatMap(Slot::buddy)
+        .flatMap(situation.snapshot()::combatant)
+        .filter(CombatantView::alive);
+  }
+
+  /** Where a bot belongs: by the player it goes along with, or where its slot is. */
+  private static Optional<Vec3> post(Situation situation) {
+    return leader(situation).map(CombatantView::pos).or(() -> situation.slot().map(Slot::pos));
+  }
+
   /**
    * Where a bot is being sent. One whose tactics are at a loss on their map is sent to its post:
    * the steps they have it take to get back onto the map lead nowhere once the ground has changed.
@@ -178,12 +206,13 @@ public final class Pilots implements Wayfinder {
         decision.option() == Option.RECOVER
             || decision.routeFailure().isPresent()
             || thought.trace().movement().recovery() != DecisionTrace.Recovery.NONE;
-    var post = situation.slot().map(Slot::pos);
+    var post = post(situation);
+    var near = leader(situation).isPresent() ? BY_THEM : THERE;
     if (lost) return post.map(Errand::new).map(errand -> new Sent(errand, true));
     return Optional.of(decision.waypoints())
         .filter(way -> !way.isEmpty())
         .map(way -> way.getLast().pos())
         .map(end ->
-            new Sent(new Errand(end), post.filter(at -> at.distance(end) <= THERE).isPresent()));
+            new Sent(new Errand(end), post.filter(at -> at.distance(end) <= near).isPresent()));
   }
 }
