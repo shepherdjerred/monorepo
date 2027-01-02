@@ -3,9 +3,11 @@ import { expect } from "vitest";
 import { test } from "#e2e/fixtures.ts";
 import { disconnectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
 import {
+  buyHook,
   carried,
   farEdge,
   feelVelocity,
+  fund,
   gap,
   health,
   hold,
@@ -23,6 +25,7 @@ import {
   useAt,
   y,
 } from "./support.ts";
+import { press, watchDialogs } from "./dialog.ts";
 
 test("natural glass gives Skyglass, and glass a player placed does not", async ({
   bot,
@@ -209,6 +212,50 @@ test("Skylands shortens rockets, rests them for five seconds and wears elytra fa
   expect(next - used).toBeLessThan(8000);
 }, 180_000);
 
+test("the Skywright at the World Gate talks and trades", async ({
+  bot,
+  rcon,
+}) => {
+  const player = bot.username;
+  const body = "@e[tag=thestorm_npc_skywright,limit=1]";
+  await rcon.command(`minecraft:gamemode survival ${player}`);
+  await fund(rcon, player);
+  await rcon.command(`minecraft:tp ${player} 29.5 72 117.5`);
+  const home = new Vec3(31.5, 72, 117.5);
+  const skywright = () =>
+    Object.values(bot.entities).find(
+      (entity) =>
+        entity !== bot.entity &&
+        entity.type === "player" &&
+        entity.position.distanceTo(home) < 1,
+    );
+  await waitUntil(
+    "the Skywright stands at the World Gate",
+    () => skywright() !== undefined,
+    30_000,
+  );
+  expect(await rcon.command(`data get entity ${body} CustomName`)).toContain(
+    '"Skywright"',
+  );
+  const entity = skywright();
+  if (entity === undefined) throw new Error("The Skywright went away");
+
+  // A click opens the talk, and its first button opens the trades.
+  const shown = watchDialogs(bot);
+  await bot.activateEntity(entity);
+  const opened = new Promise((resolve) => {
+    bot.once("windowOpen", resolve);
+  });
+  await press(bot, shown, "Show me your trades");
+  await opened;
+  await buyHook(rcon, bot);
+  for (const paid of ["iron_ingot", "string"]) {
+    expect(
+      await rcon.command(`minecraft:clear ${player} minecraft:${paid} 0`),
+    ).toBe(`No items were found on player ${player}`);
+  }
+}, 120_000);
+
 // Last, because a restart moves the server to other ports.
 test("Skylands items: trade, hook, charm, and bridges across a restart", async ({
   bot,
@@ -228,16 +275,9 @@ test("Skylands items: trade, hook, charm, and bridges across a restart", async (
   await stand(rcon, bot, nearBank);
 
   // The Skywright gives one charm, once, and takes exact goods for a hook.
-  await rcon.command(`minecraft:clear ${player}`);
-  await rcon.command(`skygear give ${player} skyglass 10`);
-  await rcon.command(`minecraft:give ${player} minecraft:iron_ingot 6`);
-  await rcon.command(`minecraft:give ${player} minecraft:string 8`);
+  await fund(rcon, player);
   await openTrades(rcon, bot);
-  await expect.poll(() => carried(rcon, player, "wind_charm")).toBe(1);
-  // The third trade: the first grappling hook.
-  await bot.clickWindow(12, 0, 0);
-  await expect.poll(() => carried(rcon, player, "grappling_hook_1")).toBe(1);
-  expect(await carried(rcon, player, "skyglass")).toBe(2);
+  await buyHook(rcon, bot);
   // There is nothing left to pay a second one with.
   await bot.clickWindow(12, 0, 0);
   // Opening the trades again waits for that click, and gives no second charm.

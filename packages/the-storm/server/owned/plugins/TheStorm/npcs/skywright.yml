@@ -1,0 +1,36 @@
+# The Skywright trades Skyglass for ways to cross the sky. They stand beside the World Gate.
+places: {}
+skins: {}
+schedules: {}
+dialogues:
+  skywright:
+    title: Skywright
+    start: greet
+    nodes:
+      greet:
+        text: Bring me Skyglass from the islands, and I will help you cross the sky. Your first Wind Charm is free.
+        next: none
+        options:
+          - label: Show me your trades
+            then: action:skygear.trade
+          - label: Goodbye
+            then: close
+npcs:
+  skywright:
+    name: Skywright
+    description: Trades Skyglass for ways to cross the sky
+    skin: vanilla:wide/efe
+    home:
+      world: minecraft:overworld
+      x: 31.5
+      y: 72.0
+      z: 117.5
+      yaw: 90.0
+      pitch: 0.0
+    pose: standing
+    roles: [shopkeeper]
+    schedule: none
+    dialogue: skywright
+    trainer: none
+    activeWhen: always
+    mount: none
