@@ -640,7 +640,10 @@ describe("workspace markup and database lint coverage", () => {
       "html-validate --max-warnings 0 index.html",
       "index.html",
       "html",
-      { covered: ["HTML Validate"], uncovered: [] },
+      {
+        covered: ["HTML Validate", "check-html-lint"],
+        uncovered: ["check-html-lint"],
+      },
     ],
     [
       "uvx --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations",
@@ -674,6 +677,27 @@ describe("workspace markup and database lint coverage", () => {
       ).toEqual([...expected.uncovered]);
     },
   );
+
+  test("credits HTML Validate alongside root check-html-lint for named HTML targets", () => {
+    const withCommand = {
+      ...context,
+      workspace: () => ({
+        dir: "packages/app",
+        commands: ["html-validate --max-warnings 0 index.html"],
+      }),
+    };
+    expect(
+      toolsReaching("packages/app/index.html", "html", "lint", withCommand),
+    ).toEqual(["HTML Validate", "check-html-lint"]);
+    expect(
+      toolsReaching(
+        "packages/app/uncovered/index.html",
+        "html",
+        "lint",
+        withCommand,
+      ),
+    ).toEqual(["check-html-lint"]);
+  });
 
   test("credits Helm only for metadata staged by chart lint", () => {
     const chart = "packages/homelab/src/cdk8s/helm/support/Chart.yaml";
@@ -876,7 +900,9 @@ describe("owners", () => {
     ).toEqual(["gofumpt, goimports (golangci-lint fmt)"]);
     expect(toolsReaching("a.png", undefined, "lint", context)).toEqual([]);
   });
+});
 
+describe("unwiredRootTools", () => {
   test("root tools must be wired into VERIFY_TASKS", () => {
     const scripts = {
       "format:check": "oxfmt --check .",
@@ -894,8 +920,9 @@ describe("owners", () => {
       "check-yaml-lint": "x",
       "check-css-lint": "x",
       "check-js-lint": "x",
+      "check-html-lint": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(18);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(19);
   });
 });

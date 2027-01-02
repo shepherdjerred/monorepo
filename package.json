@@ -42,6 +42,7 @@
     "check-yaml-lint": "bun scripts/checks/yaml/check-yaml-lint.ts",
     "check-css-lint": "bun scripts/checks/css/check-css-lint.ts",
     "check-js-lint": "bun scripts/checks/js/check-js-lint.ts",
+    "check-html-lint": "bun scripts/checks/html/check-html-lint.ts",
     "shfmt": "bun scripts/tools/shfmt.ts",
     "check-shell-strict-mode": "bun scripts/checks/shell/check-shell-strict-mode.ts",
     "psscriptanalyzer": "bun scripts/tools/psscriptanalyzer.ts",

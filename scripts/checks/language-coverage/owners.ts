@@ -24,6 +24,7 @@ import { isSwiftFormatCandidate } from "../../lib/tracked-files.ts";
 import { isPythonScript } from "../../tools/python-scripts.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
 import { isCssLintCandidate } from "../css/check-css-lint.ts";
+import { isHtmlLintCandidate } from "../html/check-html-lint.ts";
 import { isJsLintCandidate } from "../js/check-js-lint.ts";
 import { isXmlWellformedCandidate } from "../xml/check-xml-wellformed.ts";
 import { isYamlLintCandidate } from "../yaml/check-yaml-lint.ts";
@@ -375,6 +376,10 @@ export const TOOLS: readonly Tool[] = [
   ),
   rootTool(["check-js-lint", "lint", ["javascript"], "check-js-lint"], (path) =>
     isJsLintCandidate(path),
+  ),
+  rootTool(
+    ["check-html-lint", "lint", ["html", "astro"], "check-html-lint"],
+    (path) => isHtmlLintCandidate(path),
   ),
 ];
 

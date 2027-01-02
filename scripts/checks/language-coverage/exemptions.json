@@ -223,13 +223,6 @@
     }
   ],
   "gaps": {
-    "astro|lint": {
-      "closes": "A2, D-W5: lint every Astro workspace through oxlint-run",
-      "files": {
-        "packages/astro-opengraph-images": 10,
-        "packages/webring": 10
-      }
-    },
     "c-family|format": {
       "closes": "D-W3: clang-format",
       "files": {
@@ -281,48 +274,6 @@
       "files": {
         "packages/dotfiles": 5,
         "packages/dotfiles-windows": 4
-      }
-    },
-    "html|lint": {
-      "closes": "D-W5: html-validate",
-      "files": {
-        "packages/alert-dashboard": 1,
-        "packages/analytics": 1,
-        "packages/antispam": 1,
-        "packages/arcade/packages/frontend": 1,
-        "packages/artifacts": 1,
-        "packages/better-skill-capped": 2,
-        "packages/charts": 1,
-        "packages/ci-cache": 1,
-        "packages/console-ui": 1,
-        "packages/cooklang-rich-preview": 1,
-        "packages/cross-compilers-site": 1,
-        "packages/delivery": 1,
-        "packages/errors": 1,
-        "packages/experiments": 1,
-        "packages/feeds": 1,
-        "packages/finance": 1,
-        "packages/flags": 1,
-        "packages/glitter": 1,
-        "packages/golink": 1,
-        "packages/homelab": 5,
-        "packages/homelab/images/caddy-s3proxy/plugin": 1,
-        "packages/iris-web": 1,
-        "packages/mail": 1,
-        "packages/media": 1,
-        "packages/orange": 1,
-        "packages/pr-fleet-controller/packages/web": 1,
-        "packages/resume": 2,
-        "packages/scout-for-lol/packages/app": 1,
-        "packages/scout-for-lol/packages/frontend": 1,
-        "packages/statically-typed": 2,
-        "packages/storm-account": 1,
-        "packages/storm-forum": 1,
-        "packages/storm-livemap": 1,
-        "packages/streambot": 1,
-        "packages/tasknotes-web": 1,
-        "packages/test-engine": 1,
-        "packages/tracker": 1
       }
     },
     "java|format": {

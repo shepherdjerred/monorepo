@@ -90,22 +90,30 @@
         margin-right: 6px;
         vertical-align: middle;
       }
+      .legend {
+        margin-top: 6px;
+      }
+      .legend-dot-group {
+        background: #f4c542;
+        border: 2px solid #333;
+      }
+      .legend-dot-person {
+        background: #4a90e2;
+        margin-left: 10px;
+      }
+      .controls-hint {
+        color: #888;
+        font-size: 11px;
+        margin-top: 6px;
+      }
     </style>
   </head>
   <body>
     <div class="controls">
       <strong>Glitter</strong>
-      <div style="margin-top: 6px">
-        <span
-          class="legend-dot"
-          style="background: #f4c542; border: 2px solid #333"
-        ></span
-        >group
-        <span
-          class="legend-dot"
-          style="background: #4a90e2; margin-left: 10px"
-        ></span
-        >person
+      <div class="legend">
+        <span class="legend-dot legend-dot-group"></span>group
+        <span class="legend-dot legend-dot-person"></span>person
       </div>
       <label
         >charge
@@ -116,9 +124,7 @@
         <input id="dist" type="range" min="20" max="200" value="70"
       /></label>
       <label><input id="labels" type="checkbox" checked /> edge labels</label>
-      <div style="color: #888; font-size: 11px; margin-top: 6px">
-        drag nodes • scroll to zoom
-      </div>
+      <div class="controls-hint">drag nodes • scroll to zoom</div>
     </div>
     <svg id="chart"></svg>
 
