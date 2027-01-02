@@ -1,0 +1,13 @@
+# Command catalog for the war module: automaton wars.
+commands:
+  - name: battle
+    category: staff
+    audience: staff
+    summary: "Fight a demo war for a town beside automatons."
+    usage:
+      - syntax: "/battle demo attack|defend [size] [gear]"
+        does: "Start a demo war and join a side. Size is 50 to 200 automatons a side; gear is none, leather, copper, iron, diamond or mixed."
+      - syntax: "/battle demo watch [size] [gear]"
+        does: "Start a demo war between automatons and watch it."
+      - syntax: "/battle demo stop"
+        does: "End the demo war."
