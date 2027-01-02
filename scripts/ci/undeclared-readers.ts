@@ -126,6 +126,15 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
+    // The shop and quest prices the Item prices pages show.
+    input: "packages/the-storm/server/owned/plugins/TheStorm/shops/",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
+    input: "packages/the-storm/server/owned/plugins/TheStorm/quests/",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     // Cargo path dependency. A workspace edge would make the services' browser
     // suites build Rust, which the Playwright image cannot.
     input: "packages/otel-rust/",
