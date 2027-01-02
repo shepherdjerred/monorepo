@@ -28,6 +28,7 @@ final class LandCheck {
   static Report run(Isles isles) {
     var check = new LandCheck(isles);
     check.count();
+    check.villages();
     check.reach();
     check.sample();
     return check.out;
@@ -47,6 +48,18 @@ final class LandCheck {
       var had = draft.had(k);
       out.fact(had + " " + k.slug());
       out.require(had >= k.count().wanted(), "Only " + had + " " + k.slug());
+    }
+  }
+
+  /** Every family has a village to trade with, and another in case that one falls. */
+  private void villages() {
+    for (var f : Family.values()) {
+      var had =
+          draft.sites.stream()
+              .filter(s -> s.kind() == Kind.VILLAGE && s.host().family == f)
+              .count();
+      out.fact(had + " villages in " + f);
+      out.require(had >= 2, "Only " + had + " villages in " + f);
     }
   }
 

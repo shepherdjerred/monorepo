@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.skylands.domain.isles;
 
 import com.shepherdjerred.thestorm.skylands.domain.isles.PlanWriter.Entry;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -61,8 +62,13 @@ public final class PlanText {
             .toList();
 
     // People look for a home in the finished world, so it has to be built before they move in.
+    // Only there do the walls of the gatehouses throw their shadows, too.
     var isles = Isles.read(seed, PlanWriter.write(draft, built, road), pieces);
-    var settled = built.parallelStream().map(e -> settle(isles, e)).toList();
+    var settled =
+        IntStream.range(0, built.size())
+            .parallel()
+            .mapToObj(k -> settle(isles, lit(isles, built.get(k), k)))
+            .toList();
     return PlanWriter.write(draft, settled, road);
   }
 
@@ -73,6 +79,17 @@ public final class PlanText {
       case GIANT_BEANSTALK -> Beanstalk.build(draft.ground, s).cells();
       default -> Map.of();
     };
+  }
+
+  /**
+   * @param k its place in the plan
+   */
+  private static Entry lit(Isles isles, Entry e, int k) {
+    if (e.site().kind() != Kind.GREAT_BRIDGE) return e;
+    var cells = new HashMap<>(e.cells());
+    var lights = SpanBlocks.lights(isles, isles.plan().built().structures().get(k));
+    for (var at : lights) cells.put(at, Shapes.LIGHT);
+    return new Entry(e.site(), e.lots(), e.work(), Map.copyOf(cells));
   }
 
   private static Entry settle(Isles isles, Entry e) {

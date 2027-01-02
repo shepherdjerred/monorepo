@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.skylands.domain.isles;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,23 +12,6 @@ import java.util.Set;
 
 /** Tests the blocks of a structure that is shaped to its gap. */
 final class SpanBlocks {
-  /**
-   * Dark places on five bridges of the isles-v1 world, where monsters may appear. They were there
-   * when it opened; lighting them means a new plan. No other place may be dark.
-   */
-  private static final Set<Spot> KNOWN_DARK =
-      Set.of(
-          new Spot(83, 141, -989),
-          new Spot(1883, 106, -1257),
-          new Spot(-90, 140, 569),
-          new Spot(-91, 140, 570),
-          new Spot(310, 75, 874),
-          new Spot(310, 75, 875),
-          new Spot(311, 75, 875),
-          new Spot(311, 75, 876),
-          new Spot(312, 75, 877),
-          new Spot(468, 46, 1272));
-
   private final Site s;
   private final Scene scene;
   private final Map<Long, String> own;
@@ -60,14 +44,20 @@ final class SpanBlocks {
     blocks.report(name + ": floating blocks", blocks.floating(), out);
     blocks.report(name + ": blocks without a hold", blocks.unheld(), out);
     blocks.report(name + ": leaves that decay", blocks.rotting(), out);
-    var dark = blocks.dark();
-    var known = dark.stream().filter(k -> KNOWN_DARK.contains(Cells.spot(k))).count();
-    if (known > 0) out.fact(name + ": " + known + " known dark floors");
-    blocks.report(
-        name + ": dark floors",
-        dark.stream().filter(k -> !KNOWN_DARK.contains(Cells.spot(k))).toList(),
-        out);
+    blocks.report(name + ": dark floors", blocks.dark(Set.of()), out);
     blocks.report(name + ": blocks in other land", blocks.strays(), out);
+  }
+
+  /** Where hidden lights must hang so that no floor of a structure is dark. */
+  static Set<Long> lights(Isles isles, Structure structure) {
+    var subject = new Subject(structure.site(), new Scene(isles), own(structure));
+    var blocks = new SpanBlocks(subject);
+    var lights = new HashSet<Long>();
+    while (true) {
+      var dark = blocks.dark(lights);
+      if (dark.isEmpty()) return lights;
+      lights.add(Collections.min(dark));
+    }
   }
 
   private void report(String what, List<Long> bad, Report out) {
@@ -155,9 +145,13 @@ final class SpanBlocks {
 
   // ---- light --------------------------------------------------------------------------------
 
-  /** Places to stand on the structure that no light reaches. */
-  private List<Long> dark() {
-    var level = light();
+  /**
+   * Places to stand on the structure that no light reaches.
+   *
+   * @param more hidden lights that are not in the world yet
+   */
+  private List<Long> dark(Set<Long> more) {
+    var level = light(more);
     var bad = new ArrayList<Long>();
     for (var k : own.keySet()) {
       var x = Cells.x(k);
@@ -173,7 +167,7 @@ final class SpanBlocks {
     return bad;
   }
 
-  private Map<Long, Integer> light() {
+  private Map<Long, Integer> light(Set<Long> more) {
     var level = new HashMap<Long, Integer>();
     var todo = new ArrayDeque<Long>();
     var chunks = new HashSet<Long>();
@@ -188,6 +182,8 @@ final class SpanBlocks {
             todo.add(Cells.key(x, y, z));
           });
     }
+    for (var k : more) level.put(k, Shapes.glow(Shapes.LIGHT));
+    todo.addAll(more);
     spread(level, todo);
     return level;
   }

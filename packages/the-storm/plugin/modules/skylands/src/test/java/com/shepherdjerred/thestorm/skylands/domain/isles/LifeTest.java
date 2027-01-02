@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 final class LifeTest {
@@ -30,6 +31,25 @@ final class LifeTest {
     assertThat(ISLES.life().people(cx, cz)).contains(at);
     assertThat(chunk.get(at.x(), at.y() - 1, at.z())).isNotNull();
     assertThat(chunk.open(at.x(), at.y() + 1, at.z())).isTrue();
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = Kind.class,
+      names = {"HANGING_COTTAGE", "OVERGROWN_GREENHOUSE"})
+  void somebodyLivesInTheLowestHomesToo(Kind kind) {
+    assertThat(structures(kind)).allSatisfy(s -> assertThat(s.people()).isNotEmpty());
+  }
+
+  @Test
+  void noGuardianedLandmarkSharesTheLandOfTheSecondVillageInTheRuins() {
+    var village = structures(Kind.VILLAGE).map(Structure::site).reduce((a, b) -> b).orElseThrow();
+
+    assertThat(village.host().family).isEqualTo(Family.RUINS);
+    assertThat(ISLES.plan().built().structures())
+        .extracting(Structure::site)
+        .filteredOn(s -> s.kind().landmark())
+        .noneMatch(s -> s.host().equals(village.host()));
   }
 
   @Test

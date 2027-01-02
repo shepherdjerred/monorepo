@@ -34,6 +34,9 @@ final class Draft {
   /** How each island came to be. */
   final Map<Island, Origin> origins = new HashMap<>();
 
+  /** Columns of road that later sites must leave alone. Empty while nothing is fixed. */
+  final Set<Long> paved = new HashSet<>();
+
   private final Set<Long> linked = new HashSet<>();
   private final ConcurrentMap<Island, double[]> coasts = new ConcurrentHashMap<>();
   private Random dice;

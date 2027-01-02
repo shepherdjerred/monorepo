@@ -96,6 +96,25 @@ final class PlaceTrackerTest {
     assertThat(walk(280)).isEmpty();
   }
 
+  /** A village at 0-90 and a bridge at 80-120: equally important, and the bridge is smaller. */
+  @Test
+  void whereTwoEqualPlacesMeetTheSmallerIsNamedInAnyOrder() {
+    var village = place("village", Weight.PLACE, from(0, 90));
+    var bridge = place("bridge", Weight.PLACE, from(80, 120));
+    for (var places : List.of(List.of(village, bridge), List.of(bridge, village))) {
+      var meeting = new PlaceTracker(new SkylandsPlaces(places, List.of()));
+      assertThat(meeting.observe(ALICE, new Corner(85, 64, 0), 0))
+          .contains(entered("bridge", false));
+      assertThat(meeting.observe(BOB, new Corner(40, 64, 0), 0))
+          .contains(entered("village", false));
+      assertThat(meeting.observe(BOB, new Corner(85, 64, 0), 0))
+          .as("the first name stays until they are out of that place")
+          .isEmpty();
+      assertThat(meeting.observe(BOB, new Corner(103, 64, 0), 0))
+          .contains(entered("bridge", false));
+    }
+  }
+
   @Test
   void landingInTheMiddleNamesOnlyTheLandmark() {
     assertThat(walk(220)).contains(entered("spire", true));

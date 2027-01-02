@@ -52,7 +52,7 @@ final class Walker {
     var feet = scene.stand(from.x(), from.y(), from.z());
     for (var y = from.y() + 1; y >= from.y() - 1; y--) {
       var next = scene.stand(x, y, z);
-      if (next < 0) continue;
+      if (next == Scene.NOWHERE) continue;
       if (Math.abs(next - feet) <= 1) go(x, y, z);
       return;
     }
@@ -104,8 +104,8 @@ final class Walker {
     var feet = scene.stand(from.x(), from.y(), from.z());
     for (var y = from.y() + 1; y >= from.y() - stride.drop(); y--) {
       var next = scene.stand(x, y, z);
-      if (next < 0) continue;
-      var rise = next - (feet < 0 ? 2 * from.y() : feet);
+      if (next == Scene.NOWHERE) continue;
+      var rise = next - (feet == Scene.NOWHERE ? 2 * from.y() : feet);
       var head = rise > 0 && scene.tall(from.x(), from.y() + 2, from.z()) > 0;
       if (rise <= stride.jump() && !head) go(x, y, z);
       return;
@@ -113,7 +113,7 @@ final class Walker {
   }
 
   private void enter(int x, int y, int z) {
-    if (scene.stand(x, y, z) >= 0 || climbs(x, y, z)) go(x, y, z);
+    if (scene.stands(x, y, z) || climbs(x, y, z)) go(x, y, z);
   }
 
   private boolean climbs(int x, int y, int z) {
